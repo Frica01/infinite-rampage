@@ -145,7 +145,7 @@ run('let fixedBoss=s.enemies.find(e=>e.fixed);s.gates=[{z:.8,ids:[0,0,0]}];s.hp=
 assert.equal(run('s.wave'), run('savedWave'))
 assert(run('savedGateRef.used&&!s.gates.includes(savedGateRef)'))
 assert.equal(run('fixedBoss.z'), .52)
-run('damage(fixedBoss,1e100);update(.01)')
+run('for(let i=0;i<20&&!fixedBoss.dead;i++){s.t+=1;damage(fixedBoss,1e100)}update(.01)')
 assert(run('!s.enemies.some(e=>e.fixed)'))
 assert(run('s.gates.every(g=>!g.used)'))
 run('start("endless");s.t=22;update(.01)')

@@ -58,6 +58,10 @@ try{
    await page.evaluate(role=>{selected=role;document.getElementById('world').value=String(role);start('endless');s.heroEpic=true;s.heroEpicAt=s.t;s.spawn=s.gate=s.lootTimer=s.nestTimer=999;for(let i=0;i<12;i++)enemy(false,i%11,i%3-1,.42+(i%4)*.17)},role)
    await page.waitForFunction(()=>s.t>1&&window.__battleRenderStats?.animated>0,undefined,{timeout:20000});await page.evaluate(()=>{s.hp=s.maxHp*.25;s.lane=s.x=-1});await page.waitForFunction(()=>{const e=document.getElementById('heroHealth'),r=e.getBoundingClientRect();return !e.hidden&&e.getAttribute('aria-valuenow')==='25'&&r.x>=0&&r.x+r.width<=innerWidth&&r.y>=0&&r.y+r.height<=innerHeight},undefined,{timeout:10000});await page.screenshot({path:resolve(out,`${width}-role${role}.png`)});const stats=await page.evaluate(()=>window.__battleRenderStats);assert.equal(stats.engine,'three-webgl2');assert(stats.worldAccents>0&&stats.calls>0&&stats.glbFailed===0);assert(stats.scale>=(width===390?1.275:.85)-1e-6&&stats.bufferWidth*stats.bufferHeight<=3110400)
   }
+  // Real ordinary-wave spawn at the far end, not a manually positioned close-up.
+  const born=await page.evaluate(()=>{start('endless');s.timers.fill(999);s.gate=s.lootTimer=s.nestTimer=999;update(.001);const e=s.enemies.find(e=>!e.boss);if(!e)throw Error('missing wave spawn');phase='pause';draw(0);const p=renderer.project(e.lane,e.z,.03),far=renderer.project(e.lane,1.65,.03),near=renderer.project(e.lane,.04,.03);return {z:e.z,y:p.y,farY:far.y,nearY:near.y,visible:p.visible}});
+  assert(born.z>=1.17&&born.z<=1.65&&born.visible&&Math.abs(born.y-born.farY)<Math.abs(born.nearY-born.farY)*.25,JSON.stringify(born));
+  await page.screenshot({path:resolve(out,width+'-far-spawn.png')});
   // First visible frame, not a late close-up: verify actual WebGL output before any rise animation.
   const early=await page.evaluate(()=>{
     start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=1;s.lane=s.x=0;

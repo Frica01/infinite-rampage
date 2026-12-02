@@ -69,7 +69,7 @@ function roadDistance(time){return time*roadSpeed}
 
 // Continuous projective road, including the foreground behind the hero.
 function canvasRoadPoint(l,z,w,h,shake=0){
- const depth=Math.max(-.11,Math.min(1.52,z)),p=.35/(depth+.35),width=Math.min(w*.89,h*.85*(laneCount/3));
+ const depth=Math.max(-.11,Math.min(1.65,z)),p=.35/(depth+.35),width=Math.min(w*.89,h*.85*(laneCount/3));
  return {x:w/2+(l-laneCenter)*width/laneCount*p,y:h*(.07+.78*p)+shake,k:1.2/(1+depth*4.5)+.13};
 }
 function drawRoadMarkings2d(ctx,P,time){
@@ -152,12 +152,12 @@ function drawBattleRoad2d(ctx,P,w,h,index,time){
    }
   }
  }
- const roadShape=half=>[P(laneCenter-half,1.52),P(laneCenter+half,1.52),P(laneCenter+half,-.11),P(laneCenter-half,-.11)];
+ const roadShape=half=>[P(laneCenter-half,1.65),P(laneCenter+half,1.65),P(laneCenter+half,-.11),P(laneCenter-half,-.11)];
  scenePolygon2d(ctx,roadShape(laneCount/2+.19),p.curb);scenePolygon2d(ctx,roadShape(laneCount/2+.07),p.near);
  const asphalt=ctx.createLinearGradient(0,h*.34,0,h);asphalt.addColorStop(0,p.far);asphalt.addColorStop(.45,p.road);asphalt.addColorStop(1,p.road);
  scenePolygon2d(ctx,roadShape(laneCount/2),asphalt);
  // Subtle tire lanes stay below battle objects and never suggest extra playable lanes.
- for(const lane of battleLanes)scenePolygon2d(ctx,[P(lane-.13,1.52),P(lane+.13,1.52),P(lane+.13,-.11),P(lane-.13,-.11)],'#1724310d');
+ for(const lane of battleLanes)scenePolygon2d(ctx,[P(lane-.13,1.65),P(lane+.13,1.65),P(lane+.13,-.11),P(lane-.13,-.11)],'#1724310d');
  drawRoadMarkings2d(ctx,P,time);
 }
 // Screen-space energy veil: a translucent cue on the actual projected aperture.
@@ -802,7 +802,7 @@ function crowdHealthTargets(a,quality='medium'){
  if(!dense)return null;
  const picks=new Set(),regular=battleLanes.map(()=>[]),limit=quality==='low'?2:quality==='high'?5:3;
  for(const e of a.enemies){
-  if(e.dead||e.z>1.5)continue;
+  if(e.dead||e.z>1.65)continue;
   if(crowdRole(e)>=3){picks.add(e);continue}
   if(e.z>.85)continue;
   const lane=laneIndex(e.lane),list=regular[lane];

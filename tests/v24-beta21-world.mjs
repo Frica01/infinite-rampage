@@ -22,7 +22,7 @@ const T={Color,Object3D:Obj,BoxGeometry:Geo,BufferGeometry:Geo,BufferAttribute:A
 let rngCalls=0;const math=Object.create(Math);math.random=()=>{rngCalls++;throw Error('visual consumed gameplay RNG')};
 const fakeCtx=new Proxy({createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}}},{get(o,k){return o[k]??(()=>{})}});
 const doc={createElement:()=>({getContext:()=>fakeCtx})};
-const ctx=vm.createContext({T,Math:math,document:doc,chamferedFacade,facadeTint,laneWidth:2.15,worldLaneCount:()=>3,worldLaneCenter:()=>0,roadsideCenter:(side,x,b)=>side*Math.max(x,4.2+(side>0?-b.min.x:b.max.x)),weatherProfiles,weatherCapacity,weatherBudget,sampleWeather});
+const ctx=vm.createContext({T,Math:math,document:doc,chamferedFacade,facadeTint,laneWidth:2.15,worldLaneCount:()=>4,worldLaneCenter:()=>.5,roadsideCenter:(side,x,b)=>side*Math.max(x,4.2+(side>0?-b.min.x:b.max.x)),weatherProfiles,weatherCapacity,weatherBudget,sampleWeather});
 vm.runInContext(fs.readFileSync('battle-world.mjs','utf8').replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.createBattleWorld=createBattleWorld;this.battleAtmosphere=battleAtmosphere;this.roadTextureOffset=roadTextureOffset;',ctx);
 const scene=new Obj(),assets={staticModel:()=>new Obj()},world=ctx.createBattleWorld(scene,assets,t=>t*2.4);
 const groups=scene.children.filter(o=>o.constructor===Obj&&o.children.length>0),outskirts=groups.find(o=>o.children.length===2);assert(outskirts);const [city,windows]=outskirts.children;assert(city.count>0&&windows.count>0);

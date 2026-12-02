@@ -10,9 +10,12 @@ const palettes = [
   ['#a6cabb', '#8fbbc4', '#fff0c8', '#465c62', '#789487', '#658c83', '#b0ddc8'],
 ]
 const repeat = 126
-const roadLength = 200
-const roadCenter = -50
-const asphaltRepeat = 28
+// The visible road ends at the existing ordinary-wave spawn envelope (z <= 1.65).
+// Geometry only: do not stretch simulation travel, spawn cadence or boss timing.
+const roadNear = 50, roadFar = -1.65 * 48
+const roadLength = roadNear-roadFar, roadCenter = (roadNear+roadFar)/2
+const asphaltDensity = 28/200
+const asphaltRepeat = roadLength*asphaltDensity
 export function roadSpan(){return {near:roadCenter+roadLength/2,far:roadCenter-roadLength/2,width:laneWidth*(worldLaneCount()+.19)}}
 const tile = new T.Object3D()
 const noise = n => { const v = Math.sin(n * 127.1 + 13.7) * 43758.5453; return v - Math.floor(v) }
@@ -21,13 +24,12 @@ const horizons = palettes.map(palette => new T.Color(palette[0]))
 const skies = palettes.map(palette => new T.Color(palette[1]))
 
 export function roadTextureOffset(distance) {
-  return distance * asphaltRepeat / roadLength
+  return distance * asphaltDensity
 }
 
 export function buildRoadMarkings() {
   const laneDashes = []
-  for (let i = 0; i < 3 * repeat / 3; i++) {
-    const z = 42 - i * 3
+  for (let z = 42, i=0; z >= roadFar+.6; z-=3,i++) {
     for (const boundary of [-1,0,1]) {
       const wear = .80 + noise(i % (repeat / 3) + boundary) * .16
       laneDashes.push([boundary * laneWidth, .012, z, .055, .012, 1.15, 0, new T.Color().setScalar(wear)])
@@ -219,8 +221,8 @@ export function createBattleWorld(scene, assets, roadDistance) {
     obj.geometry.setDrawRange(0,n);attr.clearUpdateRanges();attr.addUpdateRange(0,n*3);attr.needsUpdate=true
     return count
   }
-  const outskirts = new T.Group(), traffic = new T.Group()
-  scene.add(outskirts, traffic)
+  const outskirts = new T.Group(), traffic = new T.Group(), posts = new T.Group()
+  scene.add(outskirts, traffic, posts)
 
   function batch(parent, material, transforms, shadows = false, shape = geometry) {
     const mesh = new T.InstancedMesh(shape, material, transforms.length)
@@ -244,8 +246,7 @@ export function createBattleWorld(scene, assets, roadDistance) {
   for (const side of [-1, 1]) {
     shoulders.push([side * (4.12+worldLaneCenter()*laneWidth), -0.04, roadCenter, 1.2, 0.12, roadLength], [side * (3.48+worldLaneCenter()*laneWidth), 0.07, roadCenter, 0.14, 0.15, roadLength])
     fixedPaint.push([side * (3.08+worldLaneCenter()*laneWidth), 0.012, roadCenter, 0.055, 0.012, roadLength], [side * (3.56+worldLaneCenter()*laneWidth), .151, roadCenter, .095, .012, roadLength])
-    for (let i = 0; i < 3 * repeat / postSpacing; i++) {
-      const z = 48 - i * postSpacing
+    for (let z = 34; z >= roadFar+.2; z-=postSpacing) {
       postBodies.push([side * (3.86+worldLaneCenter()*laneWidth), .30, z, .19, .58, .22])
       reflectors.push([side * (3.86+worldLaneCenter()*laneWidth), .52, z, .20, .10, .23])
     }
@@ -275,8 +276,8 @@ export function createBattleWorld(scene, assets, roadDistance) {
   // 两个连续区块共享相同布局，循环接缝保持一致。
   for (const entries of [skyline, windows]) entries.push(...entries.map(item => {const copy=item.slice();copy[2]-=repeat;return copy}))
   batch(traffic, new T.MeshStandardMaterial({ color: '#aeae9f', roughness: .9 }), buildRoadMarkings())
-  const shoulderPosts = batch(traffic, new T.MeshStandardMaterial({ color: '#59656b', roughness: .85 }), postBodies)
-  batch(traffic, new T.MeshBasicMaterial({ color: '#a6a794' }), reflectors)
+  const shoulderPosts = batch(posts, new T.MeshStandardMaterial({ color: '#59656b', roughness: .85 }), postBodies)
+  batch(posts, new T.MeshBasicMaterial({ color: '#a6a794' }), reflectors)
   const city = batch(outskirts, structures, skyline, true, facadeGeometry)
   const cityLights = batch(outskirts, signal, windows)
   batch(scene, concrete, shoulders, true)
@@ -346,7 +347,10 @@ export function createBattleWorld(scene, assets, roadDistance) {
     lighting.weatherName=weatherProfiles[index].name
     sun.castShadow = quality === 'high'
     map.offset.y = roadTextureOffset(distance)
-    traffic.position.z = outskirts.position.z = distance % repeat
+    // Separate short tile periods keep all road markings inside the actual road span.
+    traffic.position.z = distance % 3
+    posts.position.z = distance % postSpacing
+    outskirts.position.z = distance % repeat
     let accentCount=0;
     for(let i=0;i<accentSets.length;i++){const a=accentSets[i];a.group.visible=i===index;if(i!==index)continue;a.group.position.z=distance%repeat;
       a.base.count=quality==='low'?a.baseCount/2:a.baseCount;a.glow.count=quality==='low'?a.glowCount/2:a.glowCount;
