@@ -161,13 +161,19 @@ try{
  assert.equal(await fourPage.locator('#blinkControls').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
  await fourPage.evaluate(()=>{s.t=s.playerBlinkReady-4;draw(0)});
  const progress=Number(await fourPage.locator('#blinkChargeTrack').getAttribute('aria-valuenow'));assert(progress>=50&&progress<55);
- await fourPage.keyboard.press('q');assert(await fourPage.evaluate(()=>s.x===2&&s.playerBlinkReady>s.t));
+ await fourPage.keyboard.press('q');assert(await fourPage.evaluate(()=>s.lane===1&&s.playerBlinkReady>s.t));
+ await fourPage.evaluate(()=>{s.lane=s.x=2;s.laneVelocity=0});
  await fourPage.evaluate(()=>{s.t=s.playerBlinkReady;settleBlinkCharge(s);draw(0)});
  assert.equal(await fourPage.locator('#blinkChargeCount').textContent(),'1/1');
  assert.equal(await fourPage.locator('#blinkChargeTrack').getAttribute('aria-valuenow'),'100');
  await fourPage.keyboard.press('q');assert.equal(await fourPage.evaluate(()=>s.x),0);
  await fourPage.evaluate(()=>{toggle();draw(0)});assert(await fourPage.locator('#blinkControls').isHidden());
  await fourPage.keyboard.press('e');assert.equal(await fourPage.evaluate(()=>s.x),0);
+ // Real mouse click: full three-interval blink and cooldown single-step fallback.
+ await fourPage.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=-1;draw(0)});
+ await fourPage.mouse.click(390*.875,844*.65);assert(await fourPage.evaluate(()=>s.x===2&&s.lane===2&&s.playerBlinkReady>s.t));
+ const mouseDeadline=await fourPage.evaluate(()=>s.playerBlinkReady);
+ await fourPage.mouse.click(390*.125,844*.65);assert(await fourPage.evaluate(deadline=>s.lane===1&&s.playerBlinkReady===deadline,mouseDeadline));
  await fourPage.close();
  // Real touch taps, mode switching and shared save, portrait and landscape.
  const touch=await browser.newPage({viewport:{width:320,height:568},deviceScaleFactor:1,isMobile:true,hasTouch:true});
@@ -182,9 +188,14 @@ try{
    await touch.setViewportSize({width,height});
    await touch.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=0;draw(0)});
    assert.equal(await touch.locator('#blinkRight,#blinkLeft').count(),0);
-   const x=Math.round(width*.625),y=Math.round(height*.65);
-   await touch.touchscreen.tap(x,y);assert.equal(await touch.evaluate(()=>s.lane),1);
-   await touch.touchscreen.tap(x,y);assert.equal(await touch.evaluate(()=>s.x),2);
+   const near=Math.round(width*.625),far=Math.round(width*.875),left=Math.round(width*.125),y=Math.round(height*.65);
+   await touch.touchscreen.tap(near,y);assert.equal(await touch.evaluate(()=>s.lane),1);
+   await touch.touchscreen.tap(near,y);assert.equal(await touch.evaluate(()=>s.playerBlinkReady),undefined);
+   await touch.evaluate(()=>{s.x=s.lane=-1;s.laneVelocity=0});
+   await touch.touchscreen.tap(far,y);assert(await touch.evaluate(()=>s.x===2&&s.lane===2&&s.playerBlinkReady>s.t));
+   const deadline=await touch.evaluate(()=>s.playerBlinkReady);
+   await touch.touchscreen.tap(left,y);assert(await touch.evaluate(d=>s.lane===1&&s.playerBlinkReady===d,deadline));
+   await touch.touchscreen.tap(left,y);assert(await touch.evaluate(d=>s.lane===0&&s.playerBlinkReady===d,deadline));
    assert.match(await touch.locator('#blinkStatus').textContent(),/闪现 [1-8]s/);
    assert.equal(await touch.locator('#blinkChargeCount').textContent(),'0/1');
    const fitCharge=await touch.locator('#blinkControls').evaluate(e=>{const b=e.getBoundingClientRect();return b.x>=0&&b.y>=0&&b.right<=innerWidth&&b.bottom<=innerHeight&&getComputedStyle(e).pointerEvents==='none'});assert(fitCharge);

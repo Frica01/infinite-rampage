@@ -834,7 +834,7 @@ function visibleDamageFloats(a,quality){
  return floats.slice().sort((x,y)=>(y.priority-x.priority)||(y.at-x.at)||Math.abs(x.lane-a.x)-Math.abs(y.lane-a.x)).slice(0,cap);
 }
 function ageDamageFloats(dt){if(phase==='play')for(const f of floats)f.life-=dt;compactLive(floats,f=>f.life>0)}
-let W,H,D=1,selected=0,s=null,phase='menu',last=0,ambient=0,particles=[],best={},gesture=null,lastTouchTap=null;try{best=JSON.parse(localStorage.getItem('rampage-v01')||'{}')}catch{};if(!best||typeof best!=='object'||Array.isArray(best))best={};
+let W,H,D=1,selected=0,s=null,phase='menu',last=0,ambient=0,particles=[],best={},gesture=null;try{best=JSON.parse(localStorage.getItem('rampage-v01')||'{}')}catch{};if(!best||typeof best!=='object'||Array.isArray(best))best={};
 // V2.4 Alpha 6: exploration records are committed once, on round settlement.
 const explorationDefs=[
  {id:'collector',name:'命运收藏家',goal:'跨局完成四种交叉融合',reward:'解锁配方研究：可选目标融合，增加对应成长机会',max:4,progress:e=>bitCount(e.fusions)},
@@ -950,7 +950,7 @@ function sortieGuideText(a){
  if(a.firstAwakenAt!=null)return '同一流派达到 4/4 即完成进化。留意防线与敌方预警。';
  if(a.firstGateAt!=null)return '选择同一流派光幕：2/4 觉醒，4/4 进化。';
  if(a.t>=3)return '移动到有利光幕所在轨道，红色代价看清再选。';
- return laneCount===4?'自动射击 · 滑动换道 · 双击方向轨道 / Q、E 闪现。':'自动射击 · 滑动 / 鼠标拖动 / A、D 换道。';
+ return laneCount===4?'自动射击 · 滑动换道 · 远点跨两格及以上 / Q、E 闪现。':'自动射击 · 滑动 / 鼠标拖动 / A、D 换道。';
 }
 function updateSortieGuide(){if(!guideEnabled)return;const el=$('sortieGuide');const text=phase==='play'?sortieGuideText(s):'';if(el.textContent!==text)el.textContent=text;if(el.hidden!==!text)el.hidden=!text;if(phase==='play'&&!text)setGuideEnabled(false)}
 $('guideToggle').onclick=()=>setGuideEnabled(!guideEnabled);
@@ -1002,10 +1002,11 @@ function settleBlinkCharge(a){
  if(laneCount!==4||phase!=='play'||!a.playerBlinkCharging||a.t<a.playerBlinkReady)return;
  a.playerBlinkCharging=false;sound('blinkReady');
 }
-function playerBlink(a,direction){
- if(laneCount!==4||phase!=='play'||a!==s||![-1,1].includes(direction)||a.t<(a.playerBlinkReady??0))return false;
- const from=a.x,to=laneClamp(laneNearest(from)+direction*2);
- if(Math.abs(to-from)<.15||Math.sign(to-from)!==direction)return false;
+function playerBlink(a,direction,target=undefined){
+ if(laneCount!==4||phase!=='play'||!a||a!==s||![-1,1].includes(direction)||a.t<(a.playerBlinkReady??0))return false;
+ // Logical lane is the previous accepted destination, not a frame-dependent interpolated position.
+ const origin=laneNearest(a.lane),from=a.x,to=laneNearest(target??(origin+direction*2));
+ if(Math.abs(to-origin)<2||Math.sign(to-origin)!==direction)return false;
  const route=blinkRoute(a);cancelGesture();a.x=a.lane=to;a.laneVelocity=0;a.playerBlinkDuration=route===5?6:8;a.playerBlinkReady=a.t+a.playerBlinkDuration;a.playerBlinkCharging=true;
  a.blinkSpecial=route;a.blinkSpecialUntil=a.t+(route===4?1.5:2);
  a.playerBlinkFX={from,to,z:.04,at:a.t,duration:.42,player:true,color:route>=0?buildRoutes[route].color:'#78e8ff'};
@@ -1019,10 +1020,21 @@ function refreshBlinkHUD(a){
  if(status.textContent!==label)status.textContent=label;
  const count=$('blinkChargeCount'),countLabel=ready?'1/1':'0/1';if(count.textContent!==countLabel)count.textContent=countLabel;if(panel.chargeReady!==ready){panel.chargeReady=ready;panel.classList.toggle('charged',ready)}
  if(panel.chargePercent!==percent){panel.chargePercent=percent;$('blinkChargeFill').style.width=percent+'%';$('blinkChargeTrack').setAttribute?.('aria-valuenow',String(percent))}
- const title='双击方向轨道 / Q、E · 单次充能'+(route===5?'6':'8')+'秒 · 无无敌'+(route>=0?' · '+blinkSpecials[route]:'');if(panel.title!==title)panel.title=title;
+ const title='跨两格及以上 / Q、E · 单次充能'+(route===5?'6':'8')+'秒 · 无无敌'+(route>=0?' · '+blinkSpecials[route]:'');if(panel.title!==title)panel.title=title;
  const accent=route>=0?buildRoutes[route].color:'#78e8ff';if(panel.blinkAccent!==accent){panel.blinkAccent=accent;panel.style.setProperty?.('--blink-accent',accent)}
 }
-function move(n){lastTouchTap=null;if(phase==='play')s.lane=laneClamp(s.lane+n)}
+// One authoritative input path: a single command may never request a multi-lane move without a charge.
+function moveToLane(target){
+ if(phase!=='play'||!s||!Number.isFinite(target))return false;
+ const origin=laneNearest(s.lane),to=laneNearest(target),delta=to-origin;
+ if(!delta)return false;
+ if(laneCount===4&&Math.abs(delta)>=2){
+  if(playerBlink(s,Math.sign(delta),to))return true;
+  s.lane=origin+Math.sign(delta);return false;
+ }
+ s.lane=to;return false;
+}
+function move(n){if(phase==='play'&&s)moveToLane(s.lane+n)}
 function handleBattleKey(e){
  if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
  // Keep native keyboard controls in the lobby, forms and focused editable fields.
@@ -1030,35 +1042,28 @@ function handleBattleKey(e){
  if(target?.isContentEditable||['INPUT','SELECT','TEXTAREA'].includes(target?.tagName))return;
  if(key==='Escape'&&(phase==='play'||phase==='pause')){e.preventDefault();if(!e.repeat)toggle();return}
  if(phase!=='play')return;
- if(laneCount===4&&['q','Q','e','E'].includes(key)){e.preventDefault();if(!e.repeat)playerBlink(s,key.toLowerCase()==='q'?-1:1);return}
+ if(laneCount===4&&['q','Q','e','E'].includes(key)){e.preventDefault();if(!e.repeat)move(key.toLowerCase()==='q'?-2:2);return}
  if(!['ArrowLeft','ArrowRight','a','d','A','D','f','F'].includes(key))return;
  e.preventDefault();if(e.repeat)return;
  if(['ArrowLeft','a','A'].includes(key))move(-1);else if(['ArrowRight','d','D'].includes(key))move(1);else changeFormation();
 }
 addEventListener('keydown',handleBattleKey);
-function cancelGesture(){lastTouchTap=null;const old=gesture;gesture=null;if(old){try{if(canvas.hasPointerCapture?.(old.id))canvas.releasePointerCapture?.(old.id)}catch{}}}
+function cancelGesture(){const old=gesture;gesture=null;if(old){try{if(canvas.hasPointerCapture?.(old.id))canvas.releasePointerCapture?.(old.id)}catch{}}}
 function validGesture(e){return gesture&&gesture.id===e.pointerId&&gesture.state===s&&phase==='play'}
 function swipeDirection(e){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;return Math.abs(dx)>=gesture.threshold&&Math.abs(dx)>Math.abs(dy)*1.2?Math.sign(dx):0}
 canvas.addEventListener('pointerdown',e=>{
- if(phase!=='play'||gesture||e.isPrimary===false||e.button!==0){if(e.isPrimary===false)lastTouchTap=null;return}
+ if(phase!=='play'||gesture||e.isPrimary===false||e.button!==0)return;
  gesture={id:e.pointerId,state:s,x:e.clientX,y:e.clientY,threshold:e.pointerType==='touch'?16:22,handled:false};
  try{canvas.setPointerCapture?.(e.pointerId)}catch{}
 });
 canvas.addEventListener('pointermove',e=>{if(!validGesture(e)||gesture.handled)return;const direction=swipeDirection(e);if(direction){gesture.handled=true;move(direction)}});
 canvas.addEventListener('pointerup',e=>{
  if(!validGesture(e)){if(gesture?.id===e.pointerId)cancelGesture();return}
- const old=gesture,previous=lastTouchTap,direction=old.handled?0:swipeDirection(e),tap=!old.handled&&!direction&&Math.hypot(e.clientX-old.x,e.clientY-old.y)<old.threshold;
+ const old=gesture,direction=old.handled?0:swipeDirection(e),tap=!old.handled&&!direction&&Math.hypot(e.clientX-old.x,e.clientY-old.y)<old.threshold;
  cancelGesture();
  if(direction){move(direction);return}
  if(!tap)return;
- const lane=laneAtScreen(e.clientX,W),touch=laneCount===4&&e.pointerType==='touch',now=Number.isFinite(e.timeStamp)?e.timeStamp:Date.now();
- // First tap is always immediate. Second same-region tap within 280ms uses the original direction.
- if(touch&&previous?.state===s&&previous.lane===lane&&now>=previous.at&&now-previous.at<=280){
-  if(previous.direction&&playerBlink(s,previous.direction))return;
-  s.lane=lane;return;
- }
- const toward=Math.sign(lane-laneNearest(s.x));s.lane=lane;
- if(touch&&toward)lastTouchTap={state:s,lane,direction:toward,at:now};
+ moveToLane(laneAtScreen(e.clientX,W));
 });
 for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(gesture?.id===e.pointerId)cancelGesture()});
 addEventListener('blur',cancelGesture);
