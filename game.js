@@ -22,7 +22,7 @@ function tryHeroEpic(a){
  if(!heroEpicReady(a))return false;
  const d=heroEpics[a.role];a.heroEpic=true;a.heroEpicAt=a.t;
  sound('heroEpic'+a.role);recordCombatMilestone(a,'fusion',d.color);
- if(!a.banner||!['boss','victory'].includes(a.banner.kind)||a.t>=a.banner.until)a.banner={title:'终阶觉醒 · '+d.name,subtitle:d.perk,kind:'evolution',color:d.color,started:a.t,until:a.t+2.2};
+ if(!a.banner||!['boss','victory'].includes(a.banner.kind)||a.t>=a.banner.until)a.banner={title:a.banner?.started===a.t&&a.banner.title.startsWith('融合觉醒 · ')?a.banner.title.slice(7)+' · '+d.name:'终阶觉醒 · '+d.name,subtitle:d.perk,kind:'evolution',color:d.color,started:a.t,until:a.t+2.2};
  a.notice='终阶觉醒 · '+d.name;a.noticeTime=2.2;return true;
 }
 function epicProgress(a){const d=heroEpics[a.role];return a.heroEpic?'终阶 · '+d.name:'终阶 · '+buildRoutes[d.routes[0]].short+' '+(a.buildPoints?.[d.routes[0]]||0)+'/4 · '+buildRoutes[d.routes[1]].short+' '+Math.min(2,a.buildPoints?.[d.routes[1]]||0)+'/2'}
