@@ -390,7 +390,7 @@ export function createBattleRenderer(canvas, adapters) {
     }
     const quality = pressure < .83 ? 'low' : selectedQuality
     const wantsBloom = allowBloom(quality,settings?.bloom,pressure)
-    scale = requested * pressure
+    scale = adapters.renderScaleBudget(w,h,requested) * pressure
     if (w !== width || h !== height || renderedSize !== scale) {
       width = w; height = h; renderedSize = scale
       gl.setDrawingBufferSize(w, h, scale)
