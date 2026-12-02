@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const src=['visuals.js','boss-skills.js','game.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
-for(const four of [false,true]){
+{const four=true;
  const els={},el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
- const c=vm.createContext({__rampageFourLanes:four,document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console});
+ const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console});
  vm.runInContext(src,c);const run=x=>vm.runInContext(x,c);
  assert.equal(run('laneCount'),four?4:3);assert.equal(run('enemyBins.length'),four?4:3);
  run('start("endless");s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.crit=0');
@@ -20,4 +20,4 @@ for(const four of [false,true]){
  assert(run('masks.length===laneCount*4'));
  assert(run('Math.abs(canvasRoadPoint(laneCenter,.2,390,844).x-195)<1e-8'));
 }
-console.log('PASS: 3/4 lane geometry, real gate choice and hit on outermost lane, movement and boss safe lanes (CPU only)');
+console.log('PASS: four-lane geometry, real gate choice and hit on outermost lane, movement and boss safe lanes (CPU only)');

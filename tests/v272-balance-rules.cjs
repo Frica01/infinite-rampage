@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const src=['visuals.js','boss-skills.js','game.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');
-for(const four of [false,true]){
+{const four=true;
  const els={},el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
- const c=vm.createContext({__rampageFourLanes:four,document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console});
+ const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console});
  vm.runInContext(src,c);const run=x=>vm.runInContext(x,c);
  assert.equal(run('breachLoss({mode:"endless",wave:1},{kind:0})'),four?10:20);
  assert.equal(run('breachLoss({mode:"endless",wave:2},{kind:0})'),four?15:20);

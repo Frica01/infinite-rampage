@@ -1,9 +1,9 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
 const src=['visuals.js','boss-skills.js','game.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
-for(const four of [false,true]){
+{const four=true;
  const els={},data=new Map(),el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},click(){this.onclick?.({detail:0})},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
  let draws=0;const math=Object.create(Math);math.random=()=>{draws++;return .5};
- const c=vm.createContext({__rampageFourLanes:four,document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem:k=>data.get(k)??null,setItem(k,v){data.set(k,v)}},Math:math,console});
+ const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem:k=>data.get(k)??null,setItem(k,v){data.set(k,v)}},Math:math,console});
  vm.runInContext(src,c);const run=x=>vm.runInContext(x,c);
  run('start("endless");s.t=20;s.wave=2;s.defense=25;s.weaponLevel=0;s.enemies=[];enemy(false,0,laneMax,.15);enemy(false,0,-1,.3)');
  assert.equal(run('nearestBreachThreat(s).lane'),run('laneMax'));
