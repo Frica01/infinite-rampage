@@ -40,7 +40,7 @@ function pump() {
       const frame = new Group()
       frame.scale.setScalar(1 / normalizingScale)
       frame.add(scene)
-      models.set(key, { frame, animations })
+      models.set(key, { frame, animations, footprint: Math.max(size.x,size.z)/normalizingScale })
     }).catch(error => {
       failed++; failedKeys.add(key)
       console.warn('GLB 加载失败', key, error)
@@ -262,10 +262,10 @@ export function createFarModelBatch(key, scene, capacity = 180) {
   }
   return {
     clear() { for (const group of poses) for (const batch of group) batch.count=0 },
-    add(phase, x, y, z, height, heading, color) {
+    add(phase, x, y, z, height, heading, color, horizontal=height) {
       const group=poses[phase&1]
       if (group[0].count>=capacity) return false
-      dummy.position.set(x,y,z); dummy.scale.setScalar(height); dummy.rotation.set(0,heading,0); dummy.updateMatrix()
+      dummy.position.set(x,y,z); dummy.scale.set(horizontal,height,horizontal); dummy.rotation.set(0,heading,0); dummy.updateMatrix()
       tint.set(color)
       for (const batch of group) { const i=batch.count++; batch.setMatrixAt(i,dummy.matrix); batch.setColorAt(i,tint) }
       return true
@@ -293,7 +293,16 @@ export function enemyAppearance(enemy) {
   if (enemy.small) height *= 0.58
   if (enemy.elite && !enemy.boss) height *= 1.15
   if (enemy.mutation === '巨型') height *= 1.45
-  return { key, height: enemy.nest ? 1.35 : height }
+  if(enemy.nest)return {key,height:1.35,horizontal:1.35,baseHeight:1.35}
+  const baseHeight=height;
+  if(enemy.boss||enemy.giant||enemy.worldBoss||enemy.fixed)return {key,height,horizontal:height,baseHeight};
+  const growth=enemy.small?1.05:enemy.mutation==='巨型'?1.10:([1.15,1.10,1.25,1.15,1.05,1.15,1.15,1.15,1,1.25,1.15][enemy.kind]??1.15);
+  height=Math.min(4.6,baseHeight*growth);
+  const desired=enemy.small?1.05:enemy.mutation==='巨型'?1.04:[2,9].includes(enemy.kind)?1.12:1.08;
+  // Width growth is bounded by model footprint; never make the previous silhouette narrower.
+  const footprint=models.get(key)?.footprint??1;
+  const horizontal=baseHeight*Math.min(desired,Math.max(1,1.86/Math.max(.01,footprint*baseHeight)));
+  return {key,height,horizontal,baseHeight}
 }
 
 // Resolve world-facing aim into the animated hand's local coordinates. No per-frame allocation.

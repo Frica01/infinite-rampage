@@ -137,7 +137,7 @@ function drawBattleRoad2d(ctx,P,w,h,index,time){
  for(const lane of [-1,0,1])scenePolygon2d(ctx,[P(lane-.13,1.52),P(lane+.13,1.52),P(lane+.13,-.11),P(lane-.13,-.11)],'#1724310d');
  drawRoadMarkings2d(ctx,P,time);
 }
-function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1,playerLane=null){
+function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1,playerLane=null,showLabel=true){
  const l=i-1, r=Math.max(0,Math.min(1,reveal)),rise=r*r*(3-2*r),half=.44*(.7+.3*rise),height=2.13*rise;
  if(rise<.01)return;
  const a=P(l-half,g.z,0),b=labelOnly?null:P(l+half,g.z,0),d=P(l-half,g.z,height),e=P(l+half,g.z,height);
@@ -156,6 +156,7 @@ function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1,playe
  ctx.globalAlpha=alpha;let scan=y+(Math.sin(t*3+i)*.5+.5)*h;let beam=ctx.createLinearGradient(x,scan-6,x,scan+6);beam.addColorStop(0,c+'00');beam.addColorStop(.5,c+'ee');beam.addColorStop(1,c+'00');ctx.fillStyle=beam;ctx.fillRect(x,scan-6,w,12);ctx.restore();
  ctx.save();ctx.strokeStyle=c;ctx.lineWidth=Math.max(1.8,w*.035);ctx.shadowColor=c;ctx.shadowBlur=selected?7+approach*5:3;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(d.x,d.y);ctx.lineTo(e.x,e.y);ctx.lineTo(b.x,b.y);ctx.closePath();ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#ffffffbd';ctx.lineWidth=1;ctx.stroke();ctx.restore();}
  if(selected){ctx.save();ctx.strokeStyle=c;ctx.globalAlpha=alpha*(.55+.35*approach);ctx.lineWidth=Math.max(1.5,w*.035);const b=P(l+half,g.z,0);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(d.x,d.y);ctx.lineTo(e.x,e.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();}
+ if(!showLabel){ctx.restore();return}
  ctx.save();
  let p=P(l,g.z,height*.54);
  if(typeof name==='object'&&name.full){
@@ -298,10 +299,24 @@ function pushElementalProc(items,record){
 
 // Compact fallback drawings match the actual chibi GLB silhouettes. No extra gameplay effects.
 const chibiPalette=[['#76d914','#26734b','#ffd329'],['#ff7416','#78224e','#ffe3a0'],['#ec541b','#722b78','#ffd65f'],['#7627ed','#353b9b','#48f9f0'],['#00cf79','#087e69','#d8ff56'],['#c51de6','#7522b3','#66ffcc'],['#ffc259','#7841b9','#ce81ff'],['#ff3437','#981d50','#ffda21'],['#f23b57','#702b87','#ffdd70'],['#087ee9','#3238a4','#69edff'],['#00b983','#167d8b','#ffdc2d']];
-function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning){
+// Canvas uses the same species growth policy as enemyAppearance, with a separate screen-space width guard.
+function enemyVisualGrowth(e){
+ if(e.nest||e.boss||e.giant||e.worldBoss||e.fixed)return 1;
+ return e.small?1.05:e.mutation==='巨型'?1.10:([1.15,1.10,1.25,1.15,1.05,1.15,1.15,1.15,1,1.25,1.15][e.kind]??1.15);
+}
+function enemyCanvasMetrics(e,k,lanePixels){
+ const special=e.boss||e.nest||e.giant||e.worldBoss||e.fixed;
+ const base=(e.worldBoss?5.2:e.giant?3.3:e.fixed?3:e.boss?2.1:e.kind===2?1.35:e.kind===1?.8:1)*(e.mutation==='巨型'?1.45:1)*(e.small?.58:1)*(e.elite&&!e.boss&&!e.nest?1.15:1);
+ const growth=enemyVisualGrowth(e),height=base*growth;
+ const desired=e.small?1.05:e.mutation==='巨型'?1.04:[2,9].includes(e.kind)?1.12:1.08;
+ const r=18*k*height;
+ const horizontal=special?1:Math.min(desired,Math.max(1,.88*lanePixels/Math.max(1,2.9*18*k*base)))/growth;
+ return {k:k*height,r,horizontal};
+}
+function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
  const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#7950d3':e.themeColor||colors[0],dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
  const shape=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,Math.PI*2);ctx.fill()};
- ctx.save();ctx.translate(p.x,p.y);ctx.scale(r,r);shape(0,0,.95,.34,'#0005');
+ ctx.save();ctx.translate(p.x,p.y);ctx.scale(r*horizontal,r);shape(0,0,.95,.34,'#0005');
  const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;const life=lifePose(e,t,((t*(kind===1?1.5:.8)+e.z*2)%1),move>0,e.z>.85?'low':'medium');ctx.translate(0,bob-life.lift);ctx.rotate(life.roll);ctx.scale(1-life.squash*.4,1+life.squash);if(!warning&&!e.nest){const v=elasticImpact(t-(e.lastBodyHit??-100),e.hitStrength??.5)*(e.boss?.035:.17);ctx.scale(1+v*.55,1-v)}const fill=flash?feedback:e.rareHunt?'#c74bf2':e.mutation==='晶化'?'#24c9ed':e.mutation==='狂暴'?'#ff493e':e.mutation==='巨型'?'#eaa34b':e.elite&&!e.boss&&!e.nest?'#f3b51c':base;
  if(e.nest){shape(0,-.68,.92,.68,dark);shape(0,-.83,.72,.43,accent);shape(0,-.55,.22,.22,fill);ctx.restore();return}
  const eyes=(y,w=.36)=>{const fierce=[0,1,2,7,8,9].includes(kind),blink=!warning&&((t+e.z*3+kind*.37)%4.3)<.10,openness=blink?.16:warning?1.18:1;for(const side of [-1,1]){shape(side*w,y,.20,(fierce?.16:.24)*openness,kind===6?'#4c4265':'#fff4db');shape(side*w,y+.015,.092,(fierce?.085:.13)*openness,kind===6?accent:'#26394c');if(!blink)shape(side*w-.025,y-.025,.032,.035,'#fff');if(fierce){ctx.save();ctx.translate(side*w,y-.15);ctx.rotate(side*.28);shape(0,0,.23,.05,dark);ctx.restore()}else if([4,5,10].includes(kind))shape(side*w*1.48,y+.19,.09,.04,'#f7a6af')}};

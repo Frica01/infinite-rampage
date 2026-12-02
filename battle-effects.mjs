@@ -186,19 +186,20 @@ export function createBattleEffects(scene, adapters) {
     if (!state) return
     for (const enemy of state.enemies) {
       if (enemy.dead) continue
-      const radius = enemy.fixed ? 1.18 : enemy.boss ? .72 : .33
+      const shape=enemyAppearance(enemy),horizontal=shape.horizontal??shape.height;
+      const radius = enemy.fixed ? 1.18 : enemy.boss ? .72 : .33*Math.max(.42,Math.min(1.6,horizontal/1.96))
       stamp(contact, enemy.lane, enemy.z, .012, radius*2.5, radius*2.0, 1, '#ffffff', -Math.PI / 2, 0, [3,4,5].includes(enemy.kind)&&!enemy.boss?.65:1)
       if (enemy.shield > 0) {
-        const h = enemyAppearance(enemy).height
+        const h = shape.height
         const fraction = Math.max(0, Math.min(1, enemy.shield / Math.max(1, enemy.shieldMax ?? enemy.shield)))
         const flash = Math.max(0, 1 - (time - (enemy.lastShieldHit ?? -100)) / .14)
-        stamp(shields, enemy.lane, enemy.z, h*.54, h*.53, h*.67, h*.53, '#66dcff', 0, 0, .65 + flash*.8)
+        stamp(shields, enemy.lane, enemy.z, h*.54, horizontal*.53, h*.67, horizontal*.53, '#66dcff', 0, 0, .65 + flash*.8)
         // Angular fracture marks grow as shield durability falls; no random allocation per frame.
         if (fraction < .65 && (enemy.z < .95 || enemy.boss)) {
           const count = fraction < .25 ? 6 : 3
           for (let i=0; i<count; i++) {
             const side = i % 2 ? -1 : 1, row = Math.floor(i/2)
-            stamp(shieldCracks, enemy.lane + side*h*(.12+row*.07)/laneWidth, enemy.z - h*.48/depthScale,
+            stamp(shieldCracks, enemy.lane + side*horizontal*(.12+row*.07)/laneWidth, enemy.z - horizontal*.48/depthScale,
               h*(.34+row*.18), .027, h*.21, .027, '#b6f4ff', 0, side*(.6+row*.35), .8+flash)
           }
         }

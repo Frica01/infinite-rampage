@@ -86,6 +86,12 @@ try{
   const crossed=await page.evaluate(()=>{phase='play';const before=s.damage;s.gates[0].z=.06001;update(.01);phase='pause';s.t+=.18;draw(0);return {buff:s.damage>before,kind:portalFlashes.at(-1)?.kind,gates:s.gates.length}})
   assert.deepEqual(crossed,{buff:true,kind:'normal',gates:0})
   await page.screenshot({path:resolve(out,width+'-energy-cross.png')})
+  // Dense mixed-sized lineup immediately behind a choice row, frozen for reproducible evidence.
+  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;
+    s.gates=[{z:.22,ids:[9,0,[...rareEvolutionGates.keys()][0]],born:0,reveal:1}];
+    for(const [kind,lane,z] of [[2,-1,.17],[9,1,.17],[0,0,.32],[4,-1,.37],[1,1,.37],[10,0,.55],[3,1,.67]]){enemy(false,kind,lane,z);const e=s.enemies.at(-1);e.elite=false;e.hp=e.max}
+    s.enemies.find(e=>e.kind===4).small=true;phase='pause';draw(0)})
+  await page.screenshot({path:resolve(out,width+'-monster-lineup.png')})
   assert.deepEqual(errors,[]);results.push({width,height,errors,mode:'Canvas fallback layout'});await page.close()
  }
  console.log('PASS: production browser, 3 viewport sizes, six UI screens, real portraits, no page errors or horizontal overflow')
