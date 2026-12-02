@@ -409,7 +409,7 @@ export function createBattleRenderer(canvas, adapters) {
       scene.traverse(node => { if (node.isMesh && node.material) node.material.needsUpdate = true })
     }
     const roadTime = state ? time - state.lockedTime : time
-    const atmosphere = world.update(state?.world ?? adapters.selectedWorld(), roadTime, quality, {time,active:state?.weatherActive,locked:!state||state.enemies.some(e=>e.fixed&&!e.dead)})
+    const atmosphere = world.update(state?.world ?? adapters.selectedWorld(), roadTime, quality, {time,active:state?.weatherActive,locked:!state||state.enemies.some(e=>e.fixed&&!e.dead),boss:Boolean(state?.enemies.some(e=>e.fixed&&!e.dead))})
     buildBins(state)
     squadContacts.length=0
     if (state) {
@@ -436,7 +436,7 @@ export function createBattleRenderer(canvas, adapters) {
       composer.render(timing.dt)
     } else gl.render(scene, view.camera)
     renderCost += (performance.now() - started - renderCost) * .05
-    report = { engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName,
+    report = { engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
       frame: generation, calls: gl.info.render.calls, triangles: gl.info.render.triangles,
       objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
       frameCpuMs: renderCost, scale, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,

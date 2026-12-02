@@ -471,9 +471,43 @@ function drawLifeDetails(ctx,P,a,quality){
    ctx.restore();
   }
  }
- // Sparse ambient drift; stable deterministic positions, no particle allocation.
- if(quality==='low'||a.enemies.length>85)return;
- ctx.save();ctx.fillStyle=['#d5e4cb','#c8a9ff','#ffc08d','#b0ecc1'][a.world]||'#d5e4cb';ctx.globalAlpha=.19;
- for(let i=0;i<5;i++){const z=.25+((t*.025+i*.173)% .72),p=P((i%2?1:-1)*(1.18+.08*Math.sin(t+i)),z,.35+.14*Math.sin(t*.8+i));if(p.visible===false||!Number.isFinite(p.x+p.y+p.k))continue;ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1,Math.min(2.4,p.k*2)),0,Math.PI*2);ctx.fill()}
+
+}
+
+
+// V2.4.8: Canvas roadside counterpart; explicit lane clearance and quality budgets.
+const worldArtColors=['#e2c18b','#bf8aff','#ff925c','#a5e9bb'];
+function worldArtBudget(quality,locked=false){return quality==='low'?4:locked?8:quality==='high'?16:10}
+function drawWorldRoadside(ctx,P,index,roadTime,time,quality,locked=false,active=false,entry=1){
+ const c=worldArtColors[index]||worldArtColors[0],n=worldArtBudget(quality,locked),pulse=.76+.16*Math.sin(time*[1.25,2.1,1.65,.78][index]);
+ ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,entry))*.82;
+ for(let i=n-1;i>=0;i--){
+  const side=i%2?1:-1,z=.13+((i*.137+roadTime*.05)%1.29),p=P(side*(2.65+(i%3)*.38),z),k=Math.max(.1,p.k),x=p.x,y=p.y;
+  if(p.visible===false||!Number.isFinite(x+y+k))continue;
+  if(index===0){ctx.fillStyle='#536b79';ctx.fillRect(x-17*k,y-11*k,34*k,11*k);ctx.fillStyle='#81949b';ctx.fillRect(x-9*k,y-17*k,18*k,7*k);ctx.fillStyle='#273742';for(const j of [-1,1]){ctx.beginPath();ctx.arc(x+j*11*k,y,4*k,0,Math.PI*2);ctx.fill()}ctx.fillStyle=c;ctx.fillRect(x-13*k,y-7*k,6*k,2*k);}
+  else if(index===1){ctx.fillStyle='#43516d';ctx.fillRect(x-2*k,y-45*k,4*k,45*k);ctx.fillStyle='#463456';ctx.fillRect(x-18*k,y-49*k,36*k,18*k);ctx.strokeStyle=c;ctx.lineWidth=Math.max(.7,1.8*k);ctx.strokeRect(x-17*k,y-48*k,34*k,16*k);ctx.fillStyle=c;ctx.globalAlpha=entry*pulse*.68;ctx.fillRect(x-11*k,y-43*k,22*k,3*k);ctx.globalAlpha=entry*.82;}
+  else if(index===2){ctx.fillStyle='#77524d';ctx.beginPath();ctx.moveTo(x-17*k,y);ctx.lineTo(x-9*k,y-20*k);ctx.lineTo(x+8*k,y-26*k);ctx.lineTo(x+19*k,y);ctx.closePath();ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=Math.max(.9,2.6*k);ctx.beginPath();ctx.moveTo(x-14*k,y+1*k);ctx.lineTo(x-6*k,y-4*k);ctx.lineTo(x+2*k,y+3*k);ctx.lineTo(x+16*k,y-2*k);ctx.stroke();}
+  else{for(const j of [-1,0,1]){ctx.fillStyle=j===0?c:'#589b88';ctx.beginPath();ctx.moveTo(x+j*10*k-5*k,y);ctx.lineTo(x+j*10*k-3*k,y-(j===0?33:19)*k);ctx.lineTo(x+j*10*k+5*k,y-(j===0?27:15)*k);ctx.lineTo(x+j*10*k+7*k,y);ctx.closePath();ctx.fill()}}
+  if(locked){ctx.strokeStyle=c;ctx.globalAlpha=entry*.38;ctx.lineWidth=Math.max(1,2*k);ctx.beginPath();ctx.moveTo(x-18*k,y+5*k);ctx.lineTo(x+18*k,y+5*k);ctx.stroke();ctx.globalAlpha=entry*.82}
+ }
+ // Decorative weather only outside playable lanes, no imitation of danger telegraphs.
+ if(!locked){const count=quality==='low'?4:quality==='high'?14:8;ctx.strokeStyle=c;ctx.fillStyle=c;ctx.globalAlpha=active?.38:.22;
+  for(let i=0;i<count;i++){const q=(time*(index<2?.9:index===2?.32:.13)+i*.173)%1,p=P((i%2?1:-1)*(2.3+(i%4)*.42),.2+(i*.193+roadTime*.025)%1.1),k=p.k;if(!Number.isFinite(p.x+p.y+k))continue;
+   const y=p.y-(index<2?1-q:q)*65*k;ctx.beginPath();if(index<2){ctx.moveTo(p.x,y);ctx.lineTo(p.x+(index===1?4:2)*k,y+10*k);ctx.stroke()}else{ctx.arc(p.x+Math.sin(time+i)*3*k,y,Math.max(.7,1.8*k),0,Math.PI*2);ctx.fill()}
+  }
+ }
  ctx.restore();
+}
+// Chest motifs are secondary to the existing red/green/gold reward identity.
+function drawWorldChestMark(ctx,p,index,color,scale=1){
+ const k=Math.max(.6,Math.min(1.5,p.k))*scale,x=p.x,y=p.y;
+ if(!Number.isFinite(x+y+k))return;
+ ctx.save();ctx.strokeStyle='#182533';ctx.fillStyle=color;ctx.lineWidth=1.5*k;
+ ctx.beginPath();ctx.ellipse(x,y,7*k,6*k,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+ ctx.strokeStyle='#182533';ctx.beginPath();
+ if(index===0){ctx.moveTo(x-4*k,y-3*k);ctx.lineTo(x+4*k,y-3*k);ctx.moveTo(x-4*k,y+2*k);ctx.lineTo(x+4*k,y+2*k)}
+ else if(index===1){ctx.moveTo(x-3*k,y-3*k);ctx.lineTo(x+3*k,y-3*k);ctx.lineTo(x-2*k,y+3*k);ctx.lineTo(x+4*k,y+3*k)}
+ else if(index===2){ctx.moveTo(x-3*k,y+3*k);ctx.lineTo(x,y-4*k);ctx.lineTo(x+3*k,y+3*k)}
+ else{ctx.moveTo(x,y-4*k);ctx.lineTo(x+4*k,y);ctx.lineTo(x,y+4*k);ctx.lineTo(x-4*k,y);ctx.closePath()}
+ ctx.stroke();ctx.restore();
 }
