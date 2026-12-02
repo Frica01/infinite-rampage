@@ -13,8 +13,9 @@ function fields(o, allowed) {
   requireValid(record(o) && Object.keys(o).every(k => allowed.includes(k)));
 }
 export function validateProgress(p) {
-  fields(p, ['coins','kills','level','training','wins','campaignUnlocked','exploration','bestiary']);
+  fields(p, ['coins','kills','level','training','wins','campaignUnlocked','exploration','bestiary','eventAtlas']);
   for (const k of ['coins','kills','level','training','wins']) if (own(p,k)) requireValid(integer(p[k]));
+  if (own(p,'eventAtlas')) requireValid(integer(p.eventAtlas,127));
   if (own(p,'campaignUnlocked')) requireValid(integer(p.campaignUnlocked,7));
   if (own(p,'exploration')) {
     const e = p.exploration, flags = ['secretFusion','sentinel','trial','untouched','elementalist'];

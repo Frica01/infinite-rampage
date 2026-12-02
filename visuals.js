@@ -378,3 +378,31 @@ function drawWeaponQuality(ctx,P,a,color){
  if(a.quality>=3){ctx.globalAlpha=.4;ctx.beginPath();ctx.ellipse(p.x,p.y,r*1.22,r*.34,0,0,Math.PI*2);ctx.stroke()}
  ctx.restore();
 }
+
+
+// Distinct route/hero silhouettes in one bounded ground sigil. No combat state or RNG.
+function drawRunIdentity(ctx,P,a,routes,quality){
+ const p=P(a.x,.045,.18);if(p.visible===false||!Number.isFinite(p.x+p.y+p.k))return;
+ let route=-1,points=1;for(let i=0;i<6;i++)if((a.buildPoints?.[i]||0)>points){route=i;points=a.buildPoints[i]}
+ const r=Math.max(15,Math.min(39,24*p.k)),t=a.t;
+ if(route>=0){
+  ctx.save();ctx.strokeStyle=routes[route].color;ctx.globalAlpha=.58;ctx.lineWidth=1.6;
+  const count=[4,6,6,3,4,8][route],spin=route===1||route===5?t*.8:0;
+  for(let i=0;i<count;i++){const angle=i*Math.PI*2/count+spin,x=Math.cos(angle)*r,y=Math.sin(angle)*r*.36;
+   ctx.beginPath();ctx.moveTo(p.x+x*.78,p.y+y*.78);ctx.lineTo(p.x+x,p.y+y);
+   if(route===1||route===5)ctx.lineTo(p.x+x*.93+3,p.y+y*.93-3);
+   else if(route===2||route===4)ctx.lineTo(p.x+x*.85-3,p.y+y*.85-3);
+   ctx.stroke()}
+  ctx.restore();
+ }
+ // Existing hero talent status, not extra perks: short arc reflects actual charge/cooldown.
+ let progress=0,color='#83e6b5';
+ if(a.role===3){progress=(a.talentCharge||0)/12;color='#73bfff'}
+ else if(a.role===2&&!a.fusion){progress=Math.min(1,((a.chain||0)+(a.blast||0))/3);color='#ac9cff'}
+ else if(a.role===1&&a.counterUntil>a.t){progress=Math.min(1,(a.counterUntil-a.t)/3);color='#ffcf75'}
+ else if(a.role===0&&a.gateRows>=3){progress=((a.gateRows-3)%3)/3;color='#58e8ca'}
+ if(progress>0){ctx.save();ctx.strokeStyle=color;ctx.globalAlpha=.75;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y,r*.66,r*.24,0,Math.PI,Math.PI+Math.PI*2*progress);ctx.stroke();ctx.restore()}
+ // Rare encounter marker, independent of distance and quality. At most one live hunter.
+ const e=a.enemies.find(e=>e.rareHunt&&!e.dead);
+ if(e){const q=P(e.lane,e.z,2.5);if(q.visible!==false&&Number.isFinite(q.x+q.y+q.k)){const d=Math.max(4,Math.min(9,8*q.k));ctx.save();ctx.fillStyle='#e6a4ff';ctx.strokeStyle='#24162d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(q.x,q.y-d);ctx.lineTo(q.x+d,q.y);ctx.lineTo(q.x,q.y+d);ctx.lineTo(q.x-d,q.y);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}}
+}
