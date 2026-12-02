@@ -152,6 +152,8 @@ function updateSupport(a){
  while(a.support.length&&a.support[0].until<=a.t+1e-9){
   const batch=a.support.shift();
   recordSupportLife(a,batch,'out');
+  // Report evidence only: count natural expiry, not combat casualties or gate losses.
+  if(fourEndless(a)){const r=roundRecord(a);r.supportExpired=(r.supportExpired||0)+batch.count;r.lastSupportOut=a.t;}
   a.army[batch.type]-=batch.count;
   a.team-=batch.count;
   a.wounds[batch.type]=0;
@@ -570,17 +572,31 @@ function refreshBattleHeader(a,d,locked){
  refreshDefenseAlert(a);
 }
 // Actual near-front threat, not a guessed lane. Ignore dead enemies and fixed bosses.
-function nearestBreachThreat(a){
+function nearestBreachThreat(a,offLane=false){
  let threat=null;
- for(const e of a.enemies??[])if(!e.dead&&!e.boss&&e.z>.06&&e.z<=.22&&(!threat||e.z<threat.z))threat=e;
+ for(const e of a.enemies??[])if(!e.dead&&!e.boss&&e.z>=breachZ&&e.z<=.22&&(!offLane||Math.abs(e.lane-a.x)>=.65)&&(!threat||e.z<threat.z))threat=e;
  return threat;
 }
+function earlyBreachThreat(a){
+ return fourEndless(a)&&a.t<60&&a.wave<=3?nearestBreachThreat(a,true):null;
+}
 function refreshDefenseAlert(a){
- const el=$('lowDefense'),low=Number.isFinite(a.defense)&&a.defense<=30;
- el.hidden=!low||!$('hudDetails').hidden;
+ const el=$('lowDefense'),low=Number.isFinite(a.defense)&&a.defense<=30,early=phase==='play'?earlyBreachThreat(a):null;
  const urgent=low&&fourEndless(a)?nearestBreachThreat(a):null;
- const label=low?'防线告急 · '+Math.max(0,Math.ceil(a.defense))+'%'+(urgent?' · '+laneName(urgent.lane)+'道':''):'';
+ const label=phase!=='play'?'':low?'防线告急 · '+Math.max(0,Math.ceil(a.defense))+'%'+(urgent?' · '+laneName(urgent.lane)+'道':''):early?'漏怪预警 · '+laneName(early.lane)+'道 · '+Math.ceil(a.defense)+'%':'';
+ // Keep the old expanded low-defense behavior; an actual early off-lane threat is useful in either layout.
+ el.hidden=!label||(low&&!$('hudDetails').hidden);
  if(el.textContent!==label)el.textContent=label;
+}
+// Active reinforcement batches only; count those actually scheduled to depart in the next three seconds.
+function supportDeparture(a){
+ let count=0,seconds=Infinity;
+ for(const b of a.support??[]){const left=b.until-a.t;if(b.count>0&&left>0&&left<=3){count+=b.count;seconds=Math.min(seconds,left)}}
+ return count?{count,seconds:Math.ceil(seconds)}:null;
+}
+function supportDepartureText(a){
+ if(phase!=='play'||!fourEndless(a))return '';
+ const d=supportDeparture(a);return d?'援军 '+d.count+' 人 · 3秒内撤离':'';
 }
 function heroHealthLayout(a,p,w,h){
  if(!p||p.visible===false||!Number.isFinite(p.x+p.y)||!Number.isFinite(a.hp)||!(a.maxHp>0))return null;
@@ -600,7 +616,7 @@ function refreshWeatherStatus(a,locked){
  const el=$('weatherStatus');el.hidden=!(a.weatherWarn&&!locked);
  el.textContent=el.hidden?'':worldRules[a.world].weather+(a.weatherActive?' · 危险':' · 预警')+' · 躲开'+laneName(a.weatherLane)+'道';
 }
-function refreshTacticalStrip(a){const active=buildRoutes.map((r,i)=>({r,p:a.buildPoints?.[i]||0})).filter(x=>x.p>0).sort((x,y)=>y.p-x.p);const primary=active[0],el=$('tacticalStrip');el.textContent=primary?primary.r.short+' '+primary.p+'/4'+(active.length>1?' · '+active[1].r.short+' '+active[1].p+'/4':''):'尚未构筑';el.style.color=primary?.r.color||'#b9cbd7';const epic=$('heroEpicHUD'),d=heroEpics[a.role];epic.textContent=epicProgress(a);epic.hidden=$('hudDetails').hidden&&!a.heroEpic&&((a.buildPoints?.[d.routes[0]]||0)+(a.buildPoints?.[d.routes[1]]||0)<3);epic.style.color=a.heroEpic?d.color:'#a9c4d1';$('tacticalFusion').textContent=fusionRecipes.filter((_,i)=>fusionActive(a,i)).length?'融合 '+fusionRecipes.filter((_,i)=>fusionActive(a,i)).length:'自由构筑';$('tacticalAlert').textContent=a.trapUntil>a.t?'攻速−20% · '+Math.ceil(a.trapUntil-a.t)+'秒':mysteryText(a)||'';$('tacticalAlert').hidden=!$('tacticalAlert').textContent;}
+function refreshTacticalStrip(a){const active=buildRoutes.map((r,i)=>({r,p:a.buildPoints?.[i]||0})).filter(x=>x.p>0).sort((x,y)=>y.p-x.p);const primary=active[0],el=$('tacticalStrip');el.textContent=primary?primary.r.short+' '+primary.p+'/4'+(active.length>1?' · '+active[1].r.short+' '+active[1].p+'/4':''):'尚未构筑';el.style.color=primary?.r.color||'#b9cbd7';const epic=$('heroEpicHUD'),d=heroEpics[a.role];epic.textContent=epicProgress(a);epic.hidden=$('hudDetails').hidden&&!a.heroEpic&&((a.buildPoints?.[d.routes[0]]||0)+(a.buildPoints?.[d.routes[1]]||0)<3);epic.style.color=a.heroEpic?d.color:'#a9c4d1';$('tacticalFusion').textContent=fusionRecipes.filter((_,i)=>fusionActive(a,i)).length?'融合 '+fusionRecipes.filter((_,i)=>fusionActive(a,i)).length:'自由构筑';$('tacticalAlert').textContent=a.trapUntil>a.t?'攻速−20% · '+Math.ceil(a.trapUntil-a.t)+'秒':mysteryText(a)||supportDepartureText(a);$('tacticalAlert').hidden=!$('tacticalAlert').textContent;}
 function refreshGrowthHUD(a){
  const hint=phase==='play'?growthHint(a):'',h=$('growthHint'),el=$('growthReward'),r=growthState(a).reward,visible=phase==='play'&&r&&a.t<r.until;
  h.hidden=!hint;h.textContent=hint;
@@ -944,8 +960,21 @@ $('campaignStage').onchange=campaignHint;
 let guideEnabled=true;try{guideEnabled=localStorage.getItem('rampage-guide-v24')!=='off'}catch{}
 function setGuideEnabled(value){guideEnabled=Boolean(value);try{localStorage.setItem('rampage-guide-v24',guideEnabled?'on':'off')}catch{}$('guideToggle').textContent='新手提示：'+(guideEnabled?'开':'关');if(!guideEnabled)$('sortieGuide').hidden=true}
 function sortieGuideText(a){
- if(!a||a.t>=42||a.firstEvolutionAt!=null&&a.t>=a.firstEvolutionAt+3)return '';
- if(fourEndless(a)&&a.wave<=3&&a.defense<=70){const threat=nearestBreachThreat(a);if(threat)return '先拦截'+laneName(threat.lane)+'道近处敌人 · 再选光幕。';if(a.weaponLevel===0)return '防线受损 · 优先攻击或武器进阶，再追求流派。';}
+ if(!a)return '';
+ if(fourEndless(a)){
+  if(a.t>=60)return '';
+  const threat=(a.defense<=70&&a.wave<=3?nearestBreachThreat(a):null)||earlyBreachThreat(a);
+  if(threat)return '先拦截'+laneName(threat.lane)+'道近处敌人 · 再选光幕。';
+  if(supportDeparture(a))return '援军即将撤离 · 补援军或提升永久火力。';
+  if(a.defense<=70&&a.weaponLevel===0)return '防线受损 · 兼顾援军、攻击及武器进阶。';
+  if(a.t>=3&&a.firstGateAt==null)return '人数光幕提供20秒援军 · 攻击与武器强化本局保留。';
+  if(a.firstGateAt!=null&&a.weaponLevel===0)return '武器未进阶 · 援军撑前期，兼顾武器进阶。';
+  if(a.firstEvolutionAt!=null)return '流派已进化 · 续援军、补火力，再探索融合。';
+  if(a.firstAwakenAt!=null)return '2/4已觉醒 · 兼顾援军与火力，再冲4/4。';
+  if(a.firstGateAt!=null)return '援军会撤离 · 兼顾火力与2/4觉醒。';
+  return '自动射击 · 滑动换道 · 远点跨两格及以上 / Q、E 闪现。';
+ }
+ if(a.t>=42||a.firstEvolutionAt!=null&&a.t>=a.firstEvolutionAt+3)return '';
  if(a.firstEvolutionAt!=null)return '流派成型！试着搭配另一种流派，探索融合。';
  if(a.firstAwakenAt!=null)return '同一流派达到 4/4 即完成进化。留意防线与敌方预警。';
  if(a.firstGateAt!=null)return '选择同一流派光幕：2/4 觉醒，4/4 进化。';
@@ -1083,11 +1112,19 @@ function sampleRoundGrowth(a,dps,final=false){
 }
 function roundAdvice(a,win,cause){
  const r=roundRecord(a),p=buildRoutes.map((_,i)=>a.buildPoints?.[i]||0),strong=p.indexOf(Math.max(...p));
- const facts=win?(a.mode==='campaign'&&a.campaignStage+1<campaignStages.length?'通关成功，可以挑战下一关或尝试其他构筑。':'挑战完成，可以尝试其他英雄或构筑。'):cause==='breach'?'本局防线耗尽。优先清理近处敌人，避免为远处宝箱错过拦截时机。':a.hp<=0?'本局生命耗尽。注意危险轨道与远程弹道，适时换道或补充防御。':'本局战斗结束。可尝试另一条成长路线。';
+ let facts=win?(a.mode==='campaign'&&a.campaignStage+1<campaignStages.length?'通关成功，可以挑战下一关或尝试其他构筑。':'挑战完成，可以尝试其他英雄或构筑。'):cause==='breach'?'本局防线耗尽。优先清理近处敌人，避免为远处宝箱错过拦截时机。':a.hp<=0?'本局生命耗尽。注意危险轨道与远程弹道，适时换道或补充防御。':'本局战斗结束。可尝试另一条成长路线。';
  let next='';
  if(p[strong]<4)next=`下局可优先选择${buildRoutes[strong].name}光幕，先达2点觉醒，再达4点进化。`;
  else{let choice=null;for(const [i,f] of fusionRecipes.entries()){if(fusionActive(a,i))continue;const [x,y]=f.routes;for(const [u,v] of [[x,y],[y,x]]){const need=Math.max(0,4-p[u])+Math.max(0,2-p[v]);if(!choice||need<choice.need)choice={need,u,v,name:f.name}}}next=choice?`下局可尝试${choice.name}：${buildRoutes[choice.u].short}4点 + ${buildRoutes[choice.v].short}至少2点。`:'四种交叉融合均已激活，下一局可尝试其他英雄或挑战。'}
- if(!win&&cause==='breach'&&fourEndless(a)&&a.wave<=4){const lane=a.breach&&Number.isFinite(a.breach.lane)?'最后漏怪：'+laneName(a.breach.lane)+'道。':'';next=lane+(a.weaponLevel===0?'武器仍未进阶；下局先补攻击、攻速或武器，再追求流派。':p[strong]<4?'流派尚未成型；先保证近处敌人被清理，再考虑凑齐4点。':'已完成流派进化；优先拦截近处敌人，保留闪现处理侧翼。');}
+ if(!win&&cause==='breach'&&fourEndless(a)&&a.wave<=4){
+  const lane=a.breach&&Number.isFinite(a.breach.lane)?'最后漏怪：'+laneName(a.breach.lane)+'道。':'';
+  next=lane+(a.weaponLevel===0?'武器仍未进阶；先兼顾援军、攻击及武器，再追求流派。':p[strong]<4?'流派尚未成型；先补援军或火力、拦截近敌，再冲4点。':'已完成流派进化；续援军、稳火力，保留闪现拦截侧翼。');
+  const since=(a.breach?.t??a.t)-r.lastSupportOut;
+  if(a.t<=60&&Number.isFinite(since)&&since>=0&&since<=12&&r.supportExpired>0){
+   facts='本局防线耗尽；失守前'+Math.max(0,Math.round(since))+'秒有援军到期撤离（本局累计'+r.supportExpired+'人）。';
+   next=lane+(a.weaponLevel===0?'武器仍未进阶；':'')+'援军仅支援20秒，撤离前补援军或提升永久火力，再选远处光幕。';
+  }
+ }
  if(r.trap&&!win)next+=' 本局触发过陷阱，注意红箱预警。';
  return [facts,next];
 }
@@ -1350,7 +1387,7 @@ if(phase==='play')for(const e of s.enemies){if(e.dead||e.z>=breachZ)continue;
 }
 compactLive(s.bullets,b=>!b.dead&&b.z<1.52);compactLive(s.enemies,e=>!e.dead);let need=40+s.level*12;while(s.xp>=need){s.xp-=need;s.level++;s.damage*=1.09;s.maxHp*=1.04;s.hp=Math.min(s.maxHp,s.hp+s.maxHp*.1);announce('LEVEL UP · '+s.level);need=40+s.level*12}if(s.hp<=0&&phase==='play')finish(false);
 if(dt<=1/60+1e-9&&phase==='play'&&s.t<(s.hudAt??0))return;s.hudAt=s.t+.10;updateSortieGuide();
-$('formation').textContent=formation(s).name;$('formation').title='切换阵型 · '+formation(s).name+(['',' · 输出+25% / 承伤+15%',' · 输出−20% / 承伤−35%'][s.formation||0]);refreshWeatherStatus(s,locked);$('worldRule').textContent=worlds[s.world][0]+(s.weatherWarn?' · '+worldRules[s.world].weather:'')+' · 拦截 '+(s.intercepts||0)+(s.mode==='campaign'?' · '+campaignStages[s.campaignStage].focus:'');$('hud').classList.toggle('riding',Boolean(s.heroRide));refreshBattleHeader(s,d,locked);$('kills').textContent=`击杀 ${s.kills} · 拦截 ${s.intercepts||0} · 怪物 ${s.enemies.length}${s.t-(s.lastKill??-100)<=2.5&&s.combo>=2?' · '+s.combo+'连杀':''}`;$('power').textContent=`DPS ${Math.round(armyDps(s)).toLocaleString()}`;if(!$('hudDetails').hidden)$('hudCombatStats').textContent=$('kills').textContent+' · '+$('power').textContent+' · 金币 '+s.coins;$('hp').style.width=Math.max(0,s.hp/s.maxHp*100)+'%';$('healthText').textContent='生命 '+Math.max(0,Math.ceil(s.hp))+'/'+Math.ceil(s.maxHp);$('xp').style.width=s.xp/need*100+'%';$('defense').style.width=s.defense+'%';$('defense').style.background=s.defense<=40?'#ef7775':s.defense<=60?'#e8ba6c':'#64c9bd';$('defenseText').textContent='防线 '+s.defense+'%';const support=supportCount(s),supportLeft=s.support.length?Math.max(0,Math.ceil(s.support[0].until-s.t)):0;$('build').style.color=qualities[s.quality][2];refreshFieldHUD(s);refreshGrowthHUD(s);$('build').textContent=`人数 ${permanentTeam}${support?' · 支援 '+support+' ('+supportLeft+'秒'+(supportLeft<=3?' · 即将撤离':'')+')':s.supportIncoming.length?' · 支援在途':''} · ${weapons[s.weapon].name}${s.weaponLevel?' +'+s.weaponLevel:''} · ${qualities[s.quality][0]}`;$('buildProgress').textContent=buildSummary(s)+(mysteryText(s)?' / '+mysteryText(s):'');refreshTacticalStrip(s);$('heroTalent').textContent=heroTalentText(s);$('notice').textContent=phase!=='end'&&s.noticeTime>0?s.notice:'';let bosses=s.enemies.filter(e=>e.fixed&&!e.dead),boss=bosses[0];$('bossPanel').hidden=phase==='end'||!boss;if(boss&&phase!=='end'){let hp=bosses.reduce((n,e)=>n+e.hp,0),max=bosses.reduce((n,e)=>n+e.max,0);$('bossText').textContent=`${bosses.map(e=>e.themeName||(e.worldBoss?'世界首领':'关卡首领')).join(' & ')} · ${Math.ceil(hp).toLocaleString()} / ${Math.ceil(max).toLocaleString()} · ${bosses.map(e=>'阶段 '+(e.combatPhase||1)+'/4 '+bossDuelStatus(e,s.t)).join(' / ')}${s.bossSupplyAt!=null?" · 补给 "+Math.max(0,Math.ceil(s.bossSupplyAt-s.t))+"s":""} · 狂暴 ${Math.floor(boss.bossAge/15)}${boss.siegeGuard?(boss.z>.520001?' · 入场装甲':boss.parts?.armor.hp===0?' · 核心暴露':' · 过载护甲'):''}`;$('bossHp').style.width=Math.max(0,hp/max*100)+'%';$('bossParts').textContent=bosses.filter(e=>e.parts).map(e=>{const p=e.parts,ln=laneName,pct=x=>Math.ceil(x.hp/x.max*100)+'%';return `${bosses.length>1?ln(Math.round(e.lane))+'首领 · ':''}武器(${ln(p.weapon.lane)}) ${p.weapon.hp>0?pct(p.weapon):'已毁'} · 装甲(${ln(p.armor.lane)}) ${p.armor.hp>0?pct(p.armor):'已破'}${p.armor.hp===0?' · 核心('+ln(p.coreLane)+') +20%':''}`}).join(' / ')}
+$('formation').textContent=formation(s).name;$('formation').title='切换阵型 · '+formation(s).name+(['',' · 输出+25% / 承伤+15%',' · 输出−20% / 承伤−35%'][s.formation||0]);refreshWeatherStatus(s,locked);$('worldRule').textContent=worlds[s.world][0]+(s.weatherWarn?' · '+worldRules[s.world].weather:'')+' · 拦截 '+(s.intercepts||0)+(s.mode==='campaign'?' · '+campaignStages[s.campaignStage].focus:'');$('hud').classList.toggle('riding',Boolean(s.heroRide));refreshBattleHeader(s,d,locked);$('kills').textContent=`击杀 ${s.kills} · 拦截 ${s.intercepts||0} · 怪物 ${s.enemies.length}${s.t-(s.lastKill??-100)<=2.5&&s.combo>=2?' · '+s.combo+'连杀':''}`;$('power').textContent=`DPS ${Math.round(armyDps(s)).toLocaleString()}`;if(!$('hudDetails').hidden)$('hudCombatStats').textContent=$('kills').textContent+' · '+$('power').textContent+' · 金币 '+s.coins;$('hp').style.width=Math.max(0,s.hp/s.maxHp*100)+'%';$('healthText').textContent='生命 '+Math.max(0,Math.ceil(s.hp))+'/'+Math.ceil(s.maxHp);$('xp').style.width=s.xp/need*100+'%';$('defense').style.width=s.defense+'%';$('defense').style.background=s.defense<=40?'#ef7775':s.defense<=60?'#e8ba6c':'#64c9bd';$('defenseText').textContent='防线 '+s.defense+'%';const support=supportCount(s),supportLeft=s.support.length?Math.max(0,Math.ceil(s.support[0].until-s.t)):0,departure=fourEndless(s)?supportDeparture(s):null;$('build').style.color=qualities[s.quality][2];refreshFieldHUD(s);refreshGrowthHUD(s);$('build').textContent=`人数 ${permanentTeam}${support?' · 支援 '+support+' ('+supportLeft+'秒'+(departure?' · '+departure.count+'人3秒内撤离':supportLeft<=3?' · 即将撤离':'')+')':s.supportIncoming.length?' · 支援在途':''} · ${weapons[s.weapon].name}${s.weaponLevel?' +'+s.weaponLevel:''} · ${qualities[s.quality][0]}`;$('buildProgress').textContent=buildSummary(s)+(mysteryText(s)?' / '+mysteryText(s):'');refreshTacticalStrip(s);$('heroTalent').textContent=heroTalentText(s);$('notice').textContent=phase!=='end'&&s.noticeTime>0?s.notice:'';let bosses=s.enemies.filter(e=>e.fixed&&!e.dead),boss=bosses[0];$('bossPanel').hidden=phase==='end'||!boss;if(boss&&phase!=='end'){let hp=bosses.reduce((n,e)=>n+e.hp,0),max=bosses.reduce((n,e)=>n+e.max,0);$('bossText').textContent=`${bosses.map(e=>e.themeName||(e.worldBoss?'世界首领':'关卡首领')).join(' & ')} · ${Math.ceil(hp).toLocaleString()} / ${Math.ceil(max).toLocaleString()} · ${bosses.map(e=>'阶段 '+(e.combatPhase||1)+'/4 '+bossDuelStatus(e,s.t)).join(' / ')}${s.bossSupplyAt!=null?" · 补给 "+Math.max(0,Math.ceil(s.bossSupplyAt-s.t))+"s":""} · 狂暴 ${Math.floor(boss.bossAge/15)}${boss.siegeGuard?(boss.z>.520001?' · 入场装甲':boss.parts?.armor.hp===0?' · 核心暴露':' · 过载护甲'):''}`;$('bossHp').style.width=Math.max(0,hp/max*100)+'%';$('bossParts').textContent=bosses.filter(e=>e.parts).map(e=>{const p=e.parts,ln=laneName,pct=x=>Math.ceil(x.hp/x.max*100)+'%';return `${bosses.length>1?ln(Math.round(e.lane))+'首领 · ':''}武器(${ln(p.weapon.lane)}) ${p.weapon.hp>0?pct(p.weapon):'已毁'} · 装甲(${ln(p.armor.lane)}) ${p.armor.hp>0?pct(p.armor):'已破'}${p.armor.hp===0?' · 核心('+ln(p.coreLane)+') +20%':''}`}).join(' / ')}
 }
 function project(l,z){return canvasRoadPoint(l,z,W,H,s?combatShake(s,s.t)*Math.min(W,H)*.18:0)}
 function poly(points,fill){ctx.fillStyle=fill;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill()}
