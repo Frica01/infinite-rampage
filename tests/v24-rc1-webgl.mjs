@@ -36,6 +36,14 @@ try{
    await page.evaluate(role=>{selected=role;document.getElementById('world').value=String(role);start('endless');s.heroEpic=true;s.heroEpicAt=s.t;s.spawn=s.gate=s.lootTimer=s.nestTimer=999;for(let i=0;i<12;i++)enemy(false,i%11,i%3-1,.42+(i%4)*.17)},role)
    await page.waitForFunction(()=>s.t>1&&window.__battleRenderStats?.animated>0,undefined,{timeout:20000});await page.evaluate(()=>{s.hp=s.maxHp*.25;s.lane=s.x=-1});await page.waitForFunction(()=>{const e=document.getElementById('heroHealth'),r=e.getBoundingClientRect();return !e.hidden&&e.getAttribute('aria-valuenow')==='25'&&r.x>=0&&r.x+r.width<=innerWidth&&r.y>=0&&r.y+r.height<=innerHeight},undefined,{timeout:10000});await page.screenshot({path:resolve(out,`${width}-role${role}.png`)});const stats=await page.evaluate(()=>window.__battleRenderStats);assert.equal(stats.engine,'three-webgl2');assert(stats.worldAccents>0&&stats.calls>0&&stats.glbFailed===0);assert(stats.scale>=(width===390?1.275:.85)-1e-6&&stats.bufferWidth*stats.bufferHeight<=3110400)
   }
+  // Freeze simulation only for reproducible visual evidence; cross via real update().
+  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;s.gates=[{z:.18,ids:[9,0,[...rareEvolutionGates.keys()][0]],born:0,reveal:1}];phase='pause';draw(0)})
+  await page.screenshot({path:resolve(out,width+'-energy-approach.png')})
+  const crossed=await page.evaluate(()=>{phase='play';const before=s.damage;s.gates[0].z=.06001;update(.01);phase='pause';s.t+=.18;draw(0);return {buff:s.damage>before,kind:portalFlashes.at(-1)?.kind,gates:s.gates.length}})
+  assert.deepEqual(crossed,{buff:true,kind:'normal',gates:0})
+  await page.screenshot({path:resolve(out,width+'-energy-cross.png')})
+  assert.equal(await page.evaluate(()=>window.__battleRenderStats.engine),'three-webgl2')
+  assert(await page.evaluate(()=>window.__battleRenderStats.gateShardCount>0&&!window.__battleRenderStats.bloom))
   // Controlled stress, not a gameplay balance run. Sample the first 12 wall-clock seconds.
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.hp=s.maxHp=1e9;for(let i=0;i<180;i++){enemy(false,i%11,i%3-1,.55+(i%30)*.023);let e=s.enemies.at(-1);e.hp=e.max=1e9;e.speedBoost=.001}for(let i=0;i<350;i++)s.bullets.push({lane:i%3-1,z:.07+(i%25)*.004,speed:.01,damage:1,pierce:1,weapon:0,hit:new Set()});for(let i=0;i<150;i++)s.hostile.push({lane:i%3-1,z:.8,speed:0,hp:100,maxHp:100});s.defense=1e9})
   await page.waitForTimeout(12000)

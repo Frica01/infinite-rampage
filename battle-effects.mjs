@@ -31,7 +31,7 @@ export function createBattleEffects(scene, adapters) {
     batch.count++
   }
   const energy = new T.ShaderMaterial({
-    transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending,
+    transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.NormalBlending, toneMapped:false,
     uniforms: { time: timeUniform },
     vertexShader: `
       varying vec2 vUv; varying vec3 hue; varying float wave; varying float reveal;
@@ -50,8 +50,9 @@ export function createBattleEffects(scene, adapters) {
         float distanceToScan=(p.y-fract(time*.32+wave*.035))*9.;
         float scan=exp(-distanceToScan*distanceToScan);
         float fade=smoothstep(0.,.12,p.y);
-        float alpha=.10+flow*.055+ribbon*.105+scan*.16+border*.39;
-        gl_FragColor=vec4(hue*(.82+scan*.38+border*.38),alpha*mix(.7,1.,fade)*reveal);
+        float alpha=.26+flow*.11+ribbon*.14+scan*.23+border*.26;
+        vec3 light=mix(hue*(1.18+flow*.22+scan*.45),vec3(1.),clamp(border*.62+scan*.21+ribbon*.10,0.,.8));
+        gl_FragColor=vec4(clamp(light,0.,1.),clamp(alpha*mix(.86,1.,fade)*reveal,0.,.94));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -73,6 +74,10 @@ export function createBattleEffects(scene, adapters) {
   const gateRipples = mesh(new T.RingGeometry(.88, 1, 24), additive, 64)
   gateRipples.name = 'gate-ripples'
   portals.name = 'gate-energy'
+  const gateRims=mesh(new T.BoxGeometry(),new T.MeshBasicMaterial({transparent:true,opacity:.85,depthWrite:false,toneMapped:false}),144)
+  gateRims.name='gate-rims';gateRims.renderOrder=4
+  const gateShards=mesh(new T.OctahedronGeometry(.45),additive,288)
+  gateShards.name='gate-shards';gateShards.renderOrder=5
   gateRipples.renderOrder = 4
   const shields = mesh(new T.SphereGeometry(1, 12, 8), new T.MeshBasicMaterial({transparent:true, opacity:.22, wireframe:true, depthWrite:false, color:'#ffffff'}), 200)
   // Keep critical hit / break effects independent from bullet and portal capacity.
@@ -103,13 +108,16 @@ export function createBattleEffects(scene, adapters) {
     gate.ids.forEach((id, i) => {
       const lane = i - 1, z = gate.z, color = adapters.gateColor(id)
       const widthFactor = .7 + .3 * rise
-      stamp(portals, lane, z, gateHeight / 2 * rise, gateWidth * widthFactor, gateHeight * rise, 1, color)
+      const selected = z < .36 && Math.round(playerLane ?? 0) === lane
+      const approach = Math.max(0, Math.min(1, (.36-z)/.30))
+      stamp(portals, lane, z, gateHeight / 2 * rise, gateWidth * widthFactor, gateHeight * rise, 1, color,0,0,selected?1.2+approach*.45:1)
+      const rim=.035+(selected?.025*approach:0);
+      for(const side of [-1,1])stamp(gateRims,lane+side*.44*widthFactor,z-.002,gateHeight/2*rise,rim,gateHeight*rise,.045,color,0,0,selected?1.55:1.15)
+      stamp(gateRims,lane,z-.002,gateHeight*rise,gateWidth*widthFactor,rim,.045,color,0,0,selected?1.55:1.15)
       for (const side of [-1, 1]) {
         stamp(frames, lane + side * .44 * widthFactor, z, gateHeight / 2 * rise, .085, gateHeight * rise, .19, '#56626c')
         stamp(frames, lane + side * .44 * widthFactor, z, .055*rise, .29*rise, .11*rise, .54*rise, '#727d7c')
       }
-      const selected = z < .23 && Math.round(playerLane ?? 0) === lane
-      const approach = Math.max(0, Math.min(1, (.23-z)/.17))
       stamp(gateRipples, lane, z, .022, .86, .68, 1, color, -Math.PI / 2, 0, (.65 + (selected ? approach*.65 : 0)) * reveal)
       const count = quality === 'low' ? 2 : 4
       for (let j = 0; j < count; j++) {
@@ -238,9 +246,10 @@ export function createBattleEffects(scene, adapters) {
     }
     for (const item of state.gates) gate(item, time, quality, state.x)
     for (const hit of adapters.portalFlashes()) {
-      const age = (time - hit.t) / .65
+      const age = (time - hit.t) / (hit.duration??.65)
       if (age < 0 || age >= 1) continue
-      const dimensions = .45 + age * 2.35
+      const rare=hit.kind==='rare',bad=hit.kind==='bad',color=bad?'#ff657c':hit.color
+      const dimensions = .45 + age * (rare?3.15:2.35)
       stamp(gateRipples, hit.lane, hit.z, .035, dimensions, dimensions*.72, 1, hit.color, -Math.PI / 2, 0, 1.5 * (1 - age))
       if (quality !== 'low') {
         const trailing = Math.max(.12, dimensions-.38)
@@ -248,8 +257,11 @@ export function createBattleEffects(scene, adapters) {
       }
       for (let i = 0; i < (quality === 'low' ? 5 : 12); i++) {
         const angle = i * Math.PI * 2 / (quality === 'low' ? 5 : 12) + age * .42
-        stamp(sparks, hit.lane + Math.sin(angle) * dimensions / laneWidth, hit.z + Math.cos(angle) * dimensions / depthScale,
-          .28 + age * (hit.purify ? 1.8 : .8), .07, .19, .07, hit.color, 0, angle, 2 * (1 - age))
+        const spread=hit.kind&&hit.kind!=='legacy'&&!hit.purify,shrink=Math.max(.12,1-age);
+        const x=spread?((i%4)-1.5)*.18+Math.sin(angle)*age*.50:Math.sin(angle)*dimensions/laneWidth;
+        const y=spread?.28+(Math.floor(i/4)%3)*.65+Math.sin(angle)*age*.38:.28+age*(hit.purify||rare?1.8:.8);
+        stamp(gateShards,hit.lane+x,hit.z+Math.cos(angle)*dimensions/depthScale,Math.max(.06,y),
+          (rare?.20:.15)*shrink,(rare?.52:.37)*shrink,.12*shrink,color,age*2,angle+age*3,2*(1-age))
       }
     }
     // Gate feedback takes precedence over optional player trail decoration.
@@ -282,5 +294,5 @@ export function createBattleEffects(scene, adapters) {
       }
     }
   }
-  return { update, get count() { return owned.reduce((total, item) => total + item.count, 0) } }
+  return { update, get gateCount(){return portals.count},get gateShardCount(){return gateShards.count}, get count() { return owned.reduce((total, item) => total + item.count, 0) } }
 }

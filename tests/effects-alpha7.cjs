@@ -43,14 +43,15 @@ fx.update({...state,gates:rows},8,'medium',light);
 assert.equal(gateEnergy.count,6);assert.equal(gateEnergy.matrices[0].scale[1],1.065); // half-height at reveal .5
 assert.equal(gateEnergy.matrices[3].scale[1],2.13);assert(!('appear' in gateEnergy.material.uniforms));
 assert.equal(gateRipples.count,9);
+const rims=batches.find(b=>b.name==='gate-rims');assert.equal(rims.count,18);assert(rims.matrices[12].scale[0]>rims.matrices[9].scale[0]);
 console.log('PASS: independent per-instance gate reveal, geometry rise, ripple count (mock only)');
 const flashList=Array.from({length:24},(_,i)=>({lane:i%3-1,z:.06,t:10,color:'#66ddaa',purify:i%2===0}));
 const extraBatches=[];const fx6=c.createBattleEffects({add:x=>extraBatches.push(x)},{bulletColor:()=> '#afffff',portalFlashes:()=>flashList,gateColor:()=> '#fff'});
 const ripples=extraBatches.find(b=>b.name==='gate-ripples');
 fx6.update({...state,gates:[rows[0]]},10.1,'medium',light);
-assert.equal(ripples.count,54);assert.equal(extraBatches.find(b=>b.name==='hostile-cores').count,150);assert.equal(ripples.instanceMatrix.ranges[0][1],54*16);
-fx6.update({...state,gates:[rows[0]]},10.1,'low',light);assert.equal(ripples.count,30);
-fx6.update({...state,gates:[]},10.66,'medium',light);assert.equal(ripples.count,0);
+assert.equal(ripples.count,54);assert.equal(extraBatches.find(b=>b.name==='gate-shards').count,288);assert.equal(extraBatches.find(b=>b.name==='hostile-cores').count,150);assert.equal(ripples.instanceMatrix.ranges[0][1],54*16);
+fx6.update({...state,gates:[rows[0]]},10.1,'low',light);assert.equal(ripples.count,30);assert.equal(extraBatches.find(b=>b.name==='gate-shards').count,120);
+fx6.update({...state,gates:[]},10.66,'medium',light);assert.equal(ripples.count,0);assert.equal(extraBatches.find(b=>b.name==='gate-shards').count,0);
 console.log('PASS: 24 gate flashes + active gate row survive 350 player/150 hostile projectiles, low-quality budget and expiry (mock only)');
 // Beta 7: contact shadows reuse one batch, follow rendered squad transforms, retain attack FX.
 const soft=batches.find(b=>b.name==='soft-contact-shadows');
