@@ -27,7 +27,7 @@ function combatPose(role,weapon,shot,time,forward,lateral,traveling=false,vehicl
  out.roll=turn*(vehicle?.035:profile.roll);out.rate=vehicle?1:profile.rate;
  out.bob=vehicle||!moving?0:profile.bob;out.turn=turn;
  const idle=!vehicle&&!moving&&!traveling?1:0,breath=Math.sin(time*[3.7,2.4,1.8,1.5,2.8][role]||time*2.8);
- out.idleLift=idle*breath*(role===2?.023:.009);out.idleRoll=idle*breath*(role===0?.026:role===1?.008:role===2?.014:.006);out.idleScale=1+idle*breath*(role===3?.006:.012);
+ out.idleLift=idle?breath*(role===2?.023:.009):0;out.idleRoll=idle?breath*(role===0?.026:role===1?.008:role===2?.014:.006):0;out.idleScale=1+idle*breath*(role===3?.006:.012);
  return out;
 }
 
@@ -435,7 +435,7 @@ function lifePose(e,time,phase,moving,quality,out={}){
  if(e.boss){
   const age=time-(e.visualBornAt??-100);
   const intro=age>=0&&age<.9?Math.sin(Math.PI*age/.9)*(1-age/.9):0;
-  if(!warn&&!dash&&!e.impact){out.pitch=-.13*intro;out.lift=.06*intro;out.squash=.035*intro;}
+  if(intro>0&&!warn&&!dash&&!e.impact){out.pitch=-.13*intro;out.lift=.06*intro;out.squash=.035*intro;}
   return out;
  }
  if(warn){out.pitch=-(e.kind===6||e.kind===10?.09:.065)*charge;out.squash=(e.kind===3?.025:-.045)*charge;out.lift=(e.kind===3||e.kind===6?.035:0)*charge;return out}
