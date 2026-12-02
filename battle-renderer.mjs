@@ -174,7 +174,7 @@ export function createBattleRenderer(canvas, adapters) {
       actor.nextHitReaction = time + .7
     }
     const stopped = enemy.nest || (enemy.boss && enemy.z <= (enemy.fixed ? .521 : .231))
-    const motion = dead ? (actor.hasDeath?'death':'idle') : dashing ? 'run' : (enemy.rangedCast || winding) ? 'idle' : attacking ? 'attack' : time < actor.hitAnimationUntil ? 'hit'
+    const motion = dead ? (actor.hasDeath?'death':'idle') : dashing ? 'run' : (enemy.cast || enemy.rangedCast || winding) ? 'idle' : attacking ? 'attack' : time < actor.hitAnimationUntil ? 'hit'
       : stopped || !gait.moving ? 'idle' : enemy.kind === 6 ? 'crawl' : fast ? 'run' : 'walk'
     actor.recoilDepth = T.MathUtils.damp(actor.recoilDepth, dead ? 0 : Math.max(0, reaction) * (enemy.boss ? .0018 : .0045), 18, timing.dt)
     const visualDepth = enemy.z + actor.recoilDepth
@@ -194,6 +194,7 @@ export function createBattleRenderer(canvas, adapters) {
     if (enemy.combatPhase >= 3) color = enemy.variant === 1 ? '#87d9ff' : '#ff9578'
     if (enemy.slow > 0) color = '#a0e2ff'
     if (winding || dashing || meleeState==='armed') color = '#ff9578'
+    if (enemy.cast || enemy.impact) color = enemy.themeColor || (enemy.cast??enemy.impact).color
     if (enemy.rangedCast) color = enemy.kind === 6 ? '#d4a2ff' : '#ffb065'
     if (!winding && !dashing && meleeState!=='armed' && !enemy.rangedCast && !enemy.cast && !enemy.impact) {
       if (shieldFlash > .15) color = '#a9e8ff'
@@ -208,9 +209,9 @@ export function createBattleRenderer(canvas, adapters) {
     const due = actor.animationLag >= interval || dead || enemy.cast || enemy.rangedCast || winding || dashing || (!distant && actor.lastMotion!==motion)
     const speed = motion==='idle' ? 1 : dashing ? T.MathUtils.clamp((enemy.walkSpeed??1.8)/3.2,.28,1.65) : Math.max(.10,gait.rate)
     actor.phase = gait.phase
-    const cast=enemy.rangedCast??(winding?enemy.melee:null)
+    const cast=enemy.cast??enemy.rangedCast??(winding?enemy.melee:null)
     const charge = cast ? 1-Math.max(0,cast.left/cast.total) : 0
-    const release = !dead && (enemy.kind===3||enemy.kind===6) ? Math.max(0,1-(time-(enemy.lastAttack??-100))/.25) : 0
+    const release = dead ? 0 : enemy.impact ? Math.max(0,Math.min(1,enemy.impact.left/.3)) : (enemy.kind===3||enemy.kind===6) ? Math.max(0,1-(time-(enemy.lastAttack??-100))/.25) : 0
     const target=bodyPoseTargets(motion,actor.phase,charge,release,dashing,dead,actor.poseTarget)
     // Tiny visual compression, never override attack anticipation or move collision bounds.
     if(!dead&&!attacking&&!dashing&&!enemy.nest){target.pitch+=reaction*(enemy.boss?.018:.055);target.squash-=reaction*(enemy.boss?.01:.035)}
