@@ -15,6 +15,28 @@ const server=createServer(async(req,res)=>{
 })
 await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser
 const results=[]
+async function foregroundEvidence(page,tag){
+ const regions=await page.evaluate(()=>{
+   draw(0);const row=s.gates[0],P=renderer.project;
+   const rects=battleLanes.map(l=>{const p=P(l,row.z,1.9),q=P(l,row.z,.1);const x=Math.max(0,Math.floor(p.x-6)),y=Math.max(0,Math.floor(Math.min(p.y,q.y)));return {x,y,w:Math.min(innerWidth-x,12),h:Math.min(innerHeight-y,Math.max(1,Math.floor(Math.abs(p.y-q.y))))}});
+   window.__gateEvidenceRow=s.gates;window.__gateEvidenceStyle=['scene3d','hud','overlay'].map(id=>{const e=document.getElementById(id),v=e.style.visibility;e.style.visibility='hidden';return [id,v]});
+   return {rects,drawn:foregroundGateCount,contextLost:ctx.isContextLost?.()??false};
+ });
+ let before,after;
+ try{
+   before=await page.screenshot({scale:'css',path:resolve(out,tag+'-foreground-with.png')});
+   await page.evaluate(()=>{s.gates=[];draw(0)});
+   after=await page.screenshot({scale:'css',path:resolve(out,tag+'-foreground-without.png')});
+ }finally{
+   await page.evaluate(()=>{s.gates=window.__gateEvidenceRow;for(const [id,value] of window.__gateEvidenceStyle)document.getElementById(id).style.visibility=value;delete window.__gateEvidenceRow;delete window.__gateEvidenceStyle;draw(0)});
+ }
+ const changed=await page.evaluate(async({before,after,rects})=>{
+   const decode=async base64=>{const img=new Image();img.src='data:image/png;base64,'+base64;await img.decode();const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);return x};
+   const a=await decode(before),b=await decode(after);
+   return rects.map(r=>{if(r.w<=0||r.h<=0)return 0;const x=a.getImageData(r.x,r.y,r.w,r.h).data,y=b.getImageData(r.x,r.y,r.w,r.h).data;let n=0;for(let i=0;i<x.length;i+=4)if(Math.abs(x[i]-y[i])+Math.abs(x[i+1]-y[i+1])+Math.abs(x[i+2]-y[i+2])>35)n++;return n/(x.length/4)});
+ },{before:before.toString('base64'),after:after.toString('base64'),rects:regions.rects});
+ return {...regions,changed};
+}
 try{
  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:process.env.ALLOW_SOFTWARE_WEBGL==='1'?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]})
  for(const [width,height] of [[390,844],[1280,720]]){
@@ -69,7 +91,17 @@ try{
     let changed=0;for(let i=0;i<before.length;i+=4)if(Math.abs(before[i]-without[i])+Math.abs(before[i+1]-without[i+1])+Math.abs(before[i+2]-without[i+2])+Math.abs(before[i+3]-without[i+3])>35)changed++;
     return {changed,total:sw*sh,engine:window.__battleRenderStats.engine,gateCount:window.__battleRenderStats.gateCount,projection:{p,q},scale:{dx,dy},canvas:{width:canvas.width,height:canvas.height}};
   });
-  assert(veilPixels.total>0&&veilPixels.changed>veilPixels.total*.15,'Visible gate pixels missing '+JSON.stringify(veilPixels));
+  // Raw Canvas readback can disagree with compositor output. Require actual isolated foreground pixels.
+  const foreground=await foregroundEvidence(page,width+'-near-gates');
+  results.push({width,height,mode:'near gate diagnostic',veilPixels,foreground});
+  assert(foreground.drawn===3&&!foreground.contextLost&&foreground.changed.every(x=>x>.15),'Visible gate compositor pixels missing '+JSON.stringify({veilPixels,foreground}));
+  // Near 3D geometry must independently contribute pixels, not just the foreground overlay.
+  const near3d=await page.evaluate(()=>{
+    const row=s.gates[0],gl=document.getElementById('scene3d').getContext('webgl2'),a=renderer.project(0,row.z,1.8),b=renderer.project(0,row.z,.2),sx=gl.drawingBufferWidth/innerWidth,sy=gl.drawingBufferHeight/innerHeight;
+    const x=Math.max(0,Math.floor((a.x-5)*sx)),y=Math.max(0,Math.floor((innerHeight-Math.max(a.y,b.y))*sy)),w=Math.min(gl.drawingBufferWidth-x,Math.max(1,Math.floor(10*sx))),h=Math.min(gl.drawingBufferHeight-y,Math.max(1,Math.floor(Math.abs(a.y-b.y)*sy)));
+    if(w<=0||h<=0)return 0;const a1=new Uint8Array(w*h*4),a2=new Uint8Array(w*h*4);draw(0);gl.readPixels(x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,a1);s.gates=[];draw(0);gl.readPixels(x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,a2);s.gates=[row];draw(0);let n=0;for(let i=0;i<a1.length;i+=4)if(Math.abs(a1[i]-a2[i])+Math.abs(a1[i+1]-a2[i+1])+Math.abs(a1[i+2]-a2[i+2])>25)n++;return n/(w*h);
+  });
+  assert(near3d>.15,'Near 3D geometry pixels missing '+near3d);
   await page.screenshot({path:resolve(out,width+'-energy-approach.png')})
   const crossed=await page.evaluate(()=>{phase='play';const before=s.damage;s.gates[0].z=.06001;update(.01);phase='pause';s.t+=.18;draw(0);return {buff:s.damage>before,kind:portalFlashes.at(-1)?.kind,gates:s.gates.length}})
   assert.deepEqual(crossed,{buff:true,kind:'normal',gates:0})
@@ -193,7 +225,9 @@ try{
   assert(critical.stats.engine==='three-webgl2'&&critical.stats.quality==='low'&&critical.stats.gateCount===4&&critical.stats.warningCount>=3);
   assert.equal(critical.enemyCount,180);assert.equal(critical.bullets,350);assert.equal(critical.hostile,150);
   assert(critical.stats.hostileCoreCount===150&&critical.stats.playerTrailCount>=350);
-  assert(critical.changed.every(x=>x>.15),'Low quality four-lane gate pixels '+JSON.stringify(critical.changed));
+  const lowForeground=await foregroundEvidence(page,'four-lanes-'+width+'-critical-low');
+  results.push({width,height,mode:'four-lane low gate diagnostic',raw:critical.changed,foreground:lowForeground});
+  assert(lowForeground.drawn===4&&!lowForeground.contextLost&&lowForeground.changed.every(x=>x>.15),'Low quality four-lane gate compositor pixels '+JSON.stringify(lowForeground));
   await page.screenshot({path:resolve(out,'four-lanes-'+width+'-critical-low.png')});
   await page.evaluate(()=>{phase='play'});
   await page.waitForTimeout(12000);

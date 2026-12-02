@@ -7,7 +7,7 @@
     "vite": "8.4.0"
   },
   "name": "infinite-rampage",
-  "version": "2.7.7",
+  "version": "2.8.0",
   "private": true,
   "engines": {
     "node": ">=22.12.0"
@@ -23,6 +23,6 @@
     "verify:release": "npm test && npm run build && npm run test:ui && npm run test:balance && npm run test:webgl",
     "test:ui": "node tests/v246-ui-browser.mjs",
     "test:webgl": "node tests/v24-rc1-webgl.mjs",
-    "test:balance": "node tests/v251-balance.cjs && node tests/v272-balance.cjs && node tests/v277-comparison.cjs"
+    "test:balance": "node tests/v251-balance.cjs && node tests/v272-balance.cjs && node tests/v277-comparison.cjs && node tests/v280-playthrough.cjs"
   }
 }
