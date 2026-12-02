@@ -14,14 +14,14 @@ for(const [w,h] of [[320,568],[390,844],[1280,720],[2560,1080]])for(const lane o
  assert(b.y>h)
  for(let i=1;i<pts.length;i++){assert(pts[i].y>pts[i-1].y);assert(Math.abs(pts[i].x-a.x-slope*(pts[i].y-a.y))<1e-6)}
 }
-const span=roadSpan();assert.equal(span.near,50);assert.equal(span.far,-150);assert.equal(roadTextureOffset(150),21)
+const span=roadSpan();assert.equal(span.near,50);assert.equal(span.far,-1.65*48);assert(Math.abs(roadTextureOffset(150)-21)<1e-9)
 for(const [w,h] of [[320,568],[390,844],[1280,720],[2560,1080]])for(const team of [1,24])for(const boss of [false,true]){
  const view=createBattleView();view.update({x:1,team,enemies:boss?[{fixed:true,dead:false}]:[]},0,w,h)
  const p=new Vector3(0,-1,.5).unproject(view.camera),d=p.sub(view.camera.position);const z=view.camera.position.z+d.z*(-view.camera.position.y/d.y)
  assert(z<span.near&&z>span.far,'bottom road intersection outside span')
 }
-const marks=buildRoadMarkings().filter(m=>m[0]===-laneWidth/2)
-for(const shift of [0,31,63,125.999]){assert(marks[0][2]+shift>=42&&marks.at(-1)[2]+shift<span.far)}
+const marks=buildRoadMarkings().filter(m=>m[0]===-laneWidth)
+assert(marks.length>=40);for(const shift of [0,1.5,2.999]){assert(marks[0][2]+shift>=42&&marks.every(m=>m[2]+shift-.575>=span.far&&m[2]+shift+.575<=span.near));assert(Math.abs(marks.at(-1)[2]+shift-span.far)<7)}
 console.log('PASS: continuous Canvas perspective, road extends beyond bottom, Three road span and marking coverage across camera and loop states')
 run('globalThis.prep=()=>{start("endless");s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=0};globalThis.cross=id=>{s.gates=[{z:.06001,ids:[id,id,id],born:s.t-2,reveal:1}];update(.01)};prep()')
 const damage=run('s.damage');run('cross(0)');assert(run('s.damage')>damage);assert.equal(run('portalFlashes.at(-1).kind'),'normal');assert.equal(run('portalFlashes.at(-1).duration'),.95)

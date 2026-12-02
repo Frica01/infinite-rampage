@@ -8,7 +8,7 @@ run('s.hp=s.maxHp*.25;updateHeroHealth({x:250,y:600})');assert.equal(els.heroHea
 run('updateHeroHealth({x:-200,y:2000})');assert(els.heroHealth.style.transform.includes('32.0px,824.0px'));
 run('updateHeroHealth({x:150,y:300,visible:false})');assert(els.heroHealth.hidden);
 assert(els.hudDetails.hidden);els.hudDetailsToggle.onclick();assert(!els.hudDetails.hidden);assert.equal(els.hudDetailsToggle.attrs['aria-expanded'],'true');
-run('s.weatherWarn=true;s.weatherLane=-1;refreshWeatherStatus(s,false)');assert(!els.weatherStatus.hidden);assert(els.weatherStatus.textContent.includes('左道'));run('refreshWeatherStatus(s,true)');assert(els.weatherStatus.hidden);
+run('s.weatherWarn=true;s.weatherLane=-1;refreshWeatherStatus(s,false)');assert(!els.weatherStatus.hidden);assert(els.weatherStatus.textContent.includes('左外道'));run('refreshWeatherStatus(s,true)');assert(els.weatherStatus.hidden);
 run('toggle()');assert(els.heroHealth.hidden&&els.hudDetails.hidden);assert(els.combatDetails.textContent.includes('防线'));
 run('start("endless");finish(false)');assert(els.heroHealth.hidden&&els.hudDetails.hidden);
 const html=fs.readFileSync('index.html','utf8');for(const id of ['heroHealth','hp','healthText','heroHealthPct','hudDetails','hudDetailsToggle','weatherStatus','formation','defense','bossPanel','fieldEvent','tacticalAlert'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
