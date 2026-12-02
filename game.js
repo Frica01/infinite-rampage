@@ -335,25 +335,30 @@ function gatePresentation(id){
  const rows=[],line=(text,kind='detail')=>({text:gateLabel(text),kind});
  const mystery=mysteryGates.get(id),risk=riskGates.has(id),route=buildGateRoute[id];
  if(mystery){
-  const entries={fusion:['命运之门','虚空超频觉醒','超频时强化脉冲'],trial:['星界试炼','12秒击杀6敌','30金币 +6援军'],boss:['秘境之门','追加首领','须击破才算通关']}[mystery];
-  rows.push(line(entries[0],'main'),line(entries[1],'main'),line(entries[2],mystery==='boss'?'cost':'detail'));
+  // Preserve trial time/target, reward and mandatory hidden-boss condition.
+  const entries={fusion:['虚空超频','超频时强化脉冲'],trial:['12秒击杀6敌','30金币 +6援军'],boss:['追加首领','须击破才算通关']}[mystery];
+  rows.push(line(entries[0],'main'),line(entries[1],mystery==='boss'?'cost':'detail'));
  }else if(risk){
   const parts=buffs[id][0].split(' / ');rows.push(line(parts[1],'main'),line(parts[0],'cost'));
-  if(parts[2])rows.push(line(parts[2],'detail'));
  }else if(rareEvolutionGates.has(id)){
-  rows.push(line('稀有进化','main'),line(buildRoutes[route].short+' +2','main'));
+  rows.push(line(buildRoutes[route].short+' +2','main'));
  }else{
-  gateLines(gateTitle(id)).forEach((text,i)=>rows.push({text,kind:i===0?'main':negative.has(id)?'cost':'detail'}));
+  gateLines(gateTitle(id)).filter(text=>!/^支援\s*20秒$/.test(text)).forEach((text,i)=>rows.push({text,kind:i===0?'main':negative.has(id)?'cost':'detail'}));
  }
- const full=rows.slice(),compact=rows.slice();
+ const compact=rows.slice(),full=rows.slice();
  if(route>=0){
   const p=points[route]||0,next=Math.min(4,p+(rareEvolutionGates.has(id)?2:1)),rank=next>=4?2:next>=2?1:0;
-  const milestone=p<4&&next===4?' · 进化':p<2&&next>=2?' · 觉醒':'';
-  const progress=line(buildRoutes[route].short+' '+next+'/4'+milestone,'route');full.push(progress);
-  compact.push(progress);
-  if(isSupportBuildGate(id)&&rank>0){const extra=line('额外援军 +'+rank,'detail');full.push(extra);compact.push(extra)}
+  // Total count includes the route bonus; do not repeat support duration or split counts.
+  if(isSupportBuildGate(id)&&rank>0){
+   const main=rows[0],match=main.text.match(/\+(\d+)$/);
+   if(match&&/^(人数|援军)/.test(main.text)){const total=line(main.text.replace(/\+\d+$/,'+'+(Number(match[1])+rank)),'main');full[0]=compact[0]=total}
+   else {const extra=line('枪械兵 +'+rank,'detail');full.push(extra);compact.push(extra)}
+  }
+  const milestone=p<4&&next===4?'进化':p<2&&next>=2?'觉醒':'';
   const mask=fusionMaskFor(s,route,next)&~fusionMaskFor(s);
-  if(mask){for(let i=0;i<fusionRecipes.length;i++)if(mask&(1<<i))full.push(line(fusionRecipes[i].name,'fusion'));compact.push(line('可融合','fusion'))}
+  // Routine progress is already in the HUD. Only surface milestones/fusions, never more than one extra row.
+  if(mask){const names=fusionRecipes.filter((_,i)=>mask&(1<<i)).map(r=>r.name);full.push(line(names.length===1?names[0]:names[0]+' 等','fusion'));compact.push(line('可融合','fusion'))}
+  else if(milestone){const progress=line(buildRoutes[route].short+' '+milestone,'route');full.push(progress);compact.push(progress)}
  }
  const result={key,full,compact,color:gateColor(id),risk};gatePresentationCache.set(id,result);return result;
 }
@@ -625,7 +630,7 @@ function sortieGuideText(a){
  if(a.firstAwakenAt!=null)return '同一流派达到 4/4 即完成进化。留意防线与敌方预警。';
  if(a.firstGateAt!=null)return '选择同一流派光幕：2/4 觉醒，4/4 进化。';
  if(a.t>=3)return '选择一道光幕，移动到对应轨道即可获得强化。';
- return '自动射击 · 左右滑动或 A / D 换道，保护防线。';
+ return '自动射击 · 滑动 / 鼠标拖动 / A、D 换道。';
 }
 function updateSortieGuide(){if(!guideEnabled)return;const el=$('sortieGuide');const text=phase==='play'?sortieGuideText(s):'';if(el.textContent!==text)el.textContent=text;if(el.hidden!==!text)el.hidden=!text;if(phase==='play'&&!text)setGuideEnabled(false)}
 $('guideToggle').onclick=()=>setGuideEnabled(!guideEnabled);
@@ -659,12 +664,6 @@ function advanceLane(a,dt){
  if(Math.abs(a.x-target)<.001&&Math.abs(a.laneVelocity)<.025){a.x=target;a.laneVelocity=0}
 }
 function move(n){if(phase==='play')s.lane=Math.max(-1,Math.min(1,s.lane+n))}
-// Respond on press, but keep keyboard/assistive-technology click activation.
-for(const [id,direction] of [['left',-1],['right',1]]){
- const button=$(id);
- button.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||phase!=='play')return;move(direction)});
- button.onclick=e=>{if(!e||e.detail===0)move(direction)};
-}
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','a','d','A','D','Escape'].includes(e.key))e.preventDefault();if(e.repeat)return;if(['ArrowLeft','a','A'].includes(e.key))move(-1);if(['ArrowRight','d','D'].includes(e.key))move(1);if(e.key==='Escape')toggle();if(e.key.toLowerCase()==='f')changeFormation()});
 let gesture=null;
 function cancelGesture(){gesture=null}
@@ -678,7 +677,7 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>{if(!validGesture(e)||gesture.handled)return;const direction=swipeDirection(e);if(direction){gesture.handled=true;move(direction)}});
 canvas.addEventListener('pointerup',e=>{
  if(!validGesture(e)){if(gesture?.id===e.pointerId)cancelGesture();return}
- if(!gesture.handled){const direction=swipeDirection(e);if(direction)move(direction);else if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<22)move(e.clientX<W/2?-1:1)}
+ if(!gesture.handled){const direction=swipeDirection(e);if(direction)move(direction);else if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<22)s.lane=Math.max(-1,Math.min(1,Math.floor(e.clientX/Math.max(1,W)*3)-1))}
  cancelGesture();
 });
 for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(gesture?.id===e.pointerId)cancelGesture()});
@@ -897,7 +896,12 @@ if(s.heroRide){
  rect(p.x-11*k,p.y-38*k,22*k,7*k,'#263d48');
  for(const side of [-1,1])rect(p.x+side*14*k-2*k,p.y-5*k,4*k,3*k,'#ba674e');
 }else{
- circle(p.x,p.y,22*k,'#0007');rect(p.x-12*k,p.y-22*k+bob,24*k,23*k,c);rect(p.x-10*k,p.y-4*k,7*k,16*k,'#233952');rect(p.x+3*k,p.y-4*k,7*k,16*k,'#233952');circle(p.x,p.y-29*k+bob,12*k,'#f4cfad');rect(p.x-12*k,p.y-37*k+bob,24*k,8*k,'#172c41');rect(p.x+13*k,p.y-25*k,6*k,23*k,'#c7e7f5');ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y+8,25*k,9*k,0,0,Math.PI*2);ctx.stroke();}
+ circle(p.x,p.y,22*k,'#0007');const y=p.y+bob,coat=s.skin?c:['#325665','#26313e','#e0e8ef','#527d9d'][s.role];rect(p.x-12*k,y-22*k,24*k,23*k,coat);rect(p.x-10*k,p.y-4*k,7*k,16*k,'#233952');rect(p.x+3*k,p.y-4*k,7*k,16*k,'#233952');circle(p.x,y-29*k,12*k,s.role===3?'#476981':'#d6b695');rect(p.x-12*k,y-37*k,24*k,8*k,'#172c41');
+ if(s.role===0){rect(p.x-11*k,y-18*k,22*k,13*k,'#172e3b');for(let j=0;j<4;j++)rect(p.x+(-8+j*5)*k,y-15*k,3*k,3*k,'#6ce3cb');for(const side of [-1,1])circle(p.x+side*11*k,y-29*k,3*k,'#6ce3cb')}
+ else if(s.role===1){rect(p.x-k,y-20*k,2*k,18*k,'#465465');rect(p.x-10*k,y-31*k,20*k,4*k,'#152333')}
+ else if(s.role===2){poly([{x:p.x-10*k,y:y-18*k},{x:p.x+10*k,y:y-18*k},{x:p.x+17*k,y:y+5*k},{x:p.x-17*k,y:y+5*k}],coat);rect(p.x-13*k,y-9*k,26*k,4*k,'#527da0');circle(p.x,y-41*k,5*k,'#263f60')}
+ else {for(const side of [-1,1])circle(p.x+side*12*k,y-18*k,7*k,'#779eb7');rect(p.x-8*k,y-20*k,16*k,13*k,'#294961');rect(p.x-6*k,y-17*k,12*k,3*k,'#9defff')}
+ if([2,6,7].includes(s.weapon)){rect(p.x+13*k,y-21*k,3*k,16*k,'#526e96');circle(p.x+14.5*k,y-23*k,4*k,weapons[s.weapon].color)}else rect(p.x+13*k,y-25*k,6*k,23*k,'#c7e7f5');ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y+8,25*k,9*k,0,0,Math.PI*2);ctx.stroke();}
 for(let i=1;i<Math.min(s.team,24);i++){let o=formationOffset(s,i,Math.min(s.team,24)),q=project(s.x+o.x/2.15,.04+o.z*.018),r=9*q.k;circle(q.x,q.y,r,'#0006');rect(q.x-r,q.y-r*2,r*2,r*1.6,c);circle(q.x,q.y-r*2.1,r*.82,'#dec09f');rect(q.x-r*.8,q.y-r*2.8,r*1.6,r*.65,'#28394c')}for(let q of particles){let a=project(q.lane,q.z);ctx.globalAlpha=Math.max(0,q.life);circle(a.x+q.dx*20*(1-q.life),a.y+q.dy*25*(1-q.life),3*a.k,q.color);ctx.globalAlpha=1;if(phase==='play')q.life-=dt}compactLive(particles,q=>q.life>0);
 }
 let renderer=null;try{if(typeof createBattleRenderer==='function')renderer=createBattleRenderer($('scene3d'),{gateColor,bulletColor,formationOffset,selectedWorld,units,roadDistance,portalFlashes:()=>portalFlashes,debugWeapon:globalThis.__debugWeapon===true})}catch(e){console.warn('WebGL fallback',e)}
@@ -964,7 +968,7 @@ function showPerformance(p){
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.4.0-beta.1',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.4.0-beta.2',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download='rampage-v24-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

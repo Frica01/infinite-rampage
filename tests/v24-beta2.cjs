@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const readGLB=file=>{const b=fs.readFileSync(file),size=b.readUInt32LE(12),json=JSON.parse(b.subarray(20,20+size));assert.equal(b.readUInt32LE(8),b.length);return {json,bin:b.subarray(28+size)}};
+for(const [i,source] of ['Sam','Matt','Lis','Shaun'].entries()){
+ const {json:j,bin}=readGLB(`assets/art/HeroRole${i}.glb`),old=readGLB(`assets/art/Characters_${source}_SingleWeapon.glb`).json;
+ assert.deepEqual(j.animations,old.animations);assert.deepEqual(j.skins,old.skins);assert.equal(j.meshes[0].primitives.length,2);assert.equal(j.buffers[0].byteLength,bin.length);
+ for(const p of j.meshes[0].primitives){const a=p.attributes,n=j.accessors[a.POSITION].count;for(const k of ['NORMAL','COLOR_0','JOINTS_0','WEIGHTS_0'])assert.equal(j.accessors[a[k]].count,n);assert.equal(j.accessors[a.COLOR_0].type,'VEC3');assert(j.accessors[p.indices].max?.[0]<n||!j.accessors[p.indices].max);}
+ const p=j.meshes[0].primitives[1],a=j.accessors[p.attributes.JOINTS_0],v=j.bufferViews[a.bufferView];for(let k=0;k<a.count*4;k++)assert(bin.readUInt16LE(v.byteOffset+k*2)<j.skins[0].joints.length);
+ assert(j.nodes.every(n=>!n.children?.some(i=>j.nodes[i].mesh!=null&&j.nodes[i].skin==null)));assert(fs.statSync(`assets/portraits/hero${i}.png`).size>1000);
+ console.log(`PASS: role ${i} new skinned costume, matching 13 animations and joint bindings, detached original props, matching offline portrait`);
+}
+const src=fs.readFileSync('battle-models.mjs','utf8');
+// Actual setWeapon against representative normalized bounds; the position axis matches the packaged staff meshes.
+for(const [index,length] of [[2,.48],[6,.65],[7,.68]]){
+ const {json:j}=readGLB(`assets/glb/weapon${index}.glb`),a=j.accessors[j.meshes[0].primitives[0].attributes.POSITION],h=a.max[1]-a.min[1],d=(a.max[2]-a.min[2])/h;assert(d>2.8);
+ let scale=1/h;const primary={scale:{multiplyScalar(v){scale*=v}},quaternion:{set(){}},rotateX(){},position:{set(){}},worldToLocal(v){v.z/=scale;return v}};const hand={add(){}};
+ class Vec{constructor(){this.x=this.y=this.z=0}}class Box{setFromObject(){this.min={y:0,z:a.min[2]/h};this.max={y:1,z:a.max[2]/h};return this}getCenter(v){v.y=.5;v.z=(this.min.z+this.max.z)/2;return v}}
+ const c=vm.createContext({battleAssets:{staticModel:()=>primary},weaponModels:[],Box3:Box,Vector3:Vec,firearmModels:new Set(),Math});vm.runInContext(src.slice(src.indexOf('export function setWeapon'),src.indexOf('export function preloadBattleModels')).replace('export ','')+';this.setWeapon=setWeapon;',c);const actor={model:{getObjectByName:()=>hand},weaponIndex:-1};c.setWeapon(actor,index,0,false);assert(Math.abs(scale*(a.max[2]-a.min[2])-length)<1e-6);assert(Math.abs(actor.muzzleLocal.z-a.max[2])<1e-6);
+ console.log(`PASS: staff ${index} long-axis mount ${length} units and muzzle at actual Z tip`);
+}
+const els={},el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem:()=>null,setItem(){}},Math,console});for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c);const run=x=>vm.runInContext(x,c);
+run('start("endless");s.buildPoints[3]=1');assert(run('buffs.every((_,id)=>gatePresentation(id).full.length<=3&&gatePresentation(id).compact.length<=3)'));assert(run('[...supportGates,...riskGates].every(id=>gatePresentation(id).full.every(r=>!r.text.includes("20秒")))'));assert(run('gatePresentation([...supportGates][0]).full[0].text==="人数 +4"'));assert(run('gatePresentation([...supportGates][3]).full[0].text.includes("弓弩兵 +3")&&gatePresentation([...supportGates][3]).full.some(r=>r.text==="枪械兵 +1")'));assert(run('gatePresentation([...riskGates][2]).full[0].text==="援军 +9"&&gatePresentation([...riskGates][2]).full.some(r=>r.kind==="cost")'));assert(run('gatePresentation(0).full.length===1'));assert(run('gatePresentation([...mysteryGates.keys()][2]).full.some(r=>r.text==="须击破才算通关")'));
+console.log('PASS: <=3 rows, routine progress suppressed, support duration removed, exact support counts/types, risk and mandatory conditions preserved');
+run('s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);grantSupport(s,3);for(let i=0;i<180;i++)update(1/60)');assert(els.build.textContent.includes('支援 3')&&els.build.textContent.includes('秒'));console.log('PASS: actual support countdown remains visible in HUD');
+assert(!/id="(?:left|right)"|class="controls"/.test(fs.readFileSync('index.html','utf8')));console.log('PASS: direction controls removed from HTML');

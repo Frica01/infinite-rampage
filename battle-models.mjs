@@ -18,7 +18,7 @@ function pump() {
     const url = urls[`./assets/art/${key}.glb`] ?? urls[`./assets/glb/${key}.glb`]
     loader.loadAsync(url).then(gltf => {
       const { scene, animations } = gltf
-      const cartoonActor = heroModels.includes(key) || enemyModels.includes(key)
+      const cartoonActor = heroModels.includes(key) || supportHumanModels.includes(key) || enemyModels.includes(key)
       scene.traverse(node => {
         if (node.isMesh) {
           node.castShadow = node.receiveShadow = true
@@ -52,7 +52,8 @@ function preload(...keys) {
   pump()
 }
 
-export const heroModels = ['Characters_Matt_SingleWeapon', 'Characters_Sam_SingleWeapon', 'Characters_Lis_SingleWeapon', 'Characters_Shaun_SingleWeapon']
+export const supportHumanModels = ['Characters_Matt_SingleWeapon', 'Characters_Sam_SingleWeapon', 'Characters_Lis_SingleWeapon', 'Characters_Shaun_SingleWeapon']
+export const heroModels = ['HeroRole0', 'HeroRole1', 'HeroRole2', 'HeroRole3']
 const enemyModels = ['Zombie_Basic', 'Characters_GermanShepherd', 'Zombie_Chubby', 'Enemy_Flying', 'Enemy_ExtraSmall',
   'Enemy_Small', 'Zombie_Ribcage', 'Zombie_Arm', 'Enemy_Large', 'Mech_FinnTheFrog', 'Zombie_Ribcage']
 const weaponModels = ['Pistol', 'weapon1', 'weapon2', 'Pistol', 'Shotgun', 'Rifle', 'weapon6', 'weapon7', 'weapon8']
@@ -293,14 +294,16 @@ export function setWeapon(actor, index, recoil, alternate) {
     actor.weaponIndex = index
     const bounds = new Box3().setFromObject(primary)
     actor.muzzleLocal = bounds.getCenter(new Vector3())
-    if ([2, 6, 7].includes(index)) actor.muzzleLocal.y = bounds.max.y
+    const staffLength = {2:.48,6:.65,7:.68}[index]
+    if (staffLength) actor.muzzleLocal.z = bounds.max.z
     else {
       actor.muzzleLocal.z = bounds.max.z
       if (firearmModels.has(index)) actor.muzzleLocal.y = bounds.min.y + (bounds.max.y - bounds.min.y) * .78
     }
     primary.worldToLocal(actor.muzzleLocal)
     primary.quaternion.set(.43332, .55689, .43981, .55559)
-    primary.scale.multiplyScalar([0.10, 0.24, 0.44, 0.13, 0.14, 0.13, 0.44, 0.44, 0.30][index] ?? 0.23)
+    // Staff geometry is long along Z; its normalized height is not its length.
+    primary.scale.multiplyScalar(staffLength ? staffLength / Math.max(.001,bounds.max.z-bounds.min.z) : ([0.10, 0.24, 0.44, 0.13, 0.14, 0.13, 0.44, 0.44, 0.30][index] ?? 0.23))
     if ([2, 6, 7].includes(index)) primary.rotateX(-Math.PI * .42)
     hand.add(primary)
     if (index === 3 && left && right) {
@@ -325,6 +328,6 @@ export function setWeapon(actor, index, recoil, alternate) {
 
 export function preloadBattleModels() {
   preload(heroModels[0], 'Zombie_Basic', 'Characters_GermanShepherd', 'Pistol', 'Vehicle_Pickup_Armored', 'StreetLights', 'TrafficBarrier_1',
-    'Container_Green', 'WaterTower', ...heroModels.slice(1), ...enemyModels, 'Chest',
+    'Container_Green', 'WaterTower', ...heroModels.slice(1), ...supportHumanModels, ...enemyModels, 'Chest',
     'Vehicle_Truck_Armored', ...weaponModels)
 }

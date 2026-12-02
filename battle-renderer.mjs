@@ -5,14 +5,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { battlePosition, createBattleView, depthScale, enemyFacing, laneWidth } from './battle-view.mjs'
-import { battleAssets, createFarModelBatch, createModelActor, enemyAppearance, heroModels, preloadBattleModels, setWeapon } from './battle-models.mjs'
+import { battleAssets, createFarModelBatch, createModelActor, enemyAppearance, heroModels, supportHumanModels, preloadBattleModels, setWeapon } from './battle-models.mjs'
 import { createBattleWorld } from './battle-world.mjs'
 import { createSupportVisuals, supportTravel } from './support-visuals.mjs'
 import { createBattleEffects } from './battle-effects.mjs'
 
 const squadTints = ['#ffffff', '#c8ead3', '#d2c5f6', '#e9c696', '#bfcdac', '#edc1cb', '#b3ecd5', '#afd6f3']
 const skinTints = [null, '#f4adef', '#ffdc9e', '#89dfff', '#c5a4ff', '#83e6c6', '#d69be9']
-const unitModels = [null, heroModels[0], heroModels[2], heroModels[3], 'Vehicle_Pickup_Armored', 'Mech_FinnTheFrog', heroModels[2], heroModels[1]]
+const unitModels = [null, supportHumanModels[0], supportHumanModels[2], supportHumanModels[3], 'Vehicle_Pickup_Armored', 'Mech_FinnTheFrog', supportHumanModels[2], supportHumanModels[1]]
 const blockedContext = { alpha: false, antialias: false, powerPreference: 'high-performance', stencil: false }
 
 export function createBattleRenderer(canvas, adapters) {

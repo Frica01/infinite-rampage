@@ -1,3 +1,7 @@
+# V2.4 Beta 2 — 角色变体
+
+`assets/art/HeroRole0..3.glb` 本地派生于下列CC0原始模型 Sam/Matt/Lis/Shaun。保留骨骼及13动作、手部挂点，新增蒙皮装饰与顶点色；解除旧武器节点引用，原模型供援军。`python tools/redesign_heroes.py` 可复现（numpy、trimesh、Pillow、SciPy）；肖像使用新资产Idle首帧离线软件绘制。非全新重拓扑/动画，真实Three仍需验收。
+
 # V2.1 Alpha 美术资产
 
 ## 第三方资产

@@ -24,9 +24,9 @@ with sync_playwright() as p:
     page.locator('#endless').tap()
     page.wait_for_function('phase === "play" && s.t > .1')
     assert page.evaluate('renderer===null && canvas.width>0 && canvas.height>0')
-    page.locator('#right').tap(); assert page.evaluate('s.lane')==1
-    page.locator('#left').tap(); assert page.evaluate('s.lane')==0
-    print('PASS: real Chromium mobile touch buttons activate once; Canvas fallback starts and draws')
+    page.touchscreen.tap(350, 600); assert page.evaluate('s.lane')==1
+    page.touchscreen.tap(195, 600); assert page.evaluate('s.lane')==0
+    print('PASS: real Chromium mobile touch regions select lanes; Canvas fallback starts and draws')
     cdp=page.context.new_cdp_session(page)
     def touch(typ, points):
         cdp.send('Input.dispatchTouchEvent', {'type':typ,'touchPoints':[{'x':x,'y':y,'id':1} for x,y in points]})

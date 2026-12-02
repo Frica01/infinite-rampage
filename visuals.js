@@ -79,7 +79,7 @@ function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1){
  ctx.save();
  let p=P(l,g.z,height*.54);
  if(typeof name==='object'&&name.full){
-  // At distance shorten only fusion names, never hide cost, duration or mandatory boss condition.
+  // Compact labels abbreviate fusion names; retain contractual cost and mandatory challenge conditions.
   const rows=w>=64?name.full:name.compact;
   const base=Math.max(9,Math.min(25,w*.22,Math.max(h,w*.9)/(rows.length*1.14+1)));
   const step=base*1.18,boxH=rows.length*step+8,boxW=w*.97;
