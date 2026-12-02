@@ -10,7 +10,7 @@ set "CREATED=0"
 set "PORT=8088"
 set "URL=http://localhost:%PORT%"
 
-echo Infinite Rampage V2.6.0
+echo Infinite Rampage - building release from current checkout
 echo [1/5] Checking Docker Desktop...
 where docker >nul 2>&1
 if errorlevel 1 (
@@ -72,7 +72,11 @@ for /l %%I in (1,1,15) do (
 goto :unhealthy
 
 :success
-if "%OLD%"=="1" docker rm "%BACKUP%"
+if "%OLD%"=="1" (
+    echo Previous image ID for manual rollback:
+    docker inspect -f "{{.Image}}" "%BACKUP%"
+    docker rm "%BACKUP%"
+)
 echo.
 echo SUCCESS: %URL%
 start "" "%URL%"

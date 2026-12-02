@@ -834,7 +834,7 @@ function visibleDamageFloats(a,quality){
  return floats.slice().sort((x,y)=>(y.priority-x.priority)||(y.at-x.at)||Math.abs(x.lane-a.x)-Math.abs(y.lane-a.x)).slice(0,cap);
 }
 function ageDamageFloats(dt){if(phase==='play')for(const f of floats)f.life-=dt;compactLive(floats,f=>f.life>0)}
-let W,H,D=1,selected=0,s=null,phase='menu',last=0,ambient=0,particles=[],best={};try{best=JSON.parse(localStorage.getItem('rampage-v01')||'{}')}catch{};if(!best||typeof best!=='object'||Array.isArray(best))best={};
+let W,H,D=1,selected=0,s=null,phase='menu',last=0,ambient=0,particles=[],best={},gesture=null;try{best=JSON.parse(localStorage.getItem('rampage-v01')||'{}')}catch{};if(!best||typeof best!=='object'||Array.isArray(best))best={};
 // V2.4 Alpha 6: exploration records are committed once, on round settlement.
 const explorationDefs=[
  {id:'collector',name:'命运收藏家',goal:'跨局完成四种交叉融合',reward:'解锁配方研究：可选目标融合，增加对应成长机会',max:4,progress:e=>bitCount(e.fusions)},
@@ -928,7 +928,7 @@ $("qualitySetting").value=graphics.preset;$("fpsLimit").value=String(graphics.fp
 $("perfToggle").onclick=()=>{graphics.showPerf=!graphics.showPerf;applyGraphics()};
 let viewportRevision=0;
 function renderScaleBudget(w,h,requested,pixels=2073600){return Math.min(requested,Math.sqrt(pixels/Math.max(1,w*h)))}
-function resize(){viewportRevision++;W=innerWidth;H=innerHeight;D=renderScaleBudget(W,H,Math.min(devicePixelRatio||1,graphicsPresets[graphics.preset].scale),graphicsPresets[graphics.preset].pixels);const bw=Math.max(1,Math.floor(W*D)),bh=Math.max(1,Math.floor(H*D));if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}ctx.setTransform(D,0,0,D,0,0)}addEventListener('resize',resize);applyGraphics();
+function resize(){if(W!==innerWidth||H!==innerHeight)cancelGesture();viewportRevision++;W=innerWidth;H=innerHeight;D=renderScaleBudget(W,H,Math.min(devicePixelRatio||1,graphicsPresets[graphics.preset].scale),graphicsPresets[graphics.preset].pixels);const bw=Math.max(1,Math.floor(W*D)),bh=Math.max(1,Math.floor(H*D));if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}ctx.setTransform(D,0,0,D,0,0)}addEventListener('resize',resize);applyGraphics();
 function showRole(){let r=roles[selected];$('previewPanel').style.setProperty?.('--hero-accent',r.color);$('heroName').textContent=r.name;$('heroClass').textContent=['战术策划','近战反击','元素宗师','重装火力'][selected];$("roleInfo").textContent=`${r.name} · 基础攻击 ${r.damage} · 攻速 ${r.rate}/秒 · 生命 ${r.hp}`;$("roleTalent").textContent=heroTalents[selected].name+" · "+heroTalents[selected].desc;$('roleRecommend').textContent='推荐构筑 · '+['火力 / 虚空','军团 / 堡垒','雷霆 / 冰霜','火力 / 堡垒'][selected];refreshEpicLobby();}
 $('heroEpicPreview').onclick=()=>{if(!heroEpicCount(selected))return;const b=$('heroEpicPreview');globalThis.rampageEpicPreview=!globalThis.rampageEpicPreview;b.textContent=globalThis.rampageEpicPreview?'预览原形':'预览觉醒';b.setAttribute?.('aria-pressed',String(globalThis.rampageEpicPreview));$('previewPanel').classList.toggle('epicPreview',globalThis.rampageEpicPreview)};
 function campaignUnlocked(){return Math.max(0,Math.min(campaignStages.length-1,Math.trunc(Number(best.campaignUnlocked)||0)))}
@@ -1022,8 +1022,7 @@ function handleBattleKey(e){
  if(['ArrowLeft','a','A'].includes(key))move(-1);else if(['ArrowRight','d','D'].includes(key))move(1);else changeFormation();
 }
 addEventListener('keydown',handleBattleKey);
-let gesture=null;
-function cancelGesture(){gesture=null}
+function cancelGesture(){const old=gesture;gesture=null;if(old){try{if(canvas.hasPointerCapture?.(old.id))canvas.releasePointerCapture?.(old.id)}catch{}}}
 function validGesture(e){return gesture&&gesture.id===e.pointerId&&gesture.state===s&&phase==='play'}
 function swipeDirection(e){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;return Math.abs(dx)>=gesture.threshold&&Math.abs(dx)>Math.abs(dy)*1.2?Math.sign(dx):0}
 canvas.addEventListener('pointerdown',e=>{
@@ -1462,9 +1461,9 @@ function showPerformance(p){
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine}${p.fallbackReason?' ('+p.fallbackReason+')':''} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''}${p.gpuMs!=null?' · GPU '+p.gpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.8.1',laneCount,recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.8.2',laneCount,recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download='rampage-v281-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const a=document.createElement('a');a.href=url;a.download='rampage-v282-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('perfExport').onclick=exportPerformance;
 function frame(now){

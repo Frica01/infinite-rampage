@@ -165,6 +165,7 @@ try{
    await touch.setViewportSize({width,height});
    await touch.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=0;draw(0)});
    const b=await touch.locator('#blinkRight').boundingBox();assert(b&&b.width>=44&&b.height>=44&&b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<=height+1,JSON.stringify(b));
+   assert.match(await touch.locator('#blinkRight').textContent(),/右闪/);assert.match(await touch.locator('#blinkLeft').textContent(),/左闪/);
    await touch.locator('#blinkRight').tap();assert.equal(await touch.evaluate(()=>s.x),2);
    await touch.locator('#pause').tap();assert(await touch.locator('#blinkControls').isHidden());
    await touch.locator('#resume').tap();assert(await touch.locator('#blinkLeft').isDisabled());
@@ -173,6 +174,11 @@ try{
    await touch.screenshot({path:resolve(out,'v277-touch-'+width+'.png')});
    await touch.evaluate(()=>menu());
  }
+ // A pointer started before rotation must not select a lane using stale coordinates.
+ await touch.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=0;draw(0);canvas.dispatchEvent(new PointerEvent('pointerdown',{pointerId:7,isPrimary:true,button:0,clientX:200,clientY:150,pointerType:'touch'}))});
+ await touch.setViewportSize({width:390,height:844});await touch.waitForFunction(()=>W===390&&H===844&&gesture===null);
+ await touch.evaluate(()=>canvas.dispatchEvent(new PointerEvent('pointerup',{pointerId:7,isPrimary:true,button:0,clientX:380,clientY:150,pointerType:'touch'})));
+ assert.equal(await touch.evaluate(()=>s.lane),0);await touch.evaluate(()=>menu());
  await touch.locator('#laneSwitch').tap();await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas'&&laneCount===3);
  assert.equal(new URL(touch.url()).searchParams.get('lanes'),null);assert(await touch.locator('#blinkControls').isHidden());assert.deepEqual(touchErrors,[]);
  results.push({mode:'V2.7.7 actual touch / mode switching / shared progress',viewports:[[320,568],[844,390]],errors:touchErrors});await touch.close();

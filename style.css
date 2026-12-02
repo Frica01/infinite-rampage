@@ -198,3 +198,6 @@ main,#overlay,#codexPanel{touch-action:pan-y;overscroll-behavior:contain}
 /* Release candidate: mode switch is only in the lobby; keep the same local save. */
 #laneSwitch{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;margin-top:5px;border-radius:8px;border:1px solid #78d5c680;color:#b1f1dd;font-size:12px;text-decoration:none;background:#203c49}#laneSwitch[hidden]{display:none}#laneSwitch:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media(max-width:480px){#blinkControls{bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px))}#livePerf:not([hidden]){bottom:max(154px,calc(env(safe-area-inset-bottom) + 146px));max-width:90vw;text-align:right}}@media(max-height:480px){#blinkControls{bottom:max(12px,env(safe-area-inset-bottom))}#livePerf:not([hidden]){bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));right:max(12px,env(safe-area-inset-right))}}
+
+/* Release controls: direction is readable without a keyboard; keep touch targets stable. */
+.blinkButtons button{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;user-select:none;-webkit-user-select:none}.blinkButtons kbd{font:10px system-ui;opacity:.7}@media(pointer:coarse){.blinkButtons kbd{display:none}.blinkButtons button{min-width:56px}}@media(max-width:360px){.blinkButtons button{padding-inline:6px}}
