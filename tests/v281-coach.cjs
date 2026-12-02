@@ -26,7 +26,7 @@ for(const four of [false,true]){
  run('s.enemies=[];enemy(false,0,laneMax,.18);s.t=60;refreshDefenseAlert(s)');assert(els.lowDefense.hidden);
  // Real reinforcement grant, arrival and natural expiry. Distinguish next batches from queued units.
  run('start("endless");setGuideEnabled(true);s.t=3;grantSupport(s,5);s.t=5;updateSupport(s);s.firstGateAt=3;s.weaponLevel=1;s.firstEvolutionAt=10;s.t=20.5');
- assert.equal(run('supportDeparture(s).count'),1);assert.equal(run('supportDeparture(s).seconds'),3);
+ assert.equal(run('supportDeparture(s).count'),2); // arrivals at 3.24/3.48 expire at 23.24/23.48assert.equal(run('supportDeparture(s).seconds'),3);
  run('s.t=22;refreshTacticalStrip(s);updateSortieGuide()');
  assert.equal(run('supportDeparture(s).count'),5);
  assert.equal(els.tacticalAlert.textContent.includes('3秒内撤离'),four);
