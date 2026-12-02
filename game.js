@@ -916,7 +916,18 @@ function advanceLane(a,dt){
  if(Math.abs(a.x-target)<.001&&Math.abs(a.laneVelocity)<.025){a.x=target;a.laneVelocity=0}
 }
 function move(n){if(phase==='play')s.lane=Math.max(-1,Math.min(1,s.lane+n))}
-addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','a','d','A','D','Escape'].includes(e.key))e.preventDefault();if(e.repeat)return;if(['ArrowLeft','a','A'].includes(e.key))move(-1);if(['ArrowRight','d','D'].includes(e.key))move(1);if(e.key==='Escape')toggle();if(e.key.toLowerCase()==='f')changeFormation()});
+function handleBattleKey(e){
+ if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+ // Keep native keyboard controls in the lobby, forms and focused editable fields.
+ const target=e.target,key=e.key;
+ if(target?.isContentEditable||['INPUT','SELECT','TEXTAREA'].includes(target?.tagName))return;
+ if(key==='Escape'&&(phase==='play'||phase==='pause')){e.preventDefault();if(!e.repeat)toggle();return}
+ if(phase!=='play')return;
+ if(!['ArrowLeft','ArrowRight','a','d','A','D','f','F'].includes(key))return;
+ e.preventDefault();if(e.repeat)return;
+ if(['ArrowLeft','a','A'].includes(key))move(-1);else if(['ArrowRight','d','D'].includes(key))move(1);else changeFormation();
+}
+addEventListener('keydown',handleBattleKey);
 let gesture=null;
 function cancelGesture(){gesture=null}
 function validGesture(e){return gesture&&gesture.id===e.pointerId&&gesture.state===s&&phase==='play'}
@@ -992,7 +1003,7 @@ function showGrowthReport(a,win,cause){
  $('reportHighlight').hidden=!highlights.length;$('reportHighlight').textContent=highlights.join(' · ');
  const [facts,next]=roundAdvice(a,win,cause);$('reportAdvice').textContent=facts;$('reportNextBuild').textContent=next;
 }
-function hideRoundReport(){setPanelMood('pause'); $('resultReport').hidden=true;$('retry').hidden=true;$('overlay').classList.toggle('roundResult',false); }
+function hideRoundReport(){setPanelMood('pause'); $('resultReport').hidden=true;$('retry').hidden=true;$('overlay').classList.toggle('roundResult',false);$('overlay').scrollTop=0; }
 function growthTimeline(a){
  const milestones=[['首次强化',a.firstGateAt],['首次觉醒',a.firstAwakenAt],['首次进化',a.firstEvolutionAt],['首次融合',a.firstFusionAt]].filter(([,t])=>Number.isFinite(t));
  return milestones.length?' / '+milestones.map(([label,t])=>label+' '+t.toFixed(1)+'秒').join(' · '):'';
@@ -1010,7 +1021,7 @@ function showRoundReport(a,win,cause){setPanelMood(win?'victory':'defeat');
  $('reportLevel').textContent=num(a.level);$('reportCombo').textContent=num(a.peakCombo);$('reportIntercepts').textContent=num(a.intercepts);$('reportTeam').textContent=num(a.peakTeam||a.team);$('reportLosses').textContent=num(a.casualties);$('reportDps').textContent=num(a.peakDps);
  $('reportBuild').textContent=`${qualities[a.quality][0]} · ${weapons[a.weapon].name} +${a.weaponLevel}`;$('reportBuild').style.color=qualities[a.quality][2];$('reportEvolution').textContent=buildSummary(a,true)+growthTimeline(a)+(mysteryText(a)?' / '+mysteryText(a):'');$('reportTalent').textContent=heroTalentText(a,true)+' / '+epicProgress(a)+(a.heroEpic?' · '+heroEpics[a.role].perk:'');$('reportAchievements').textContent=a.newAchievements?.length?'新成就 · '+a.newAchievements.map(d=>d.name+'（'+d.reward+'）').join(' / '):'探索进度已记录 · '+explorationDefs.filter(d=>explorationUnlocked(d.id)).length+'/'+explorationDefs.length;refreshExploration();
  $('reportBestiary').textContent=catalogRun(a).newCount?'图鉴新增 '+catalogRun(a).newCount+' 种敌人':'图鉴遭遇与击败记录已保存';$('reportHealth').textContent=`生命 ${hp}%`;$('reportHealthBar').style.width=hp+'%';$('reportDefense').textContent=`防线 ${defense}%`;$('reportDefenseBar').style.width=defense+'%';
- showRoundMoments(a);showGrowthReport(a,win,cause);$('reportEvents').textContent='战场见闻 · '+(fieldEvents.filter((_,i)=>eventRun(a).mask&(1<<i)).map(d=>d.name).join(' · ')||'本局无特殊事件')+(eventRun(a).hunts?' · 猎手击破 '+eventRun(a).hunts:'');$('hud').hidden=true;$('resultReport').hidden=false;$('retry').hidden=false;$('retry').textContent=a.mode==='campaign'?'再战本关':'再战一次';$('overlay').classList.toggle('roundResult',true);$('perfInfo').hidden=true;$('reportDiagnostics').textContent='展开性能详情';$('reportDiagnostics').setAttribute?.('aria-expanded','false');
+ showRoundMoments(a);showGrowthReport(a,win,cause);$('reportEvents').textContent='战场见闻 · '+(fieldEvents.filter((_,i)=>eventRun(a).mask&(1<<i)).map(d=>d.name).join(' · ')||'本局无特殊事件')+(eventRun(a).hunts?' · 猎手击破 '+eventRun(a).hunts:'');$('hud').hidden=true;$('resultReport').hidden=false;$('retry').hidden=false;$('retry').textContent=a.mode==='campaign'?'再战本关':'再战一次';$('overlay').classList.toggle('roundResult',true);$('perfInfo').hidden=true;$('reportDiagnostics').textContent='展开性能详情';$('reportDiagnostics').setAttribute?.('aria-expanded','false');$('overlay').scrollTop=0;
 }
 function announce(t){s.notice=t;s.noticeTime=2.2}function finish(win,cause=null){if(phase==='end')return;cancelGesture();phase='end';$('heroHealth').hidden=true;setHudDetails(false);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(false);$('sortieGuide').hidden=true;if(s.mysteryTrial?.status==='active')s.mysteryTrial.status='expired';s.won=win;s.breach=cause==='breach'?s.breach:null;settleExploration(s,win);settleCatalog(s);settleVariants(s);settleFieldEvents(s);settleHeroEpic(s);const hasNext=win&&s.mode==='campaign'&&s.campaignStage+1<campaignStages.length;if(hasNext)best.campaignUnlocked=Math.max(campaignUnlocked(),s.campaignStage+1);$('nextStage').hidden=!hasNext;best.kills=Math.max(best.kills||0,s.kills);best.level=Math.max(best.level||1,s.level);if(win)best.wins=(best.wins||0)+1;try{localStorage.setItem('rampage-v01',JSON.stringify(best))}catch{}$('overlay').hidden=false;$('resume').hidden=true;$('combatDetails').hidden=true;$('pauseStats').hidden=true;$('perfInfo').hidden=false;$('bossPanel').hidden=true;$('notice').textContent='';$('result').textContent=win?'通关成功！':cause==='breach'?'防线失守':'暴走终止';showRoundReport(s,win,cause)}
 function rangedBoltHp(e){return Math.max(45,e.max*.18*projectileBaseHp/(enemyBaseHp*normalHpGrowth(e.bornWave)))}
@@ -1311,13 +1322,13 @@ function showPerformance(p){
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine}${p.fallbackReason?' ('+p.fallbackReason+')':''} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''}${p.gpuMs!=null?' · GPU '+p.gpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.6.6',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.6.7',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download='rampage-v266-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const a=document.createElement('a');a.href=url;a.download='rampage-v267-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('perfExport').onclick=exportPerformance;
 function frame(now){
- if(document.hidden){cancelGesture();combatHaptics(false);if(typeof battleMusic!=='undefined')battleMusic.tick('pause',s);wasHidden=true;last=now;resetFrameSamples();renderer?.suspendTiming?.();requestAnimationFrame(frame);return}
+ if(document.hidden){if(!wasHidden){cancelGesture();combatHaptics(false);if(typeof battleMusic!=='undefined')battleMusic.tick('pause',s);resetFrameSamples();renderer?.suspendTiming?.();}wasHidden=true;last=now;requestAnimationFrame(frame);return}
  const rawMs=now-last;
  if(!wasHidden&&rawMs>=4&&rawMs<=24)refreshMs+= (rawMs-refreshMs)*.12;
  let dt=wasHidden?0:Math.min(.1,Math.max(0,rawMs/1000||0));last=now;

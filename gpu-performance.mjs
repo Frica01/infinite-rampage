@@ -25,7 +25,7 @@ export function createGpuTimer(gl){
  function reset(lost=false){
   if(!lost&&ext){
    if(active){try{gl.endQuery(ext.TIME_ELAPSED_EXT)}catch{};try{gl.deleteQuery(active)}catch{}}
-   for(const q of pending)try{gl.deleteQuery(q)}catch{}
+   for(const item of pending)try{gl.deleteQuery(item.query)}catch{}
   }
   active=null;pending=[];frame=0;ms=null;samples=0;lastSample=-Infinity
  }
@@ -36,8 +36,10 @@ export function createGpuTimer(gl){
   if(!pending.length)return
   try{
    if(gl.getParameter(ext.GPU_DISJOINT_EXT)){reset();return}
-   while(pending.length&&gl.getQueryParameter(pending[0],gl.QUERY_RESULT_AVAILABLE)){
-    const q=pending.shift()
+   // A stuck driver must not hold all three slots forever. Fall back for this context.
+   if(frame-pending[0].at>180){disable();return}
+   while(pending.length&&gl.getQueryParameter(pending[0].query,gl.QUERY_RESULT_AVAILABLE)){
+    const q=pending.shift().query
     let value
     try{value=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6}finally{gl.deleteQuery(q)}
     if(Number.isFinite(value)&&value>=0&&value<=1000){ms=ms===null?value:ms*.75+value*.25;samples++;lastSample=frame}
@@ -54,7 +56,7 @@ export function createGpuTimer(gl){
  }
  function end(){
   if(!ext||!active)return
-  try{gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push(active);active=null}catch{disable()}
+  try{gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push({query:active,at:frame});active=null}catch{disable()}
  }
  function stats(){return {gpuTimerSupported:!!ext,gpuMs:frame-lastSample<=90&&ms!==null?+ms.toFixed(2):null,gpuSamples:samples,gpuPending:pending.length}}
  return {poll,begin,end,reset,stats}

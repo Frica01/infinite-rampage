@@ -108,7 +108,19 @@ try{
       themes.forEach((theme,i)=>{enemy(true,8,i===0?-.65:.65,.52+i*.13,false,true,false);const e=s.enemies.at(-1);e.theme=theme;e.worldBoss=theme==='world';e.hiddenBoss=theme==='sentinel';e.visualBornAt=2.3;e.bossAge=.7;e.themeColor=({keyboard:'#66d9ef',chicken:'#ffd16b',cat:'#ff9a45',office:'#bd91ff',ball:'#ff794e',ai:'#75f5c4',sentinel:'#d4a2ff',world:'#8ae8ff'})[theme];assignBossArt(e)});phase='play';draw(0);phase='pause'},themes)
     await page.screenshot({path:resolve(out,width+'-epoch-'+themes[0]+'.png')})
   }
+  if(width===390){
+    // Additional narrow-height landscape acceptance, without replacing portrait coverage.
+    await page.setViewportSize({width:844,height:390});
+    await page.evaluate(()=>{menu();start('endless');s.kills=15;finish(false)});
+    const panel=await page.locator('#overlay').evaluate(e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,scroll:e.scrollWidth,client:e.clientWidth,top:e.scrollTop}});
+    assert(panel.x>=-1&&panel.x+panel.w<=845&&panel.y>=-1&&panel.y+panel.h<=391&&panel.scroll<=panel.client+2&&panel.top===0,JSON.stringify(panel));
+    await page.screenshot({path:resolve(out,'844-landscape-result.png')});
+    await page.locator('#retry').click();assert.equal(await page.evaluate(()=>phase),'play');
+    await page.evaluate(()=>{toggle();menu()});
+    const native=await page.locator('#qualitySetting').evaluate(e=>{const key=new KeyboardEvent('keydown',{key:'ArrowLeft',cancelable:true,bubbles:true});e.dispatchEvent(key);return !key.defaultPrevented});
+    assert(native);results.push({width:844,height:390,mode:'Canvas landscape result/retry',errors:[]});
+  }
   assert.deepEqual(errors,[]);results.push({width,height,errors,mode:'Canvas fallback layout'});await page.close()
  }
- console.log('PASS: production browser, 3 viewport sizes, six UI screens, real portraits, no page errors or horizontal overflow')
+ console.log('PASS: production browser, 3 full viewport checks plus landscape result/retry, six UI screens, real portraits, no page errors or horizontal overflow')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

@@ -20,5 +20,8 @@ available=true;timer.poll();assert.equal(timer.stats().gpuMs,8);assert.equal(tim
 available=false;for(let i=0;i<6;i++){timer.poll();timer.begin();timer.end()}
 assert.equal(timer.stats().gpuPending,1)
 disjoint=true;timer.poll();assert.equal(timer.stats().gpuMs,null);assert.equal(timer.stats().gpuPending,0);assert.equal(timer.stats().gpuSamples,0)
-timer.reset();const unsupported=createGpuTimer({getExtension:()=>null});unsupported.poll();unsupported.begin();unsupported.end();assert.equal(unsupported.stats().gpuMs,null);assert.equal(unsupported.stats().gpuTimerSupported,false)
+timer.reset();const stuck=createGpuTimer(gl);available=false;disjoint=false;const beforeDelete=deleted,beforeReads=reads;
+for(let i=0;i<200;i++){stuck.poll();stuck.begin();stuck.end()}
+assert.equal(stuck.stats().gpuTimerSupported,false);assert.equal(stuck.stats().gpuPending,0);assert.equal(stuck.stats().gpuMs,null);assert.equal(deleted-beforeDelete,3);assert.equal(reads,beforeReads);
+const unsupported=createGpuTimer({getExtension:()=>null});unsupported.poll();unsupported.begin();unsupported.end();assert.equal(unsupported.stats().gpuMs,null);assert.equal(unsupported.stats().gpuTimerSupported,false)
 console.log('PASS: distance/density hysteresis, protected enemies, adaptive quality, 30/60 budgets, async GPU query capacity/readiness/disjoint/fallback (mock only)')
