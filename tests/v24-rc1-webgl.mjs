@@ -58,6 +58,19 @@ try{
    await page.evaluate(role=>{selected=role;document.getElementById('world').value=String(role);start('endless');s.heroEpic=true;s.heroEpicAt=s.t;s.spawn=s.gate=s.lootTimer=s.nestTimer=999;for(let i=0;i<12;i++)enemy(false,i%11,i%3-1,.42+(i%4)*.17)},role)
    await page.waitForFunction(()=>s.t>1&&window.__battleRenderStats?.animated>0,undefined,{timeout:20000});await page.evaluate(()=>{s.hp=s.maxHp*.25;s.lane=s.x=-1});await page.waitForFunction(()=>{const e=document.getElementById('heroHealth'),r=e.getBoundingClientRect();return !e.hidden&&e.getAttribute('aria-valuenow')==='25'&&r.x>=0&&r.x+r.width<=innerWidth&&r.y>=0&&r.y+r.height<=innerHeight},undefined,{timeout:10000});await page.screenshot({path:resolve(out,`${width}-role${role}.png`)});const stats=await page.evaluate(()=>window.__battleRenderStats);assert.equal(stats.engine,'three-webgl2');assert(stats.worldAccents>0&&stats.calls>0&&stats.glbFailed===0);assert(stats.scale>=(width===390?1.275:.85)-1e-6&&stats.bufferWidth*stats.bufferHeight<=3110400)
   }
+  // Actual production GLB mounts and five quality silhouettes, controlled visual states.
+  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.nestTimer=s.lootTimer=999;s.timers.fill(999);s.enemies=[];s.t=2;s.lane=s.x=0;phase='pause';draw(0)});
+  const weapons=[];for(let index=0;index<9;index++){
+   const data=await page.evaluate(index=>{s.weapon=index;s.quality=4;s.weaponLevel=9;draw(0);return window.__battleRenderStats.heroEquipment},index);
+   assert(data&&data.index===index&&data.quality===4&&data.rank===3&&data.parts===12&&data.extent<=.681&&Math.abs(data.yaw-Math.PI-25*Math.PI/180)<.08,JSON.stringify(data));weapons.push(data);
+   if(width===390)await page.screenshot({path:resolve(out,'weapon-'+index+'-mythic.png')});
+  }
+  for(let q=0;q<5;q++){
+   const data=await page.evaluate(q=>{s.weapon=1;s.quality=q;s.weaponLevel=q*3;draw(0);return window.__battleRenderStats.heroEquipment},q);
+   assert(data&&data.quality===q&&data.parts===[0,3,6,10,12][q],JSON.stringify(data));
+   await page.screenshot({path:resolve(out,width+'-bow-quality-'+q+'.png')});
+  }
+  results.push({width,height,mode:'weapon evolution actual models',weapons});
   // Real ordinary-wave spawn at the far end, not a manually positioned close-up.
   const born=await page.evaluate(()=>{start('endless');s.timers.fill(999);s.gate=s.lootTimer=s.nestTimer=999;update(.001);const e=s.enemies.find(e=>!e.boss);if(!e)throw Error('missing wave spawn');phase='pause';draw(0);const p=renderer.project(e.lane,e.z,.03),far=renderer.project(e.lane,1.65,.03),near=renderer.project(e.lane,.04,.03);return {z:e.z,y:p.y,farY:far.y,nearY:near.y,visible:p.visible}});
   assert(born.z>=1.17&&born.z<=1.65&&born.visible&&Math.abs(born.y-born.farY)<Math.abs(born.nearY-born.farY)*.25,JSON.stringify(born));

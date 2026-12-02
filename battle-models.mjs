@@ -1,3 +1,4 @@
+import { mountedWeaponScale, weaponVisualTier, createWeaponOrnament } from './weapon-evolution.mjs'
 import {exoticKeys,bossKeys,createExoticAsset} from './exotic-models.mjs'
 import { softenActorMaterial, boostEnemyVertexColors } from './cartoon-style.mjs'
 import { simplifyFarIndices } from './far-lod.mjs'
@@ -331,6 +332,7 @@ export function setWeapon(actor, index, recoil, alternate, pose) {
     actor.weapon = primary
     actor.weaponIndex = index
     const bounds = new Box3().setFromObject(primary)
+    actor.weaponBounds={size:bounds.getSize(new Vector3()),center:bounds.getCenter(new Vector3()),normalizer:primary.scale.x}
     actor.muzzleLocal = bounds.getCenter(new Vector3())
     const staffLength = {2:.48,6:.65,7:.68}[index]
     if (staffLength) actor.muzzleLocal.z = bounds.max.z
@@ -341,7 +343,9 @@ export function setWeapon(actor, index, recoil, alternate, pose) {
     primary.worldToLocal(actor.muzzleLocal)
     primary.quaternion.set(.43332, .55689, .43981, .55559)
     // Staff geometry is long along Z; its normalized height is not its length.
-    primary.scale.multiplyScalar(staffLength ? staffLength / Math.max(.001,bounds.max.z-bounds.min.z) : ([0.10, 0.16, 0.44, 0.13, 0.14, 0.13, 0.44, 0.44, 0.30][index] ?? 0.23))
+    const mounted=mountedWeaponScale(index,actor.weaponBounds.size)
+    primary.scale.multiplyScalar(mounted)
+    actor.weaponExtent=Math.max(...actor.weaponBounds.size.toArray())*mounted
     if ([2, 6, 7].includes(index)) primary.rotateX(-Math.PI * .42)
     hand.add(primary)
     if (index === 3 && left && right) {
@@ -352,7 +356,7 @@ export function setWeapon(actor, index, recoil, alternate, pose) {
   if (actor.weapon) actor.weapon.position.set(.046, .078, -.045 + (pose ? 0 : !actor.secondWeapon||!alternate ? recoil * .035 : 0))
   if (actor.secondWeapon) actor.secondWeapon.position.set(-.046, .078, -.045 + (!pose&&alternate ? recoil * .035 : 0))
   if(actor.weaponIndex===1&&actor.weapon&&pose)actor.weapon.position.y+=Math.min(.018,pose.recoil*.018);
-  if (firearmModels.has(actor.weaponIndex) || pose?.staff) {
+  if (firearmModels.has(actor.weaponIndex) || actor.weaponIndex===1 || pose?.staff) {
     aimMountedWeapon(actor.weapon,!actor.secondWeapon||!alternate,recoil,pose);
     aimMountedWeapon(actor.secondWeapon,alternate,recoil,pose);
   }
@@ -381,14 +385,21 @@ function weaponQualityMaterial(material,quality,epic=-1){
  }
  return variants[index];
 }
-export function applyWeaponQuality(actor,quality,heroEpicRole=-1){
+export function applyWeaponQuality(actor,quality,heroEpicRole=-1,level=0){
  const q=Number.isInteger(quality)&&quality>=0&&quality<=4?quality:0;
  const epic=Number.isInteger(heroEpicRole)&&heroEpicRole>=0&&heroEpicRole<4?heroEpicRole:-1;
- if(!actor.weapon||actor.weaponQualityModel===actor.weapon&&actor.weaponQuality===q&&actor.weaponEpic===epic)return;
- actor.weaponQualityModel=actor.weapon;actor.weaponQuality=q;actor.weaponEpic=epic;
+ const {rank}=weaponVisualTier(q,level);
+ if(!actor.weapon||!actor.weaponBounds||actor.weaponQualityModel===actor.weapon&&actor.weaponQuality===q&&actor.weaponEpic===epic&&actor.weaponRank===rank)return;
+ actor.weaponQualityModel=actor.weapon;actor.weaponQuality=q;actor.weaponEpic=epic;actor.weaponRank=rank;
+ // Remove old ornaments before traversing the source materials. Shared meshes need no disposal.
+ for(const root of [actor.weapon,actor.secondWeapon])root?.getObjectByName('weapon-ornament')?.removeFromParent();
  for(const root of [actor.weapon,actor.secondWeapon])root?.traverse(node=>{
   if(!node.isMesh)return;
   node.material=Array.isArray(node.material)?node.material.map(m=>weaponQualityMaterial(m,q,epic)):weaponQualityMaterial(node.material,q,epic);
  });
+ for(const root of [actor.weapon,actor.secondWeapon])if(root){
+  const {size,center,normalizer}=actor.weaponBounds,ornament=createWeaponOrnament(actor.weaponIndex,size,center,q,rank);
+  ornament.name='weapon-ornament';ornament.scale.setScalar(1/normalizer);root.add(ornament);
+ }
 }
 
