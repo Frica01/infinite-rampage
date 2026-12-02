@@ -66,6 +66,13 @@ try{
   await page.screenshot({path:resolve(out,width+'-destruction.png')})
   assert.equal(await page.evaluate(()=>s.kills),6)
   assert(await page.evaluate(()=>window.__battleRenderStats.engine==='three-webgl2'&&window.__battleRenderStats.deathFragmentCount>0&&window.__battleRenderStats.deathFragmentCount<=140))
+  // Controlled boss lineups; the battle simulation itself is not advanced for the screenshot.
+  for(const themes of [['keyboard','chicken'],['cat','office'],['ball','ai'],['sentinel','world']]){
+    await page.evaluate(themes=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;
+      themes.forEach((theme,i)=>{enemy(true,8,i===0?-.65:.65,.52+i*.13,false,true,false);const e=s.enemies.at(-1);e.theme=theme;e.worldBoss=theme==='world';e.hiddenBoss=theme==='sentinel';e.visualBornAt=2.3;e.bossAge=.7;e.themeColor=({keyboard:'#66d9ef',chicken:'#ffd16b',cat:'#ff9a45',office:'#bd91ff',ball:'#ff794e',ai:'#75f5c4',sentinel:'#d4a2ff',world:'#8ae8ff'})[theme];assignBossArt(e)});phase='play';draw(0);phase='pause'},themes)
+    const keys=await page.evaluate(()=>s.enemies.map(e=>({expected:e.bossArt,actual:renderer.projectEnemy(e).modelKey})));assert(keys.every(e=>e.actual===e.expected));
+    await page.screenshot({path:resolve(out,width+'-epoch-'+themes[0]+'.png')})
+  }
   // Controlled stress, not a gameplay balance run. Sample the first 12 wall-clock seconds.
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.hp=s.maxHp=1e9;for(let i=0;i<180;i++){enemy(false,i%11,i%3-1,.55+(i%30)*.023);let e=s.enemies.at(-1);e.hp=e.max=1e9;e.speedBoost=.001}for(let i=0;i<350;i++)s.bullets.push({lane:i%3-1,z:.07+(i%25)*.004,speed:.01,damage:1,pierce:1,weapon:0,hit:new Set()});for(let i=0;i<150;i++)s.hostile.push({lane:i%3-1,z:.8,speed:0,hp:100,maxHp:100});s.defense=1e9})
   await page.waitForTimeout(12000)

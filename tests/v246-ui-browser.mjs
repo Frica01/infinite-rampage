@@ -102,6 +102,12 @@ try{
     phase='pause';s.t+=.22;draw(0)})
   await page.screenshot({path:resolve(out,width+'-destruction.png')})
   assert.equal(await page.evaluate(()=>s.kills),6)
+  // Controlled boss lineups; the battle simulation itself is not advanced for the screenshot.
+  for(const themes of [['keyboard','chicken'],['cat','office'],['ball','ai'],['sentinel','world']]){
+    await page.evaluate(themes=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;
+      themes.forEach((theme,i)=>{enemy(true,8,i===0?-.65:.65,.52+i*.13,false,true,false);const e=s.enemies.at(-1);e.theme=theme;e.worldBoss=theme==='world';e.hiddenBoss=theme==='sentinel';e.visualBornAt=2.3;e.bossAge=.7;e.themeColor=({keyboard:'#66d9ef',chicken:'#ffd16b',cat:'#ff9a45',office:'#bd91ff',ball:'#ff794e',ai:'#75f5c4',sentinel:'#d4a2ff',world:'#8ae8ff'})[theme];assignBossArt(e)});phase='play';draw(0);phase='pause'},themes)
+    await page.screenshot({path:resolve(out,width+'-epoch-'+themes[0]+'.png')})
+  }
   assert.deepEqual(errors,[]);results.push({width,height,errors,mode:'Canvas fallback layout'});await page.close()
  }
  console.log('PASS: production browser, 3 viewport sizes, six UI screens, real portraits, no page errors or horizontal overflow')

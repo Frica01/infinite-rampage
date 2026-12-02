@@ -56,6 +56,8 @@ const worldRules=[{name:'丧尸狂潮',weather:'酸雨',spawn:1.25,enemyHp:1,ene
 // Visual formation offsets in world units; combat remains lane-based.
 function formationOffset(a,i,n){let row=Math.floor(i/3),col=i%3-(Math.min(3,n-row*3)-1)/2,f=a.formation||0;return {x:col*(f===1?.58:f===2?.84:.78),z:row*(f===1?.82:f===2?.43:.62)+(f===1?Math.abs(col)*.32:0)}}
 const memeBosses=[{name:'键盘暴君',color:'#66d9ef',kind:'keyboard'},{name:'暴走鸡王',color:'#ffd16b',kind:'chicken'},{name:'橘猫霸主',color:'#ff9a45',kind:'cat'},{name:'加班魔王',color:'#bd91ff',kind:'office'},{name:'篮球大师',color:'#ff794e',kind:'ball'},{name:'失控AI',color:'#75f5c4',kind:'ai'}];
+const bossArtKeys={keyboard:'BossKeyboard',chicken:'BossChicken',cat:'BossCat',office:'BossOffice',ball:'BossBall',ai:'BossAI',sentinel:'BossSentinel'};
+function assignBossArt(e){if(e.boss)e.bossArt=e.worldBoss?'BossWorld':bossArtKeys[e.theme]??null;return e.bossArt}
 function bossTheme(e,w,i=0){if(w%20===0)return;let m=memeBosses[(Math.floor(w/5)-1+i)%memeBosses.length];e.theme=m.kind;e.themeName=m.name;e.themeColor=m.color;}
 function bossBanner(a,title,subtitle){const kind=subtitle.includes('战场封锁')?'boss':subtitle.includes('奖励到账')?'victory':'combo';if(kind==='combo'&&a.banner&&a.banner.kind!=='combo'&&a.t<a.banner.until)return;a.banner={title,subtitle,kind,started:a.t,until:a.t+2.2};}
 function evolutionBanner(a,route,rank){
@@ -330,7 +332,7 @@ function mysteryKill(a,e){const t=a.mysteryTrial;if(!t||t.status!=='active'||e.b
 function startHiddenBoss(a){
  if(!a.hiddenAccepted||a.hiddenStarted)return false;
  a.hiddenStarted=true;enemy(true,8,0,1.02,false,true,false);const e=a.enemies.at(-1);
- e.hiddenBoss=true;e.theme='sentinel';e.themeName='秘境守望者';e.themeColor='#d4a2ff';e.variant=1;e.hp=e.max*=.90;e.siegeGuard={at:null,budget:0};e.skillTimer=1.5;
+ e.hiddenBoss=true;e.theme='sentinel';e.themeName='秘境守望者';e.themeColor='#d4a2ff';e.variant=1;e.hp=e.max*=.90;e.siegeGuard={at:null,budget:0};e.skillTimer=1.5;assignBossArt(e);
  bossBanner(a,'秘境守望者','隐藏首领降临 · 战场封锁');sound('bossIntro');announce('命运之门开启 · 击破秘境守望者');return true;
 }
 const isSupportBuildGate=id=>supportGates.has(id)||riskRoutes.get(id)===3;
@@ -566,7 +568,7 @@ function drawGrowthFX(P,quality){
  if(!s||phase!=='play')return;
  const r=growthState(s).reward;
  if(r&&s.t<r.until)drawRewardReveal(ctx,P,r,s.t,quality);
- drawLifeDetails(ctx,P,s,quality);drawEcology(ctx,P,s,quality);if(s.heroEpic)drawHeroEpic(ctx,P,s,heroEpics[s.role].color,quality);drawWeaponQuality(ctx,P,s,qualities[s.quality][2]);drawRunIdentity(ctx,P,s,buildRoutes,quality);
+ drawLifeDetails(ctx,P,s,quality);drawEcology(ctx,P,s,quality);drawMonsterEpoch(ctx,P,s,quality);if(s.heroEpic)drawHeroEpic(ctx,P,s,heroEpics[s.role].color,quality);drawWeaponQuality(ctx,P,s,qualities[s.quality][2]);drawRunIdentity(ctx,P,s,buildRoutes,quality);
 }
 
 const conversions={9:0,10:3,18:15,19:17,20:1};
@@ -673,6 +675,8 @@ function campaignSquad(a,available,roll=null){
 }
 // Endless ecology: replace existing spawn slots, never add a second wave.
 const ecologySquads=[[0,1,10],[3,3,6],[9,2,6],[0,5,10]];
+const epochSquads=[{name:'街头车队',types:[0,11,1],color:'#ffc36b'},{name:'磁暴护卫',types:[9,12,3],color:'#b9a2ff'},{name:'熔岩重阵',types:[13,9,6],color:'#ff9c5e'},{name:'孢子共生',types:[0,14,10],color:'#86f5af'}];
+function epochSquad(a,base,d){if(!base||a.wave<3||d.rest||d.surge||a.eventKind==='surge'||a.t<(a.nextExoticAt??0)||a.enemies.some(e=>!e.dead&&e.kind>=11&&e.kind<=14)||(a.epochTurns??0)%2===1)return base;return epochSquads[a.world]?.types??base}
 function endlessEcologySquad(a,available,d){
  if(a.mode!=='endless'||a.wave<6||available<3||d.rest||d.surge||a.eventKind==='surge'||a.t<(a.nextEcologyAt??0))return null;
  if(a.enemies.some(e=>!e.dead&&e.squadId!=null))return null;
@@ -1091,9 +1095,10 @@ if(!locked&&s.spawn<=0){
   if(pick!=null&&!lanes.includes(pick))lanes.push(pick);
  }
  const available=lanes.length?Math.min(Math.max(count,batches),MAX_ENEMIES-s.enemies.length):0;
- const squad=campaignSquad(s,available)??endlessEcologySquad(s,available,d);
+ const baseSquad=campaignSquad(s,available)??endlessEcologySquad(s,available,d);
+ const squad=epochSquad(s,baseSquad,d);
  const grouped=spawnCampaignSquad(s,squad,lanes,spacing);
- if(grouped&&s.mode==='endless')s.nextEcologyAt=s.t+18;
+ if(grouped){s.epochTurns=(s.epochTurns??0)+1;if(squad!==baseSquad){s.nextExoticAt=s.t+8;const profile=epochSquads[s.world];for(const e of s.enemies.slice(-grouped)){e.epochName=profile.name;e.epochColor=profile.color}}if(s.mode==='endless')s.nextEcologyAt=s.t+18;}
  for(let i=grouped;i<available;i++){
   const kind=exoticKind(s,campaignKind(s)??randomEnemyKind(),d);
   const lane=flankLane(s,kind,lanes,lanes[i%lanes.length],i);
@@ -1105,7 +1110,7 @@ if(!locked&&s.spawn<=0){
  s.spawn=plan.interval;
 }
 if(d.surge&&!s.surge){announce('怪潮来袭！')}s.surge=d.surge;if(s.wave>=2&&s.bossWave!==s.wave&&!locked&&s.wave%5!==0&&s.enemies.some(e=>e.mini&&!e.dead))s.bossWave=s.wave;
-if(s.wave>=2&&s.bossWave!==s.wave&&!locked){s.bossWave=s.wave;let fixed=s.wave%5===0;enemy(true,8,fixed?0:Math.floor(Math.random()*3)-1,1.18,false,fixed,!fixed);if(fixed&&s.wave%20===0){markGiant(s.enemies.at(-1),true)}else if(fixed&&s.wave>=10){let a=s.enemies.at(-1);a.lane=-.8;a.variant=0;enemy(true,8,.8,1.22,false,true,false);s.enemies.at(-1).variant=1;}if(fixed){let group=s.enemies.filter(e=>e.fixed&&!e.dead);group.forEach((e,i)=>{bossTheme(e,s.mode==='campaign'?campaignStages[s.campaignStage].theme:s.wave,i);if(s.mode==='campaign')e.siegeGuard={at:null,budget:0};if(s.mode==='campaign'&&s.campaignStage===7){e.theme='ai';e.themeName='末日核心';e.themeColor='#75f5c4'}});bossBanner(s,group.map(e=>e.themeName||'世界首领').join(' & '),'首领降临 · 战场封锁');sound('bossIntro');locked=true;s.lockedTime+=dt;s.eventPaused=true;announce(s.wave%20===0?'世界首领降临 · 击杀后才能继续':'首领战 · 击杀后才能继续')}else if(s.wave>=7&&s.wave%3===1){markGiant(s.enemies.at(-1));announce('双道巨兽来袭！')}else announce('大型精英来袭！')}
+if(s.wave>=2&&s.bossWave!==s.wave&&!locked){s.bossWave=s.wave;let fixed=s.wave%5===0;enemy(true,8,fixed?0:Math.floor(Math.random()*3)-1,1.18,false,fixed,!fixed);if(fixed&&s.wave%20===0){markGiant(s.enemies.at(-1),true)}else if(fixed&&s.wave>=10){let a=s.enemies.at(-1);a.lane=-.8;a.variant=0;enemy(true,8,.8,1.22,false,true,false);s.enemies.at(-1).variant=1;}if(fixed){let group=s.enemies.filter(e=>e.fixed&&!e.dead);group.forEach((e,i)=>{bossTheme(e,s.mode==='campaign'?campaignStages[s.campaignStage].theme:s.wave,i);if(s.mode==='campaign')e.siegeGuard={at:null,budget:0};if(s.mode==='campaign'&&s.campaignStage===7){e.theme='ai';e.themeName='末日核心';e.themeColor='#75f5c4'}assignBossArt(e)});bossBanner(s,group.map(e=>e.themeName||'世界首领').join(' & '),'首领降临 · 战场封锁');sound('bossIntro');locked=true;s.lockedTime+=dt;s.eventPaused=true;announce(s.wave%20===0?'世界首领降临 · 击杀后才能继续':'首领战 · 击杀后才能继续')}else if(s.wave>=7&&s.wave%3===1){markGiant(s.enemies.at(-1));announce('双道巨兽来袭！')}else announce('大型精英来袭！')}
 for(let o of s.loot)o.z-=locked?0:dt*roadSpeed/48;compactLive(s.loot,o=>!o.dead&&o.z>.045);
 if(!s.gates.length&&s.gate<=0){const row=s.gateRows||0,timing=gateTiming(s,locked,row);s.gates.push({z:timing.z,ids:evolutionGateIds(s),born:s.t,reveal:0,row});s.gate=timing.rest;s.gateRows=row+1}
 for(let g of s.gates){if(g.born==null){g.born=s.t-2;g.reveal=1}g.reveal=Math.min(1,Math.max(0,(s.t-g.born)/1.15));g.z-=dt*gateFlowSpeed;if(g.z<=.060000001&&!g.used){g.used=true;s.gate=gateTiming(s,locked,g.row??openingGateRows).rest;s.firstGateAt??=s.t;const gateLane=Math.max(-1,Math.min(1,Math.round(s.x)));let id=g.ids[gateLane+1];const title=gateTitle(id);buffs[id][1](s);const evolution=applyBuildGate(s,id);const flashKind=negative.has(id)||riskGates.has(id)?'bad':rareEvolutionGates.has(id)||mysteryGates.has(id)||evolution?'rare':'normal';portalFlash(gateLane,.06,s.t,gateColor(id),false,flashKind,flashKind==='rare'?'能量觉醒':gateLines(title)[0]);sound(flashKind==='bad'?'hurt':flashKind==='rare'?'gateRare':'gate');syncArmy(s);announce(evolution||title.replace(' / ',' · '));if(!s.fusion&&heroFusionReady(s)){s.fusion=true;sound('fusion5');recordCombatMilestone(s,'fusion','#bfadff');if(s.role===2)s.talentCount++;announce(evolution.startsWith('融合觉醒')?evolution+' · 雷霆爆破':'技能进化：雷霆爆破！')}tryHeroEpic(s);burst(gateLane,.06,gateColor(id),16)}}compactLive(s.gates,g=>g.z>-.05&&!g.used);
@@ -1263,9 +1268,9 @@ function showPerformance(p){
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine}${p.fallbackReason?' ('+p.fallbackReason+')':''} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.5.7',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.6.0',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download='rampage-v257-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const a=document.createElement('a');a.href=url;a.download='rampage-v260-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('perfExport').onclick=exportPerformance;
 function frame(now){
