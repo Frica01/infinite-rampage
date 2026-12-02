@@ -1,0 +1,135 @@
+[
+  {
+    "tag": "v2.4.0-alpha.1",
+    "commit": "e541d683bc7f659c3e8b7eb46bb294c605bc7e41",
+    "archive": "infinite-rampage-v2.4-alpha1.zip",
+    "archive_sha256": "e85425e722d82f6b20233301409742f67aa843e05aff34c1d2d3b2f7d7b6902d",
+    "files": 181
+  },
+  {
+    "tag": "v2.4.0-alpha.2",
+    "commit": "c0b275f18b6445efad895471678d91cf0d0cc4f8",
+    "archive": "infinite-rampage-v2.4-alpha2.zip",
+    "archive_sha256": "f8642b159f92ab2f1b618bf3cbfba3a4e7472fc1b93947e9e530f989fcbd925a",
+    "files": 184
+  },
+  {
+    "tag": "v2.4.0-alpha.3",
+    "commit": "2cd23156f08ffac099e77ebdf45b5e1236109552",
+    "archive": "infinite-rampage-v2.4-alpha3.zip",
+    "archive_sha256": "17be96c3d176394ce904ad1f4eea32bb33715b9b27033656c68102cb1a1d32ac",
+    "files": 187
+  },
+  {
+    "tag": "v2.4.0-alpha.4",
+    "commit": "c1bc5b4ef7322173924eeb6eed373a7d85026eb0",
+    "archive": "infinite-rampage-v2.4-alpha4.zip",
+    "archive_sha256": "29d391b44692528ac9902fec042c752b9d28a703fce979d18750cac408dcc1a6",
+    "files": 190
+  },
+  {
+    "tag": "v2.4.0-alpha.5",
+    "commit": "f0d8714a32c8356a79993cae97dad9415a23f835",
+    "archive": "infinite-rampage-v2.4-alpha5.zip",
+    "archive_sha256": "9910df46d81b9177daaa51433b7e841a11edb12962003bab251d659912a8958c",
+    "files": 193
+  },
+  {
+    "tag": "v2.4.0-alpha.6",
+    "commit": "f84a9e77dbac896d5084ded7101581f02e267e1d",
+    "archive": "infinite-rampage-v2.4-alpha6.zip",
+    "archive_sha256": "994cbea7e0740c037f2d47f7a034a5a6205fb77cdb46b5ebb1dffd55a5e31e06",
+    "files": 196
+  },
+  {
+    "tag": "v2.4.0-alpha.7",
+    "commit": "892c832ada72e8bc215477a3dd0d8a5fef3f56f7",
+    "archive": "infinite-rampage-v2.4-alpha7.zip",
+    "archive_sha256": "364008c8b4f5dce0fd2da826d81e4937fb3abeb86e30dc18abf184edf1340a67",
+    "files": 200
+  },
+  {
+    "tag": "v2.4.0-alpha.8",
+    "commit": "3fcc7b15a8ccecd115eb159386b0f4fa47d141b0",
+    "archive": "infinite-rampage-v2.4-alpha8.zip",
+    "archive_sha256": "32aeb707e10b2d621f6817b5dc2c2c5fa0944f8190cc03e5fcd1f5f79334814e",
+    "files": 204
+  },
+  {
+    "tag": "v2.4.0-beta.1",
+    "commit": "ec8169c26ea27b22714f001e8833d8dd88889aa8",
+    "archive": "infinite-rampage-v2.4-beta1.zip",
+    "archive_sha256": "984e55f921ee7bc1f0005c148beac3b4fa3fd315c36540a3232b36bb7c444970",
+    "files": 207
+  },
+  {
+    "tag": "v2.4.0-beta.2",
+    "commit": "bf8159764bbf66206f7c2a6f9701af32545e2530",
+    "archive": "infinite-rampage-v2.4-beta2.zip",
+    "archive_sha256": "a4cc02599c37454658b4ca09665e40820666e4bf02ba0ce56730a190550c2cd2",
+    "files": 215
+  },
+  {
+    "tag": "v2.4.0-beta.2.1",
+    "commit": "5f2937751be3b11f10be87bf888185567f6dc16a",
+    "archive": "infinite-rampage-v2.4-beta2.1.zip",
+    "archive_sha256": "5bb2ff7ebd673795157bd506116b098392f66381b15b697a325f906044670eee",
+    "files": 219
+  },
+  {
+    "tag": "v2.4.0-beta.3",
+    "commit": "79d6569a5293cd003ee2f5f982f144d18c5c912e",
+    "archive": "infinite-rampage-v2.4-beta3.zip",
+    "archive_sha256": "b94b59b156a1fe04938697005cbb92c137003e148dc53ef32de5f9755bfaa750",
+    "files": 222
+  },
+  {
+    "tag": "v2.4.0-beta.4",
+    "commit": "55b87bc0ac94a00e5529e10ec3ae4bc0e885f2ab",
+    "archive": "infinite-rampage-v2.4-beta4.zip",
+    "archive_sha256": "10aa1c7e2ccb1f3671cf28970ed3e12d2d14956a06cf0153afe56559f904183f",
+    "files": 225
+  },
+  {
+    "tag": "v2.4.0-beta.5",
+    "commit": "43511c4acf7a0802c45aa268ef3ddb49b736fe52",
+    "archive": "infinite-rampage-v2.4-beta5.zip",
+    "archive_sha256": "446d477af7b138d5fbd0a09fd7531900f78768dd88078c8def90143da4364325",
+    "files": 228
+  },
+  {
+    "tag": "v2.4.0-beta.6",
+    "commit": "eb6fe5a3c41c177411e7d35153d4e954a13c8d63",
+    "archive": "infinite-rampage-v2.4-beta6.zip",
+    "archive_sha256": "ec1ef082cb767792af527a764c843e280a5a48f6f548be5206ea51a36c70da4d",
+    "files": 235
+  },
+  {
+    "tag": "v2.4.0-beta.7",
+    "commit": "78455865c4290b61ca9289d93dbdf374b94cedbf",
+    "archive": "infinite-rampage-v2.4-beta7.zip",
+    "archive_sha256": "1d9561f9124b4f1282e866d07e0ac9642c9d2129c749eb940cca56b185658e67",
+    "files": 266
+  },
+  {
+    "tag": "v2.4.0-beta.8",
+    "commit": "0ca5e22abb39670c4d65915b4658eeece7f9bbb4",
+    "archive": "infinite-rampage-v2.4-beta8.zip",
+    "archive_sha256": "54e25e49a6ab1f213201797974f2af9fce934e44df2d562e531a409fcc0854d6",
+    "files": 271
+  },
+  {
+    "tag": "v2.4.0-rc.1",
+    "commit": "22d1d1127cf53b733b1e5bfc866edaea0964b539",
+    "archive": "infinite-rampage-v2.4-rc1.zip",
+    "archive_sha256": "95c684c6a4a313d755793c798f185ae9ba6f6fc025a5d4b08c239b20eb470c23",
+    "files": 276
+  },
+  {
+    "tag": "v2.4.0-rc.2",
+    "commit": "0723a5256a8e8832f83a214d1153d4777bfbab5e",
+    "archive": "infinite-rampage-v2.4-rc2.zip",
+    "archive_sha256": "d683353a5b923c8c0ce37ce4bfb640049c8add7bc98a5f12f7d0afbb90ee195d",
+    "files": 283
+  }
+]
