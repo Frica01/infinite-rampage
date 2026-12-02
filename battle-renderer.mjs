@@ -151,7 +151,7 @@ export function createBattleRenderer(canvas, adapters) {
 
   function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':'#ffffff'}
   function drawEnemy(enemy, playerLane, time, timing, dead = false, quality='medium') {
-    if(dead&&!enemy.boss&&!enemy.nest&&time-enemy.deathTime>=.58)return
+    if(dead&&!enemy.boss&&!enemy.nest&&time-enemy.deathTime>=(adapters.deathBodyPose?.(enemy,0).duration??.58))return
     const { key, height: tall, horizontal } = enemyAppearance(enemy)
     // Conservative culling on a bounding sphere, not the screen-space label position.
     battlePosition(actorBounds.center, enemy.lane, enemy.z, tall*.55)
@@ -188,12 +188,15 @@ export function createBattleRenderer(canvas, adapters) {
     if (dead) actor.root.position.y += Math.min(.09, age * .25) * tall * .12
     const deathScale=dead?(adapters.elasticDeath?.(age,enemy.boss||enemy.nest)??Math.max(.01,1-T.MathUtils.smoothstep(age,1.30,1.64))):1;
     actor.root.scale.set(horizontal*deathScale,tall*deathScale,horizontal*deathScale)
+    const destruction=dead&&adapters.deathBodyPose?.(enemy,age)
+    if(destruction&&!enemy.boss&&!enemy.nest){actor.root.scale.set(horizontal*destruction.scale*destruction.width,tall*destruction.scale*destruction.height,horizontal*destruction.scale*destruction.width);actor.root.position.y+=destruction.lift}
     if (!dead || actor.start) {
       const heading = enemy.nest ? 0 : enemyFacing(enemy.lane + actor.separation, winding || dashing ? enemy.melee.lane : playerLane, enemy.z)
       actor.yaw = actor.start ? heading : T.MathUtils.lerp(actor.yaw, heading, 1 - Math.exp(-timing.dt * 8))
     }
     // 没有死亡骨骼动作的怪物向后仰倒（远离镜头），不要朝镜头正面扑倒。
     actor.root.rotation.set(dead && !actor.hasDeath ? chibiDeathTilt(age) : dead || attacking || dashing ? 0 : -reaction * (enemy.boss ? .035 : .10), actor.yaw, 0)
+    if(destruction&&!enemy.boss&&!enemy.nest)actor.root.rotation.x=destruction.tilt
     let color = enemy.themeColor || variantTint(enemy)
     if (enemy.combatPhase >= 3) color = enemy.variant === 1 ? '#87d9ff' : '#ff9578'
     if (enemy.slow > 0) color = '#a0e2ff'
@@ -444,7 +447,7 @@ export function createBattleRenderer(canvas, adapters) {
     renderCost += (performance.now() - started - renderCost) * .05
     report = { engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
       frame: generation, calls: gl.info.render.calls, triangles: gl.info.render.triangles,
-      gateCount:effects.gateCount,gateShardCount:effects.gateShardCount,objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
+      gateCount:effects.gateCount,gateShardCount:effects.gateShardCount,deathFragmentCount:effects.deathFragmentCount,objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
       frameCpuMs: renderCost, scale, pressure, bufferWidth:canvas.width,bufferHeight:canvas.height, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
       animated: animatedCount(), pooledActors, farInstanced:farCount,farTriangles,farOriginalTriangles,distantAnimationUpdates, ...battleAssets.stats() }
   }

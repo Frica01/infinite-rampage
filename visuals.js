@@ -348,11 +348,47 @@ function recordCombatImpact(a,e,weapon,charged=false){
  r.hits.push({at:t,lane:e.lane,z:e.z,style,color:impactColor(weapon)});
  if(heavy&&t-r.shakeAt>=.28)r.shakeAt=t;
 }
+// V2.5.7: deterministic species-specific, cosmetic-only destruction.
+const deathProfiles={
+ tumble:{duration:.64,color:'#9bdf74',accent:'#ffe39b',shape:'chip',speed:1.05,sound:'kill'},
+ metal:{duration:.78,color:'#a9d7ff',accent:'#70fff0',shape:'plate',speed:1.25,sound:'killMetal'},
+ stone:{duration:.88,color:'#e69a62',accent:'#ffd766',shape:'rock',speed:.95,sound:'killStone'},
+ jelly:{duration:.72,color:'#53f4ad',accent:'#e3ff86',shape:'drop',speed:1.15,sound:'killJelly'},
+ dissolve:{duration:.86,color:'#c88bff',accent:'#71ffe5',shape:'mote',speed:.7,sound:'killDissolve'},
+ arcane:{duration:.9,color:'#bca5ff',accent:'#fff3ba',shape:'rune',speed:.85,sound:'killDissolve'},
+ blast:{duration:.62,color:'#ff794d',accent:'#ffe16d',shape:'spark',speed:1.55,sound:'killBlast'},
+ lava:{duration:.94,color:'#ff6c38',accent:'#ffd24a',shape:'rock',speed:1.2,sound:'killStone'},
+ spore:{duration:1.08,color:'#6df4ad',accent:'#d3ff63',shape:'mote',speed:.65,sound:'killDissolve'},
+ boss:{duration:1.18,color:'#ffd269',accent:'#fff1b4',shape:'rock',speed:1.15,sound:'boss'},
+ nest:{duration:.82,color:'#f7c763',accent:'#fff1b4',shape:'plate',speed:1,sound:'killHeavy'}
+};
+function deathStyle(e){return e.boss?'boss':e.nest?'nest':(['tumble','tumble','stone','metal','jelly','dissolve','arcane','blast','boss','stone','arcane','metal','metal','lava','spore'][e.kind]??'tumble')}
+function deathProfile(e){return deathProfiles[deathStyle(e)]}
+function deathSound(e){return e.boss?'boss':e.nest?'killHeavy':e.elite&&deathStyle(e)==='tumble'?'killHeavy':deathProfile(e).sound}
+function deathBodyPose(e,age){
+ const style=deathStyle(e),p=deathProfiles[style],q=Math.max(0,Math.min(1,age/p.duration)),fade=Math.max(.01,1-q*q*(3-2*q));
+ if(e.boss||e.nest)return {scale:elasticDeath(age,true),width:1,height:1,lift:0,tilt:0,duration:1.65};
+ const pop=Math.sin(Math.min(1,q*4)*Math.PI),air=Math.sin(Math.PI*q);
+ return {scale:fade,width:style==='jelly'?1+.45*pop:style==='dissolve'||style==='spore'?1-.4*q:1+.08*pop,height:style==='jelly'?1-.35*pop:style==='dissolve'||style==='spore'?1+.18*air:1-.15*q,lift:style==='spore'||style==='arcane'||style==='dissolve'?.5*q:style==='metal'||style==='blast'?.30*air:.10*air,tilt:style==='metal'||style==='tumble'||style==='stone'||style==='lava'?-.65*q:0,duration:p.duration}
+}
+function deathVisualEvents(a,time,quality='medium'){
+ const r=impactRuns.get(a);if(!r)return [];
+ const limit=quality==='low'||a.enemies.length>100?4:quality==='high'&&a.enemies.length<45?12:8;
+ const major=[],regular=[];
+ for(let i=r.deaths.length-1;i>=0;i--){const f=r.deaths[i],age=time-f.at;if(age<0||age>=f.duration)continue;if(f.major)major.push(f);else if(regular.length<limit)regular.push(f)}
+ major.sort((x,y)=>Number(y.style==='boss')-Number(x.style==='boss'));return major.slice(0,2).concat(regular);
+}
+function deathFragment(f,index,count,q){
+ const p=deathProfiles[f.style],theta=index*Math.PI*2/count+f.seed,rad=(.28+q*p.speed)*(.65+.35*Math.sin(index*2.1+f.seed)**2),up=Math.sin(Math.PI*Math.min(1,q*1.15));
+ const size=Math.max(.012,(.10+.035*(index%3))*(1-q)**.8)*(f.major?1.4:1);
+ return {x:Math.cos(theta)*rad,y:(p.shape==='mote'||p.shape==='rune'?.35+q*1.3:.12+up*(.50+.16*(index%4)))*(f.major?1.35:1),z:Math.sin(theta)*rad*.7,size,angle:theta+q*5,color:index%3===0?p.accent:f.color}
+}
 function recordCombatDeath(a,e){
  if(!a||!e)return;
  const r=impactRun(a),t=a.t;
- if(r.deaths.length>=32)r.deaths.shift();
- r.deaths.push({at:t,lane:e.lane,z:e.z,style:e.boss?'boss':'pop',color:e.themeColor||(e.boss?'#ffd269':chibiPalette[e.kind]?.[0]||'#ffb47b')});
+ const style=deathStyle(e),p=deathProfiles[style],major=Boolean(e.boss||e.nest||e.elite||e.mutation==='巨型');
+ if(r.deaths.length>=32){const i=r.deaths.findIndex(x=>!x.major);if(i<0&&!major)return;const j=i>=0?i:r.deaths.findIndex(x=>x.style!=='boss');if(j<0&&style!=='boss')return;r.deaths.splice(j<0?0:j,1)}
+ r.deaths.push({at:t,lane:e.lane,z:e.z,style,major,duration:p.duration,seed:(e.lane*1.7+e.z*13+t*7),color:e.themeColor||(e.boss?p.color:chibiPalette[e.kind]?.[0]||p.color)});
  if(e.boss)recordCombatMilestone(a,'boss',e.themeColor||'#ffd269',e.lane,e.z);
 }
 function recordCombatMilestone(a,style,color,lane=a.x,z=.075){
@@ -376,7 +412,7 @@ function elasticDeath(age,boss=false){
  return Math.max(.01,(1+.13*Math.sin(Math.min(1,x*3)*Math.PI))*(1-x*x*(3-2*x)));
 }
 function impactBudget(quality,enemies){return quality==='low'||enemies>100?6:quality==='high'&&enemies<45?16:10}
-function drawCombatFeedback(ctx,P,a,quality='medium'){
+function drawCombatFeedback(ctx,P,a,quality='medium',worldPieces=false){
  const r=impactRuns.get(a);if(!r)return;
  const budget=impactBudget(quality,a.enemies.length),t=a.t;
  function paint(f,duration,major=false){
@@ -400,8 +436,31 @@ function drawCombatFeedback(ctx,P,a,quality='medium'){
   ctx.restore();return true;
  }
  if(r.milestone){if(t-r.milestone.at>=r.milestone.duration)r.milestone=null;else paint(r.milestone,r.milestone.duration,true)}
+ // Independent destruction budget: hits cannot evict deaths; major milestone still owns its slot.
+ let kept=0;for(const f of r.deaths)if(t-f.at<f.duration)r.deaths[kept++]=f;r.deaths.length=kept;
+ for(const f of deathVisualEvents(a,t,quality)){
+  const q=(t-f.at)/f.duration,p=P(f.lane,f.z,.8),profile=deathProfiles[f.style];
+  if(p.visible===false||!Number.isFinite(p.x+p.y+p.k))continue;
+  const base=Math.max(10,Math.min(60,32*p.k))*(f.major?1.22:1),alpha=(1-q)*.92;
+  ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=profile.accent;ctx.lineWidth=f.major?2.5:1.5;
+  // One expanding ring per kill; avoid strobing and keep the roadway readable.
+  if(q<.55){const radius=base*(.34+q*2.2);ctx.beginPath();ctx.ellipse(p.x,p.y+base*.36,radius,radius*.34,0,0,Math.PI*2);ctx.stroke()}
+  const count=quality==='low'||a.enemies.length>100?4:quality==='high'?10:7;
+  for(let i=0;i<count;i++){
+   if(worldPieces&&i%3!==0&&profile.shape!=='rune'&&profile.shape!=='spark')continue;
+   const d=deathFragment(f,i,count,q),x=p.x+d.x*base,y=p.y-d.y*base+d.z*base*.38,sz=Math.max(1,d.size*base);
+   ctx.save();ctx.translate(x,y);ctx.rotate(d.angle);ctx.fillStyle=d.color;ctx.strokeStyle=d.color;
+   if(profile.shape==='drop'){ctx.scale(1+q,.8);ctx.beginPath();ctx.arc(0,0,sz,0,Math.PI*2);ctx.fill()}
+   else if(profile.shape==='mote'){ctx.beginPath();ctx.arc(0,0,sz*.7,0,Math.PI*2);ctx.fill()}
+   else if(profile.shape==='plate'){ctx.fillRect(-sz,-sz*.45,sz*2,sz*.9);ctx.strokeStyle=profile.accent;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-sz,-sz*.45);ctx.lineTo(sz,-sz*.45);ctx.stroke()}
+   else if(profile.shape==='spark'||profile.shape==='rune'){ctx.lineWidth=Math.max(1,sz*.4);ctx.beginPath();ctx.moveTo(-sz*2,0);ctx.lineTo(sz,0);ctx.lineTo(sz*.4,-sz);ctx.stroke()}
+   else{ctx.beginPath();ctx.moveTo(-sz,-sz*.5);ctx.lineTo(sz*.25,-sz);ctx.lineTo(sz,sz*.2);ctx.lineTo(-sz*.3,sz);ctx.closePath();ctx.fill()}
+   ctx.restore()
+  }
+  ctx.restore()
+ }
  let drawn=0;
- for(const [list,duration] of [[r.deaths,.58],[r.hits,.32]]){
+ for(const [list,duration] of [[r.hits,.32]]){
   let w=0;for(const f of list)if(t-f.at<duration)list[w++]=f;list.length=w;
   for(let i=list.length-1;i>=0&&drawn<budget;i--)if(paint(list[i],duration))drawn++;
  }

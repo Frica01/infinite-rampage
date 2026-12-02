@@ -60,6 +60,12 @@ try{
     phase='pause';draw(0)})
   await page.screenshot({path:resolve(out,width+'-exotic-lineup.png')})
   assert(await page.evaluate(()=>window.__battleRenderStats.engine==='three-webgl2'&&window.__battleRenderStats.glbFailed===0&&s.enemies.every(e=>Number.isFinite(renderer.projectEnemy(e).bodyHeight))))
+  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;
+    for(const [kind,lane,z] of [[3,-1,.24],[4,0,.27],[2,1,.30],[13,-1,.47],[14,0,.5],[12,1,.53]]){enemy(false,kind,lane,z);const e=s.enemies.at(-1);e.elite=false;e.shield=0;damage(e,1e12)}
+    phase='pause';s.t+=.22;draw(0)})
+  await page.screenshot({path:resolve(out,width+'-destruction.png')})
+  assert.equal(await page.evaluate(()=>s.kills),6)
+  assert(await page.evaluate(()=>window.__battleRenderStats.engine==='three-webgl2'&&window.__battleRenderStats.deathFragmentCount>0&&window.__battleRenderStats.deathFragmentCount<=140))
   // Controlled stress, not a gameplay balance run. Sample the first 12 wall-clock seconds.
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.hp=s.maxHp=1e9;for(let i=0;i<180;i++){enemy(false,i%11,i%3-1,.55+(i%30)*.023);let e=s.enemies.at(-1);e.hp=e.max=1e9;e.speedBoost=.001}for(let i=0;i<350;i++)s.bullets.push({lane:i%3-1,z:.07+(i%25)*.004,speed:.01,damage:1,pierce:1,weapon:0,hit:new Set()});for(let i=0;i<150;i++)s.hostile.push({lane:i%3-1,z:.8,speed:0,hp:100,maxHp:100});s.defense=1e9})
   await page.waitForTimeout(12000)
