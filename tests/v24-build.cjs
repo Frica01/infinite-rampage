@@ -6,8 +6,8 @@ for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.read
 const run=x=>vm.runInContext(x,c), pass=x=>console.log('PASS: '+x);
 run(`start('endless');s.spawn=s.lootTimer=s.nestTimer=s.gate=999;s.timers.fill(999);s.crit=0;globalThis.crossGate=(id)=>{s.x=s.lane=s.laneVelocity=0;s.gates=[{z:.06001,ids:[id,id,id]}];update(.001);}`);
 assert(run('s.buildPoints.every(x=>x===0)&&campaignUnlocked()===2&&best.training===2'));
-run('crossGate(0);crossGate(1)');assert(run('s.buildPoints.join()=== "2,0,0,0"&&buildDirect(s)===1.12'));
-run('crossGate(0);crossGate(1);crossGate(0)');assert(run('s.buildPoints.join()=== "4,0,0,0"&&buildDirect(s)===1.25'));
+run('crossGate(0);crossGate(1)');assert(run('s.buildPoints.join()=== "2,0,0,0,0,0"&&buildDirect(s)===1.12'));
+run('crossGate(0);crossGate(1);crossGate(0)');assert(run('s.buildPoints.join()=== "4,0,0,0,0,0"&&buildDirect(s)===1.25'));
 run('s.gates=[];s.timers[0]=0;update(.001)');assert(run('Math.abs(s.bullets.at(-1).damage-s.damage*1.25)<1e-8'));
 pass('actual gate crossings grant only chosen route, rank caps at four, actual bullets receive non-compounding +25%');
 run('crossGate(5);crossGate(6);crossGate(5);crossGate(6)');assert(run('s.fusion&&s.buildPoints[1]===4&&buildChain(s)===1.3'));
