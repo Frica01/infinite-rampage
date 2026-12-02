@@ -152,7 +152,36 @@ function drawBattleRoad2d(ctx,P,w,h,index,time){
  for(const lane of [-1,0,1])scenePolygon2d(ctx,[P(lane-.13,1.52),P(lane+.13,1.52),P(lane+.13,-.11),P(lane-.13,-.11)],'#1724310d');
  drawRoadMarkings2d(ctx,P,time);
 }
+// Screen-space energy veil: a translucent cue on the actual projected aperture.
+ // Kept independent of Three.js depth, bloom, optional bullets and particle budgets.
+function drawGateVeil(ctx,P,g,i,t,c,reveal,playerLane){
+ const l=i-1,r=Math.max(0,Math.min(1,reveal??1)),rise=r*r*(3-2*r),half=.44*(.7+.3*rise),height=2.13*rise;
+ if(g.used||rise<.01)return false;
+ const A=P(l-half,g.z,0),B=P(l+half,g.z,0),C=P(l+half,g.z,height),D=P(l-half,g.z,height);
+ if([A,B,C,D].some(p=>p.visible===false||!Number.isFinite(p.x+p.y)))return false;
+ const w=Math.abs(C.x-D.x),h=Math.abs(A.y-D.y);
+ if(w<3||h<3)return false;
+ const alpha=r*Math.min(1,Math.max(0,(1.34-g.z)/.32)),selected=g.z<.36&&Math.round(playerLane??0)===l;
+ if(alpha<.01)return false;
+ const at=(p,q,k)=>({x:p.x+(q.x-p.x)*k,y:p.y+(q.y-p.y)*k});
+ const quad=(a,b,c,d)=>{ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath()};
+ ctx.save();
+ // Low opacity so monster silhouettes and dangerous incoming fire remain visible.
+ ctx.globalAlpha=alpha*(selected?.28:.19);ctx.fillStyle=c;quad(A,B,C,D);ctx.fill();
+ // One broad moving band and two narrow filaments. No blur, shadow or extra GPU pass.
+ const scan=((t*.54+i*.21)%1+1)%1,lo=Math.max(0,scan-.075),hi=Math.min(1,scan+.075);
+ ctx.globalAlpha=alpha*(selected?.65:.48);ctx.fillStyle=c;quad(at(A,D,lo),at(B,C,lo),at(B,C,hi),at(A,D,hi));ctx.fill();
+ ctx.strokeStyle=c;ctx.globalAlpha=alpha*(selected?.98:.83);ctx.lineWidth=Math.max(1.8,Math.min(4.5,w*.045));
+ quad(A,B,C,D);ctx.stroke();
+ ctx.strokeStyle='#efffff';ctx.globalAlpha=alpha*.76;ctx.lineWidth=Math.max(.8,Math.min(1.4,w*.016));quad(A,B,C,D);ctx.stroke();
+ for(const offset of [.23,.72]){
+  const k=offset+Math.sin(t*2+i+offset)*.09,p=at(A,B,k),q=at(D,C,k);
+  ctx.strokeStyle=c;ctx.globalAlpha=alpha*.35;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()
+ }
+ ctx.restore();return true;
+}
 function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1,playerLane=null,showLabel=true){
+ if(labelOnly==='veil')drawGateVeil(ctx,P,g,i,t,c,reveal,playerLane);
  const l=i-1, r=Math.max(0,Math.min(1,reveal)),rise=r*r*(3-2*r),half=.44*(.7+.3*rise),height=2.13*rise;
  if(rise<.01)return;
  const a=P(l-half,g.z,0),b=labelOnly?null:P(l+half,g.z,0),d=P(l-half,g.z,height),e=P(l+half,g.z,height);
@@ -228,6 +257,7 @@ function drawPortalFlashes(ctx,P,t,hero=null,quality='medium',worldEffects=false
   ctx.save();ctx.globalAlpha=(1-f)*(rare?1:.85);ctx.strokeStyle=color;ctx.lineWidth=Math.max(1.4,3.8*(1-f));
   if(!worldEffects||e.kind!=='legacy')for(let j=0;j<(quality==='low'?1:2);j++){ctx.beginPath();ctx.ellipse(target.x,target.y+12*target.k,r*(1+j*.18),r*.46*(1+j*.18),0,0,Math.PI*2);ctx.stroke()}
   const n=quality==='low'?6:rare?16:10;
+  if(hero&&!e.purify&&e.kind!=='legacy'&&f<.72){const lift=Math.max(12,Math.min(58,48*target.k)),half=Math.max(8,Math.min(34,25*target.k));ctx.globalAlpha=(1-f/.72)*.75;ctx.strokeStyle=color;ctx.lineWidth=2;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(target.x+side*half*(.5+f),target.y+lift*.45);ctx.lineTo(target.x+side*half*.42,target.y-lift*(.5+f));ctx.stroke()}ctx.globalAlpha=(1-f)*(rare?1:.85)}
   for(let j=0;j<n;j++){
    const a=j*Math.PI*2/n+f*.6,distance=r*(e.purify||bad?Math.sin(Math.min(1,f/.75)*Math.PI/2):Math.max(0,(1-f)*1.4));
    const x=target.x+Math.cos(a)*distance+(p.x-target.x)*(1-f),y=target.y+Math.sin(a)*distance*.72+(p.y-target.y)*(1-f);
