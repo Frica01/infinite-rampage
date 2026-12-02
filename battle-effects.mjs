@@ -146,20 +146,16 @@ export function createBattleEffects(scene, adapters) {
       return
     }
     const color = adapters.bulletColor(bullet)
-    const heavy = bullet.weapon === 8 || bullet.unit >= 4 && bullet.unit <= 5
-    const arrow = bullet.weapon === 1
+    const profile=adapters.weaponVisualProfile(bullet.weapon,bullet.unit)
     const magic = [2, 6, 7].includes(bullet.weapon)
-    const size = heavy ? .15 : arrow ? .065 : magic ? .18 : .085
-    const length = heavy ? 2.45 : arrow ? .95 : magic ? .44 : 1.10
-    // 武器变化立刻反映在弹道上：1 弓弩=箭、2 魔杖=法球、6 冰霜/7 雷霆=法杖、8 激光炮=光束。
-    const staff = bullet.weapon === 6 || bullet.weapon === 7
-    const shotSize = bullet.overcharge ? .24 : hostile ? .24 : staff ? .20 : bullet.weapon === 8 ? .14 : hostile ? size : size
-    const shotLength = bullet.overcharge ? 1.55 : hostile ? .80 : staff ? .44 : bullet.weapon === 8 ? 2.6 : length
-    const y = hostile ? .63 : .80
+    const size = profile.width
+    const shotSize = bullet.overcharge ? .24 : size
+    const shotLength = bullet.overcharge ? 1.55 : profile.length
+    const y = .80
     if (!decoration) {
     stamp(bolts, bullet.lane, bullet.z - shotLength / depthScale * .42, y, shotSize * 1.18, shotLength, shotSize * 1.18,
-      color, hostile ? Math.PI / 2 : -Math.PI / 2, 0, heavy || bullet.weapon === 8 ? 1.70 : 1.12)
-    stamp(sparks, bullet.lane, bullet.z, y, size, size * 1.15, size, '#fffbeb')
+      color, -Math.PI / 2, 0, bullet.overcharge?1.7:profile.intensity)
+    stamp(sparks, bullet.lane, bullet.z, y, size, size * 1.15, size, profile.core)
     return
     }
     if (quality !== 'low' && (bullet.element === 'lightning' || bullet.weapon === 7)) {

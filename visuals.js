@@ -7,6 +7,21 @@ function recordVisualShot(state, unit, weapon){
  shot.serial=shot.weapon===weapon?shot.serial+1:1;shot.weapon=weapon;shot.at=state.t;
 }
 function visualShot(state, unit, weapon){const shot=visualShots.get(state)?.[unit];return shot?.weapon===weapon?shot:null}
+// Shared presentation profiles; immutable and independent of simulation.
+const weaponVisualProfiles=Object.freeze([
+ // width, length, core, intensity, recoil duration, flash duration, kick, muzzle strength, Canvas length
+ [.085,1.10,'#fff4cf',1.12,.13,.075,.025,3.5,.048],
+ [.065,1.42,'#ffe29a',1.08,.16,.055,.018,2.0,.075],
+ [.19,.46,'#f0cbff',1.15,.22,.125,.025,3.0,.028],
+ [.075,.78,'#fff2cd',1.16,.105,.065,.023,3.5,.038],
+ [.13,.72,'#fff1d1',1.45,.19,.11,.045,5.0,.038],
+ [.077,1.54,'#ffe4bd',1.26,.085,.065,.030,3.9,.072],
+ [.18,.59,'#dcfaff',1.18,.22,.125,.025,3.4,.032],
+ [.105,1.20,'#eae3ff',1.38,.22,.095,.025,4.3,.060],
+ [.14,2.60,'#d9fff0',1.70,.19,.115,.045,5.0,.13],
+ [.16,2.45,'#ffe3bc',1.70,.24,.12,.045,4.5,.13]
+].map(p=>Object.freeze({width:p[0],length:p[1],core:p[2],intensity:p[3],duration:p[4],flash:p[5],kick:p[6],muzzle:p[7],canvasLength:p[8]})));
+function weaponVisualProfile(weapon,unit=0){return weaponVisualProfiles[unit===4||unit===5?9:Number.isInteger(weapon)&&weapon>=0&&weapon<9?weapon:0]}
 const heroMotionProfiles=[
  {lean:.075,roll:.145,rate:1.08,bob:.021,kick:.90}, // agile hacker
  {lean:.038,roll:.095,rate:1.00,bob:.013,kick:1.00}, // controlled agent
@@ -17,12 +32,12 @@ const heroMotionProfiles=[
 function combatPose(role,weapon,shot,time,forward,lateral,traveling=false,vehicle=false,out={}){
  const profile=heroMotionProfiles[role]??heroMotionProfiles[4];
  const staff=!vehicle&&(weapon===2||weapon===6||weapon===7),heavy=vehicle||weapon===4||weapon===5||weapon===8;
- const age=shot?time-shot.at:Infinity,duration=vehicle?.24:staff?.22:weapon===5?.085:heavy?.19:.13;
+ const visual=weaponVisualProfile(weapon,vehicle?4:0),age=shot?time-shot.at:Infinity,duration=visual.duration;
  const pulse=(!traveling&&age>=0&&age<duration)?(1-age/duration)**2:0;
  const turn=Math.max(-1,Math.min(1,lateral/8)),moving=forward>.08||Math.abs(lateral)>.85||traveling;
  out.staff=staff;out.recoil=staff?0:pulse;out.cast=staff?pulse:0;out.left=weapon===3&&!!shot&&shot.serial%2===0;
- out.flash=(!traveling&&age>=0&&age<.095)?1-age/.095:0;
- out.kick=out.recoil*(heavy?.045:.025)*profile.kick;
+ out.flash=(!traveling&&age>=0&&age<visual.flash)?1-age/visual.flash:0;
+ out.kick=out.recoil*visual.kick*profile.kick;
  out.pitch=(vehicle?0:moving?profile.lean:0)-out.recoil*(vehicle?.10:heavy?.065:.038)*profile.kick-out.cast*.035;
  out.roll=turn*(vehicle?.035:profile.roll);out.rate=vehicle?1:profile.rate;
  out.bob=vehicle||!moving?0:profile.bob;out.turn=turn;
@@ -194,7 +209,7 @@ function projectileDetail(index,total,quality,enemies=0){
  const budget=enemies>100?Math.floor(limit/2):enemies>60?Math.floor(limit*.75):limit;
  return budget>0&&total>0&&Math.floor((index+1)*Math.min(budget,total)/total)>Math.floor(index*Math.min(budget,total)/total);
 }
-function projectileVisual(ctx,P,b,t,color,detail=true){if(b.dead)return;let a=P(b.lane,b.z,.8),q=P(b.lane,Math.max(.03,b.z-(b.unit===5||b.weapon===8?.13:b.weapon===1?.075:.048)),.8),k=Math.max(.2,a.k);ctx.save();let width=Math.max(1.5,(b.unit===5||b.weapon===8?9:b.unit===4?7:b.weapon===1?3:4)*k);if(!detail){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke();ctx.fillStyle='#fff8de';ctx.beginPath();ctx.arc(a.x,a.y,Math.max(1,width*.25),0,Math.PI*2);ctx.fill();ctx.restore();return}let gr=ctx.createLinearGradient(q.x,q.y,a.x,a.y===q.y?a.y+.01:a.y);gr.addColorStop(0,color+'00');gr.addColorStop(.65,color);gr.addColorStop(1,'#ffffff');ctx.lineCap='round';ctx.strokeStyle=gr;ctx.lineWidth=width*2;ctx.globalAlpha=.24;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=width;ctx.stroke();ctx.fillStyle='#fff8de';ctx.beginPath();ctx.arc(a.x,a.y,Math.max(1,width*.26),0,Math.PI*2);ctx.fill();if(b.element==='lightning'){ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,k*2);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo((a.x+q.x)/2+Math.sin(t*24+b.lane)*8*k,(a.y+q.y)/2);ctx.lineTo(a.x,a.y);ctx.stroke()}else if(b.element==='ice'||b.element==='fire'){for(let j=1;j<=3;j++){let f=j/4;ctx.fillStyle=color;ctx.globalAlpha=1-f;ctx.beginPath();ctx.arc(a.x+(q.x-a.x)*f+Math.sin(t*15+j)*width*.4,a.y+(q.y-a.y)*f,Math.max(1,width*(1-f)*.45),0,Math.PI*2);ctx.fill()}}if(b.weapon===1){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=Math.max(1,2*k);ctx.beginPath();ctx.moveTo(a.x-5*k,a.y+7*k);ctx.lineTo(a.x,a.y);ctx.lineTo(a.x+5*k,a.y+7*k);ctx.stroke()}if(b.weapon===2||b.weapon===6){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(a.x,a.y,Math.max(2,7*k),Math.max(2,4*k),t*4,0,Math.PI*2);ctx.stroke()}if(b.weapon===8||b.unit===5){ctx.strokeStyle='#d9fff6';ctx.globalAlpha=.8;ctx.lineWidth=Math.max(1,3*k);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke()}ctx.restore()}
+function projectileVisual(ctx,P,b,t,color,detail=true){if(b.dead)return;const profile=weaponVisualProfile(b.weapon,b.unit);let a=P(b.lane,b.z,.8),q=P(b.lane,Math.max(.03,b.z-profile.canvasLength),.8),k=Math.max(.2,a.k);ctx.save();let width=Math.max(1.5,profile.width*52*k);if(!detail){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke();ctx.fillStyle=profile.core;ctx.beginPath();ctx.arc(a.x,a.y,Math.max(1,width*.25),0,Math.PI*2);ctx.fill();ctx.restore();return}let gr=ctx.createLinearGradient(q.x,q.y,a.x,a.y===q.y?a.y+.01:a.y);gr.addColorStop(0,color+'00');gr.addColorStop(.65,color);gr.addColorStop(1,profile.core);ctx.lineCap='round';ctx.strokeStyle=gr;ctx.lineWidth=width*2;ctx.globalAlpha=.24;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=width;ctx.stroke();ctx.fillStyle=profile.core;ctx.beginPath();ctx.arc(a.x,a.y,Math.max(1,width*.26),0,Math.PI*2);ctx.fill();if(b.element==='lightning'||b.weapon===7){ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,k*2);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo((a.x+q.x)/2+Math.sin(t*24+b.lane)*8*k,(a.y+q.y)/2);ctx.lineTo(a.x,a.y);ctx.stroke()}else if(b.element==='ice'||b.element==='fire'||b.weapon===6){for(let j=1;j<=3;j++){let f=j/4;ctx.fillStyle=color;ctx.globalAlpha=1-f;ctx.beginPath();ctx.arc(a.x+(q.x-a.x)*f+Math.sin(t*15+j)*width*.4,a.y+(q.y-a.y)*f,Math.max(1,width*(1-f)*.45),0,Math.PI*2);ctx.fill()}}if(b.weapon===1){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=Math.max(1,2*k);ctx.beginPath();ctx.moveTo(a.x-5*k,a.y+7*k);ctx.lineTo(a.x,a.y);ctx.lineTo(a.x+5*k,a.y+7*k);ctx.stroke()}if(b.weapon===2||b.weapon===6){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(a.x,a.y,Math.max(2,7*k),Math.max(2,4*k),t*4,0,Math.PI*2);ctx.stroke()}if(b.weapon===8||b.unit===5){ctx.strokeStyle='#d9fff6';ctx.globalAlpha=.8;ctx.lineWidth=Math.max(1,3*k);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke()}ctx.restore()}
 
 // Bounded screen-space burst, independent of gameplay and frame rate.
 const portalFlashes=[];
