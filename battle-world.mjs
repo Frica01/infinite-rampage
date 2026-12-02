@@ -44,6 +44,34 @@ export function battleAtmosphere(index, time, output = { fog: new T.Color(), sky
   return output
 }
 
+// Original roadside geometry: two shared batches per world, no new assets.
+const worldAccentColors=['#e2c18b','#bf8aff','#ff925c','#a5e9bb']
+export function worldAccentLayout(index){
+ const solid=[],glow=[];
+ // Alternate distant and near groups; first half is a distributed low-quality subset.
+ for(const i of [0,2,4,6,8,10,1,3,5,7,9,11])for(const side of [-1,1])for(const block of [0,1]){
+  const x=side*(5.6+(i%3)*.7),z=10-i*10.5-block*126,shade=worldAccentColors[index]??worldAccentColors[0];
+  if(index===0){ // abandoned car silhouette + broken roadside barrier
+   solid.push([x,.35,z,1.6,.7,2.3,side*.22,'#526c77'],[x,.86,z-.16,1.18,.37,1.15,side*.22,'#79909b']);
+   glow.push([x,.46,z+1.12,.92,.12,.08,side*.22,'#e3bf85']);
+  }else if(index===1){ // holographic billboards on narrow pylons
+   solid.push([x,1.4,z,.18,2.8,.24,0,'#455477'],[x,2.7,z,1.55,.94,.18,side*.18,'#635480']);
+   glow.push([x,2.7,z+.11,1.35,.72,.035,side*.18,shade]);
+  }else if(index===2){ // broken basalt and emissive ground cracks
+   solid.push([x,.56,z,1.1,1.12,1.7,side*.40,'#765550'],[x+side*.65,.27,z-.65,.72,.54,1.02,-side*.4,'#61464c']);
+   glow.push([x-side*.6,.045,z, .19,.05,2.8,side*.46,shade]);
+  }else{ // faceted crystal cluster and luminous core
+   solid.push([x,.84,z,.72,1.68,.7,side*.63,'#498778'],[x+side*.58,.45,z-.35,.49,.9,.5,-side*.4,'#78ac9a']);
+   glow.push([x,.84,z,.22,1.55,.23,side*.63,shade]);
+  }
+ }
+ return {solid,glow};
+}
+export function worldAccentLight(index,time,boss=0){
+ const t=Number.isFinite(time)?time:0,pulse=.5+.5*Math.sin(t*[1.25,2.1,1.65,.78][index]);
+ return .72+pulse*.22+Math.max(0,Math.min(1,boss))*.12;
+}
+
 function asphalt() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 512
@@ -252,6 +280,13 @@ export function createBattleWorld(scene, assets, roadDistance) {
   batch(scene, concrete, shoulders, true)
   batch(scene, lines, fixedPaint)
 
+  const accentSets=worldAccentColors.map((color,index)=>{
+    const group=new T.Group(),layout=worldAccentLayout(index);scene.add(group);
+    const base=batch(group,new T.MeshStandardMaterial({roughness:.85}),layout.solid,false,index===0||index===1?geometry:facadeGeometry);
+    const glow=batch(group,new T.MeshBasicMaterial({color:'#ffffff'}),layout.glow,false,index===3?facadeGeometry:geometry);
+    base.frustumCulled=glow.frustumCulled=false;group.visible=false;
+    return {group,base,glow,baseCount:layout.solid.length,glowCount:layout.glow.length};
+  });
   const props = []
   const propSets = [
     [['StreetLights',3.65],['TrafficBarrier_1',1.13],['Container_Green',2.65],['WaterTower',4.6]],
@@ -259,7 +294,8 @@ export function createBattleWorld(scene, assets, roadDistance) {
     [['Rock_Large_1',3.65],['Tree_Lava_1',1.13],['Rock_Large_2',2.65],['TrafficBarrier_1',.9]],
     [['Tree_Floating_1',2.8],['Rock_Large_2',1.13],['GeodesicDome',1.8],['SolarPanel_Structure',1.45]],
   ]
-  let palette = -1
+  let palette = -1, transitionAt=-Infinity, bossMix=0,lastVisualTime=null;
+  const previousFog=new T.Color(),previousSky=new T.Color();
   const lightState = battleAtmosphere(0, 0)
   function setWorld(index) {
     const [, ambient, key, paving, groundColor, facade, glow] = palettes[index]
@@ -283,9 +319,16 @@ export function createBattleWorld(scene, assets, roadDistance) {
   }
 
   function update(index, travelTime, quality, weather={}) {
-    if (index !== palette) { palette = index; setWorld(index) }
+    index=palettes[index]?index:0;
+    const visualTime=weather.time??travelTime,delta=lastVisualTime===null?0:Math.max(0,Math.min(.1,visualTime-lastVisualTime));
+    if(index!==palette){if(palette>=0){previousFog.copy(lightState.fog);previousSky.copy(lightState.sky);transitionAt=visualTime;}palette=index;setWorld(index)}
+    else if(lastVisualTime!==null&&visualTime<lastVisualTime){transitionAt=-Infinity;bossMix=0;}
+    lastVisualTime=visualTime;
+    bossMix+=(Number(Boolean(weather.boss))-bossMix)*(1-Math.exp(-delta*5));
     const distance = roadDistance(travelTime)
     const lighting = battleAtmosphere(index, travelTime, lightState)
+    const mix=Math.max(0,Math.min(1,(visualTime-transitionAt)/.75));
+    if(mix<1){lighting.fog.lerp(previousFog,1-mix);lighting.sky.lerp(previousSky,1-mix)}
     const uniforms = sky.material.uniforms
     uniforms.horizon.value.copy(lighting.fog)
     uniforms.zenith.value.copy(lighting.sky)
@@ -294,7 +337,7 @@ export function createBattleWorld(scene, assets, roadDistance) {
     uniforms.time.value = travelTime
     scene.background.copy(lighting.fog)
     scene.fog.color.copy(lighting.fog)
-    sun.intensity = 1.90 - lighting.twilight * .32
+    sun.intensity = 1.90 - lighting.twilight * .32 - bossMix*.16
     // Maintain enemy contrast at dusk; no full-screen lightning flash or extra light source.
     fill.intensity = 2.48 - lighting.twilight * .12
     lighting.weatherCount=updateWeather(index,weather.time??travelTime,distance,quality,weather.active,weather.locked)
@@ -302,6 +345,11 @@ export function createBattleWorld(scene, assets, roadDistance) {
     sun.castShadow = quality === 'high'
     map.offset.y = roadTextureOffset(distance)
     traffic.position.z = outskirts.position.z = distance % repeat
+    let accentCount=0;
+    for(let i=0;i<accentSets.length;i++){const a=accentSets[i];a.group.visible=i===index;if(i!==index)continue;a.group.position.z=distance%repeat;
+      a.base.count=quality==='low'?a.baseCount/2:a.baseCount;a.glow.count=quality==='low'?a.glowCount/2:a.glowCount;
+      a.glow.material.color.set('#ffffff').multiplyScalar(worldAccentLight(index,visualTime,bossMix));accentCount=a.base.count+a.glow.count;}
+    lighting.accentCount=accentCount;lighting.bossMix=bossMix;
     let visibleProps=0;
     for (const item of props) {
       // Decorative roadside assets only: keep a balanced subset on low quality.

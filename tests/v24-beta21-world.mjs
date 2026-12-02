@@ -28,11 +28,11 @@ const scene=new Obj(),assets={staticModel:()=>new Obj()},world=ctx.createBattleW
 const groups=scene.children.filter(o=>o.constructor===Obj&&o.children.length>0),outskirts=groups.find(o=>o.children.length===2);assert(outskirts);const [city,windows]=outskirts.children;assert(city.count>0&&windows.count>0);
 let previousChildren=0;
 for(let index=0;index<4;index++){
- const lighting=world.update(index,8,'high',{active:true});assert.equal(lighting.profile,index);assert.equal(lighting.visibleProps,32);assert.equal(lighting.weatherCount,96);
+ const lighting=world.update(index,8,'high',{active:true});assert.equal(lighting.profile,index);assert.equal(lighting.visibleProps,32);assert.equal(lighting.weatherCount,96);assert.equal(lighting.accentCount,144);
  assert.equal(city.visible,index<2);assert.equal(windows.visible,index<2);assert(scene.fog.density>=.010&&scene.fog.density<=.012);
  const models=scene.children.filter(x=>x.constructor===Obj&&x.children.length===0&&Math.abs(x.position.x??0)>4.2);assert.equal(models.length,32);assert(models.every(x=>Math.abs(x.position.x)>=5.2));
  if(index)assert.equal(scene.children.length,previousChildren);previousChildren=scene.children.length;
- const frozen=world.update(index,8,'low',{active:true,locked:true});assert.equal(frozen.weatherCount,0);assert.equal(frozen.visibleProps,16);
+ const frozen=world.update(index,8,'low',{active:true,locked:true});assert.equal(frozen.weatherCount,0);assert.equal(frozen.visibleProps,16);assert.equal(frozen.accentCount,72);
 }
 assert.equal(rngCalls,0);assert.equal(ctx.roadTextureOffset(150),21);
 console.log('PASS: actual world construction/update (CPU mock), four palettes, city batches only on urban maps, 32/16 props, no leaked scene children, roadside clearance and boss weather suppression');
@@ -40,3 +40,5 @@ const a=ctx.battleAtmosphere(0,0),b=ctx.battleAtmosphere(0,32),c=ctx.battleAtmos
 console.log('PASS: 64-second atmosphere cycle continuous, road texture period unchanged, no gameplay RNG');
 // Same city geometry on both city maps; no additional batch or post-processing pass.
 assert.equal(outskirts.children.length,2);console.log(`PASS: world batch counts fixed (facades ${city.count}, panes ${windows.count}), no additional city draw batch`);
+
+let first=world.update(3,20,'high',{time:20,boss:false});assert.equal(first.bossMix,0);for(let i=1;i<=30;i++)world.update(3,20,'high',{time:20+i*.05,boss:true,locked:true});assert(first.bossMix>.9);assert.equal(first.weatherCount,0);for(let i=31;i<=60;i++)world.update(3,20,'high',{time:20+i*.05,boss:false});assert(first.bossMix<.01);console.log('PASS: fixed world accent budget, smooth boss light recovery and weather suppression');

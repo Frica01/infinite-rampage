@@ -36,6 +36,15 @@ try{
   await page.locator('#retry').click();await page.evaluate(()=>finish(true));await fit('#overlay');assert(await page.locator('#overlay').evaluate(e=>e.classList.contains('panelVictory')))
   await page.screenshot({path:resolve(out,width+'-victory.png')})
   await page.locator('#home').click();await page.locator('#bestiaryOpen').click();await fit('#bestiaryPanel');await page.screenshot({path:resolve(out,width+'-bestiary.png')})
+  if(width===390){
+    await page.locator('#bestiaryClose').click();
+    for(let i=0;i<4;i++){
+      await page.evaluate(i=>{document.getElementById('world').value=String(i);start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.enemies.length=0;},i);
+      await page.waitForFunction(()=>s.t>.8);
+      await page.screenshot({path:resolve(out,'world-'+i+'-canvas.png')});
+      await page.evaluate(()=>menu());
+    }
+  }
   assert.deepEqual(errors,[]);results.push({width,height,errors,mode:'Canvas fallback layout'});await page.close()
  }
  console.log('PASS: production browser, 3 viewport sizes, six UI screens, real portraits, no page errors or horizontal overflow')
