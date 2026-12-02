@@ -37,26 +37,67 @@ function drawRoadMarkings2d(ctx,P,time){
  ctx.restore();
 }
 
+// Canvas fallback mirrors the four Three.js art directions, never consumes gameplay RNG.
+const battlePalette2d = [
+ {sky:'#769ab7',horizon:'#b5cbd0',sun:'#ffe3bc',far:'#91a9b2',near:'#57778a',ground:'#748782',road:'#515e69',curb:'#b4b8b2',window:'#d4b484'},
+ {sky:'#62679a',horizon:'#a49abf',sun:'#ffd2e5',far:'#8880a4',near:'#625b83',ground:'#645b78',road:'#49495e',curb:'#aaa6be',window:'#c3a6eb'},
+ {sky:'#a77879',horizon:'#d4a78a',sun:'#ffdeb0',far:'#ba9387',near:'#93675c',ground:'#957361',road:'#57505a',curb:'#c3ad97',window:'#efa66f'},
+ {sky:'#77a7b2',horizon:'#a6cabb',sun:'#fff0c8',far:'#8daf9e',near:'#658c83',ground:'#789487',road:'#465c62',curb:'#b0c6bf',window:'#b0ddc8'},
+];
+function scenePolygon2d(ctx,points,color){ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y)}ctx.closePath();ctx.fill()}
 function drawBattleBackdrop2d(ctx,w,h,world,index,time){
- const twilight=(1-Math.cos(time*Math.PI/32))*.5;
- const sky=ctx.createLinearGradient(0,0,0,h);
- sky.addColorStop(0,'#09131e');sky.addColorStop(.45,world[1]);sky.addColorStop(1,'#111e27');
+ const p=battlePalette2d[index]||battlePalette2d[0],twilight=(1-Math.cos(time*Math.PI/32))*.5;
+ const sky=ctx.createLinearGradient(0,0,0,h*.55);
+ sky.addColorStop(0,p.sky);sky.addColorStop(.79,p.horizon);sky.addColorStop(1,p.horizon);
  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
- ctx.fillStyle=`rgba(14, 20, 40, ${twilight*.32})`;ctx.fillRect(0,0,w,h);
- ctx.fillStyle=world[2]+'77';ctx.beginPath();
- ctx.arc(w*(index===3?.70:.29),h*(.14+twilight*.12),Math.min(w,h)*(index===3?.072:.031),0,Math.PI*2);
- ctx.fill();
- if(index===3){
-  ctx.strokeStyle=world[2]+'66';ctx.beginPath();
-  ctx.ellipse(w*.7,h*(.14+twilight*.12),Math.min(w,h)*.12,Math.min(w,h)*.021,-.28,0,Math.PI*2);ctx.stroke();
+ ctx.fillStyle=p.sun+'28';ctx.beginPath();ctx.arc(w*(index===3?.70:.29),h*(.14+twilight*.07),Math.min(w,h)*(index===3?.112:.066),0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=p.sun+'da';ctx.beginPath();ctx.arc(w*(index===3?.70:.29),h*(.14+twilight*.07),Math.min(w,h)*(index===3?.072:.031),0,Math.PI*2);ctx.fill();
+ if(index===3){ctx.strokeStyle=p.sun+'a0';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(w*.7,h*(.14+twilight*.07),Math.min(w,h)*.12,Math.min(w,h)*.021,-.28,0,Math.PI*2);ctx.stroke()}
+ const ground=ctx.createLinearGradient(0,h*.24,0,h);ground.addColorStop(0,p.horizon);ground.addColorStop(.37,p.far);ground.addColorStop(1,p.ground);ctx.fillStyle=ground;ctx.fillRect(0,h*.30,w,h*.70);
+ // Two distant silhouette layers; leave the road vanishing point unobstructed.
+ for(let layer=0;layer<2;layer++){
+  const base=h*(.29+layer*.08),amp=h*(.10+layer*.045);ctx.fillStyle=layer?p.near:p.far;
+  ctx.beginPath();ctx.moveTo(0,base);
+  for(let i=0;i<=24;i++){
+   const x=w*i/24,edge=Math.min(1,Math.abs(i-12)/5),seed=Math.abs(Math.sin(i*1.81+layer*3.2)*Math.cos(i*.61+layer));
+   const peak=(index<2?seed:index===2?Math.abs(Math.sin(i*.86+layer)*Math.cos(i*.37)):Math.pow(Math.abs(Math.sin(i*.73+layer)),3))*edge;
+   const y=base-amp*peak;
+   if(index<2&&i>0)ctx.lineTo(x-w/24,y);ctx.lineTo(x,y);
+  }
+  ctx.lineTo(w,base);ctx.lineTo(0,base);ctx.closePath();ctx.fill();
  }
- if(index<2)return;
- ctx.fillStyle=world[3];ctx.beginPath();ctx.moveTo(0,h*.49);
- for(let i=0;i<=24;i++){
-  const peak=index===2?Math.abs(Math.sin(i*1.5)*Math.cos(i*.61)):Math.pow(Math.abs(Math.sin(i*.73)),6);
-  ctx.lineTo(w*i/24,h*(.45-peak*.20));
+ ctx.fillStyle=`rgba(29,30,49,${twilight*.13})`;ctx.fillRect(0,0,w,h);
+}
+function drawBattleRoad2d(ctx,P,w,h,index,time){
+ const p=battlePalette2d[index]||battlePalette2d[0],travel=roadDistance(time)/48,width=Math.min(w*.89,h*.85);
+ // Roadside silhouettes sorted far to near; deterministic repeated layout.
+ const shift=(travel%1)*12,first=Math.floor(shift);
+ for(let n=11;n>=0;n--){
+  const z=1-(11-n+shift-first)/12, i=(11-n-first+24)%12;
+  for(const side of [-1,1]){
+   const a=P(side*(2.15+(i%3)*.38),z),bw=(36+(i%3)*12)*a.k,bh=(53+(i*29)%105)*a.k;
+   if(index<2){
+    const x=a.x-bw/2,y=a.y-bh,depth=side*8*a.k;
+    ctx.fillStyle=p.near;ctx.fillRect(x,y,bw,bh);
+    scenePolygon2d(ctx,[{x,y},{x:x+depth,y:y-7*a.k},{x:x+bw+depth,y:y-7*a.k},{x:x+bw,y}],p.far);
+    scenePolygon2d(ctx,[{x:side>0?x:x+bw,y},{x:side>0?x+depth:x+bw+depth,y:y-7*a.k},{x:side>0?x+depth:x+bw+depth,y:a.y-7*a.k},{x:side>0?x:x+bw,y:a.y}],p.ground);
+    ctx.fillStyle=p.window+'95';for(let row=1;row<=3;row++)for(let col=0;col<2;col++)ctx.fillRect(x+bw*(.21+col*.36),y+bh*row/4,bw*.16,bh*.085);
+   }else if(index===2){
+    scenePolygon2d(ctx,[{x:a.x-bw*.7,y:a.y},{x:a.x-bw*.48,y:a.y-bh*.45},{x:a.x+bw*.12,y:a.y-bh*.7},{x:a.x+bw*.52,y:a.y-bh*.32},{x:a.x+bw*.75,y:a.y}],p.near);
+    scenePolygon2d(ctx,[{x:a.x-bw*.48,y:a.y-bh*.45},{x:a.x+bw*.12,y:a.y-bh*.7},{x:a.x+bw*.05,y:a.y},{x:a.x-bw*.7,y:a.y}],p.far);
+   }else{
+    ctx.fillStyle=p.near;ctx.fillRect(a.x-bw*.07,a.y-bh*.49,bw*.14,bh*.49);
+    for(let k=0;k<3;k++){ctx.fillStyle=k===1?p.far:p.near;ctx.beginPath();ctx.ellipse(a.x+(k-1)*bw*.28,a.y-bh*(k===1?.65:.47),bw*.32,bh*.23,(k-1)*.4,0,Math.PI*2);ctx.fill()}
+   }
+  }
  }
- ctx.lineTo(w,h*.66);ctx.lineTo(0,h*.66);ctx.closePath();ctx.fill();
+ const roadShape=half=>[P(-half,1.52),P(half,1.52),P(half,0),{x:w/2+width*half/3,y:h},{x:w/2-width*half/3,y:h},P(-half,0)];
+ scenePolygon2d(ctx,roadShape(1.69),p.curb);scenePolygon2d(ctx,roadShape(1.57),p.near);
+ const asphalt=ctx.createLinearGradient(0,h*.34,0,h);asphalt.addColorStop(0,p.far);asphalt.addColorStop(.45,p.road);asphalt.addColorStop(1,p.road);
+ scenePolygon2d(ctx,roadShape(1.5),asphalt);
+ // Subtle tire lanes stay below battle objects and never suggest extra playable lanes.
+ for(const lane of [-1,0,1])scenePolygon2d(ctx,[P(lane-.13,1.52),P(lane+.13,1.52),P(lane+.13,0),{x:w/2+(lane+.13)*width/3,y:h},{x:w/2+(lane-.13)*width/3,y:h},P(lane-.13,0)],'#1724310d');
+ drawRoadMarkings2d(ctx,P,time);
 }
 function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1){
  const l=i-1, r=Math.max(0,Math.min(1,reveal)),rise=r*r*(3-2*r),half=.44*(.7+.3*rise),height=2.13*rise;

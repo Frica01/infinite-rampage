@@ -7,7 +7,7 @@
     "vite": "8.4.0"
   },
   "name": "infinite-rampage",
-  "version": "2.4.0-beta.2",
+  "version": "2.4.0-beta.2.1",
   "private": true,
   "engines": {
     "node": ">=22.12.0"
@@ -16,7 +16,7 @@
     "dev": "vite --host 127.0.0.1 --port 8088 --strictPort",
     "build": "vite build",
     "start": "vite preview --host 127.0.0.1 --port 8088 --strictPort",
-    "test": "node tests/smoke.cjs && node tests/glb.cjs && node tests/render.cjs && node tests/effects-alpha7.cjs && node tests/far-alpha8.cjs && node tests/support-alpha12.mjs && node tests/audio-alpha12.cjs && node tests/beta1-frame.cjs && node tests/beta1-lod.mjs && node tests/beta2-weather.mjs && node tests/beta3-presentation.cjs && node tests/beta3-music.cjs && node tests/beta4-motion.cjs && node tests/beta7-style.mjs && node tests/beta7-animation.cjs && node tests/beta8-stability.cjs && node tests/beta9-gait.mjs && node tests/beta10-composition.mjs && node tests/beta10-banner.cjs && node tests/beta11-input.cjs && node tests/beta11-projection.cjs && node tests/beta12-report.cjs && node tests/beta12-visual.mjs && node tests/v24-build.cjs && node tests/v24-alpha2.cjs && node tests/v24-alpha3.cjs && node tests/v24-alpha4.cjs && node tests/v24-alpha5.cjs && node tests/v24-alpha6.cjs && node tests/v24-alpha7.cjs && node tests/v24-alpha8.cjs && node tests/v24-beta1.cjs && node tests/v24-beta2.cjs && node tests/three.mjs",
+    "test": "node tests/smoke.cjs && node tests/glb.cjs && node tests/render.cjs && node tests/effects-alpha7.cjs && node tests/far-alpha8.cjs && node tests/support-alpha12.mjs && node tests/audio-alpha12.cjs && node tests/beta1-frame.cjs && node tests/beta1-lod.mjs && node tests/beta2-weather.mjs && node tests/beta3-presentation.cjs && node tests/beta3-music.cjs && node tests/beta4-motion.cjs && node tests/beta7-style.mjs && node tests/beta7-animation.cjs && node tests/beta8-stability.cjs && node tests/beta9-gait.mjs && node tests/beta10-composition.mjs && node tests/beta10-banner.cjs && node tests/beta11-input.cjs && node tests/beta11-projection.cjs && node tests/beta12-report.cjs && node tests/beta12-visual.mjs && node tests/v24-build.cjs && node tests/v24-alpha2.cjs && node tests/v24-alpha3.cjs && node tests/v24-alpha4.cjs && node tests/v24-alpha5.cjs && node tests/v24-alpha6.cjs && node tests/v24-alpha7.cjs && node tests/v24-alpha8.cjs && node tests/v24-beta1.cjs && node tests/v24-beta2.cjs && node tests/v24-beta21-world.mjs && node tests/three.mjs",
     "test:browser": "node tests/browser-v21.mjs",
     "test:browser:v22": "node tests/browser-v22.mjs",
     "test:docker": "node tests/browser-docker.mjs"

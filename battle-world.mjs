@@ -4,17 +4,17 @@ import { laneWidth, roadsideCenter } from './battle-view.mjs'
 import { weatherProfiles, weatherCapacity, weatherBudget, sampleWeather } from './weather-visuals.mjs'
 
 const palettes = [
-  ['#90b1b8', '#83acc2', '#ffe0ac', '#414e58', '#596168', '#3e5867', '#d0a66c'],
-  ['#75638f', '#8778bf', '#ffc0df', '#39364c', '#4c405d', '#4b426c', '#ef8cd3'],
-  ['#b17b60', '#c28c70', '#ffca86', '#484047', '#6b4b40', '#784d42', '#ff995e'],
-  ['#83afa2', '#9bcbb8', '#ffebb6', '#3c5053', '#506755', '#426b60', '#a6ebc2'],
+  ['#b5cbd0', '#91b6d5', '#ffe3bc', '#515e69', '#748782', '#57778a', '#d4b484'],
+  ['#a49abf', '#676fae', '#ffd2e5', '#49495e', '#645b78', '#625b83', '#c3a6eb'],
+  ['#d4a78a', '#b98985', '#ffdeb0', '#57505a', '#957361', '#93675c', '#efa66f'],
+  ['#a6cabb', '#8fbbc4', '#fff0c8', '#465c62', '#789487', '#658c83', '#b0ddc8'],
 ]
 const repeat = 126
 const roadLength = 150
 const asphaltRepeat = 21
 const tile = new T.Object3D()
 const noise = n => { const v = Math.sin(n * 127.1 + 13.7) * 43758.5453; return v - Math.floor(v) }
-const dusk = ['#43556c', '#301f56', '#5a302e', '#2f565c'].map(color => new T.Color(color))
+const dusk = ['#71879c', '#51476e', '#956b65', '#5b8289'].map(color => new T.Color(color))
 const horizons = palettes.map(palette => new T.Color(palette[0]))
 const skies = palettes.map(palette => new T.Color(palette[1]))
 
@@ -39,8 +39,8 @@ export function battleAtmosphere(index, time, output = { fog: new T.Color(), sky
   const twilight = (1 - Math.cos(time / 64 * Math.PI * 2)) * .5
   output.profile = profile
   output.twilight = twilight
-  output.fog.copy(horizons[profile]).lerp(dusk[profile], twilight * .72)
-  output.sky.copy(skies[profile]).lerp(dusk[profile], twilight * .70).multiplyScalar(.43 - twilight * .10)
+  output.fog.copy(horizons[profile]).lerp(dusk[profile], twilight * .52)
+  output.sky.copy(skies[profile]).lerp(dusk[profile], twilight * .55).multiplyScalar(.61 - twilight * .12)
   return output
 }
 
@@ -52,24 +52,25 @@ function asphalt() {
   for (let i = 0; i < 512 * 512; i++) {
     const x = i % 512
     const y = i >> 9
-    const shade = 170 + 15 * noise(i) + 8 * Math.sin(x * 0.12) * Math.sin(y * 0.05)
-      + 11 * Math.cos(x * Math.PI / 64) + 12 * Math.sin(y * Math.PI / 256) * Math.cos(x * Math.PI / 256)
+    const shade = 186 + 9 * noise(i) + 3 * Math.sin(x * Math.PI / 32) * Math.sin(y * Math.PI / 32)
+      + 5 * Math.cos(x * Math.PI / 128) + 4 * Math.sin(y * Math.PI / 256) * Math.cos(x * Math.PI / 256)
+      - 10 * Math.exp(-Math.pow((x % (512/3) - 512/6) / 21,2))
     pixels.data.set([shade, shade, shade, 255], i * 4)
   }
   ctx.putImageData(pixels, 0, 0)
   // Texture-only road wear: no new meshes, draw calls or downloaded assets.
-  for (let i = 0; i < 21; i++) {
+  for (let i = 0; i < 14; i++) {
     const x=20+noise(i*31+5)*460, y=18+noise(i*37+3)*460
     const w=12+noise(i*13+8)*34, h=6+noise(i*19+6)*20
-    ctx.fillStyle=i%3===0?'rgba(67,72,74,.20)':'rgba(210,207,194,.11)'
+    ctx.fillStyle=i%3===0?'rgba(67,72,74,.12)':'rgba(210,207,194,.07)'
     ctx.beginPath();ctx.ellipse(x,y,w,h,noise(i+8)*Math.PI,0,Math.PI*2);ctx.fill()
   }
   for(const x of [9,503]) {ctx.fillStyle='rgba(205,194,166,.10)';ctx.fillRect(x-5,0,10,512)}
   ctx.lineWidth = 1
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 5; i++) {
     const x = 38 + noise(i * 21) * 410
     const y = 40 + noise(i * 88) * 410
-    ctx.strokeStyle = '#55585a'
+    ctx.strokeStyle = 'rgba(85,88,90,.46)'
     ctx.beginPath()
     ctx.moveTo(x, y)
     for (let j = 1; j <= 5; j++) ctx.lineTo(x + j * 5, y + j * 7 + noise(i * 11 + j) * 9)
@@ -93,7 +94,7 @@ export function createBattleWorld(scene, assets, roadDistance) {
   const concrete = new T.MeshStandardMaterial({ roughness: 0.93 })
   const structures = new T.MeshStandardMaterial({ roughness: 0.85 })
   const roadMaterial = new T.MeshStandardMaterial({ map, roughness: 0.83 })
-  const lines = new T.MeshStandardMaterial({ color: '#8c8b79', roughness: 0.92 })
+  const lines = new T.MeshStandardMaterial({ color: '#a3aaa9', roughness: 0.92 })
   const signal = new T.MeshBasicMaterial({ color: '#edba79' })
   const sun = new T.DirectionalLight('#ffe1b5', 2.05)
   sun.position.set(-15, 28, -18)
@@ -127,8 +128,9 @@ export function createBattleWorld(scene, assets, roadDistance) {
         float directionToLight=max(0.,dot(d,lamp));
         float glow=pow(directionToLight,24.);
         float disc=smoothstep(profile==3.? .987:.998,profile==3.? .990:.999,directionToLight);
-        float band=sin(d.y*39.+azimuth*4.+sin(azimuth*5.)+time*.067);
-        vec3 skyColor=mix(horizon,zenith,h)+light*(glow*.14+disc*.62+(band*.5+.5)*h*.045);
+        float cloud=sin(d.y*23.+azimuth*3.+sin(azimuth*5.)+time*.018);
+        float cloudMask=smoothstep(.48,.93,cloud)*smoothstep(.06,.18,d.y)*(1.-smoothstep(.38,.62,d.y));
+        vec3 skyColor=mix(horizon,zenith,h)+light*(glow*.12+disc*.50+cloudMask*.065);
         float skyline=0.;
         if(profile<.5){
           skyline=.016+.10*hash(floor(azimuth*37.))*smoothstep(.06,.30,abs(azimuth));
@@ -146,7 +148,10 @@ export function createBattleWorld(scene, assets, roadDistance) {
           skyColor+=light*ring*.22;
         }
         float terrain=(1.-smoothstep(skyline-.009,skyline+.009,d.y))*smoothstep(-.13,.008,d.y);
-        gl_FragColor=vec4(mix(skyColor,horizon*(.64-twilight*.10),terrain*.8),1.);
+        float distantRidge=skyline*.58+.045+.035*sin(azimuth*4.+profile);
+        float distantTerrain=(1.-smoothstep(distantRidge-.009,distantRidge+.009,d.y))*smoothstep(-.13,.008,d.y);
+        skyColor=mix(skyColor,horizon*(.84-twilight*.09),distantTerrain*.64);
+        gl_FragColor=vec4(mix(skyColor,horizon*(.66-twilight*.10),terrain*.78),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -208,7 +213,7 @@ export function createBattleWorld(scene, assets, roadDistance) {
   const postSpacing = 14
   for (const side of [-1, 1]) {
     shoulders.push([side * 4.12, -0.04, -50, 1.2, 0.12, 148], [side * 3.48, 0.07, -50, 0.14, 0.15, 148])
-    fixedPaint.push([side * 3.08, 0.012, -53, 0.075, 0.012, 142])
+    fixedPaint.push([side * 3.08, 0.012, -53, 0.055, 0.012, 142], [side * 3.56, .151, -50, .095, .012, 148])
     for (let i = 0; i < 2 * repeat / postSpacing; i++) {
       const z = 6 - i * postSpacing
       postBodies.push([side * 3.86, .30, z, .19, .58, .22])
@@ -226,8 +231,10 @@ export function createBattleWorld(scene, assets, roadDistance) {
       skyline.push([x, height / 2, z, width, height, depth, 0, shade])
       if (height > 8) skyline.push([x + width * 0.19, height + .37, z, width * .36, .75, 1.6, 0, shade])
       for (let j = 0; j < Math.floor(height / 2.1); j++) {
-        windows.push([x - side * width / 2, 1.5 + j * 1.7, z, .05, .24, Math.min(depth*.80,1.7 + noise(n + j) * 1.4), 0,
-          new T.Color().setScalar(.18 + noise(n + j * 9) * .5)])
+        const windowShade = .20 + noise(n + j * 9) * .48
+        // Two short inset panes instead of a single long luminous stripe, in the same batch.
+        for(const offset of [-.23,.23]) windows.push([x - side * width / 2, 1.5 + j * 1.7, z+depth*offset, .05, .32, depth*.31, 0,
+          new T.Color().setScalar(windowShade)])
       }
       if (i < 24) {
         const farHeight = 9 + noise(n * 3) * 36
@@ -259,12 +266,13 @@ export function createBattleWorld(scene, assets, roadDistance) {
     fill.color.set(ambient)
     sun.color.set(key)
     sky.material.uniforms.light.value.set(key)
-    scene.fog.density = [.009,.009,.008,.007][index]
+    scene.fog.density = [.012,.011,.012,.010][index]
     roadMaterial.color.set(paving)
     concrete.color.set(groundColor)
     structures.color.set(facade)
     signal.color.set(glow)
-    city.visible = cityLights.visible = index === 0
+    city.visible = cityLights.visible = index < 2
+    lines.color.set(['#b4b8b2','#aaa6be','#c3ad97','#b0c6bf'][index])
     for (const item of props) item.model?.removeFromParent()
     props.length = 0
     for (let i = 0; i < 32; i++) {
@@ -286,9 +294,9 @@ export function createBattleWorld(scene, assets, roadDistance) {
     uniforms.time.value = travelTime
     scene.background.copy(lighting.fog)
     scene.fog.color.copy(lighting.fog)
-    sun.intensity = 2.10 - lighting.twilight * .58
+    sun.intensity = 1.90 - lighting.twilight * .32
     // Maintain enemy contrast at dusk; no full-screen lightning flash or extra light source.
-    fill.intensity = 2.55 - lighting.twilight * .15
+    fill.intensity = 2.48 - lighting.twilight * .12
     lighting.weatherCount=updateWeather(index,weather.time??travelTime,distance,quality,weather.active,weather.locked)
     lighting.weatherName=weatherProfiles[index].name
     sun.castShadow = quality === 'high'
@@ -305,7 +313,7 @@ export function createBattleWorld(scene, assets, roadDistance) {
         model.scale.setScalar(item.height)
         model.rotation.y = item.side * 0.52 + noise(item.seed) * 0.35
         const bounds = new T.Box3().setFromObject(model)
-        item.x = roadsideCenter(item.side, 6.3 + noise(item.seed) * (item.height > 3 ? 6 : 0.8), bounds)
+        item.x = roadsideCenter(item.side, 6.3 + noise(item.seed) * (item.height > 3 ? 8 : 1.2), bounds)
         scene.add(model)
         item.model = model
       }
