@@ -96,3 +96,5 @@ main,#overlay,#codexPanel{touch-action:pan-y;overscroll-behavior:contain}
 
 /* V2.4 build progress: one compact line, full detail in pause and report. */
 #buildProgress{font-size:10px;line-height:1.35;color:#b8dbd0;margin-top:5px;border-top:1px solid #38505d;padding-top:4px;overflow-wrap:anywhere}#reportEvolution{font-size:12px;line-height:1.5;color:#b8dbd0;overflow-wrap:anywhere}
+
+#roleTalent{font-size:12px;line-height:1.45;color:#e6be86;margin:4px 0 8px}#heroTalent{font-size:10px;line-height:1.3;color:#e6be86;overflow-wrap:anywhere}#reportTalent{font-size:12px;line-height:1.5;color:#e6be86;overflow-wrap:anywhere}

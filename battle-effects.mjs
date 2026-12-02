@@ -142,8 +142,8 @@ export function createBattleEffects(scene, adapters) {
     const length = heavy ? 2.8 : arrow ? .95 : magic ? .44 : hostile ? .55 : 1.10
     // 武器变化立刻反映在弹道上：1 弓弩=箭、2 魔杖=法球、6 冰霜/7 雷霆=法杖、8 激光炮=光束。
     const staff = bullet.weapon === 6 || bullet.weapon === 7
-    const shotSize = hostile ? .24 : staff ? .20 : bullet.weapon === 8 ? .14 : hostile ? size : size
-    const shotLength = hostile ? .80 : staff ? .44 : bullet.weapon === 8 ? 2.6 : length
+    const shotSize = bullet.overcharge ? .24 : hostile ? .24 : staff ? .20 : bullet.weapon === 8 ? .14 : hostile ? size : size
+    const shotLength = bullet.overcharge ? 1.55 : hostile ? .80 : staff ? .44 : bullet.weapon === 8 ? 2.6 : length
     const y = hostile ? .63 : .80
     if (!decoration) {
     stamp(bolts, bullet.lane, bullet.z - shotLength / depthScale * .42, y, shotSize * 1.35, shotLength, shotSize * 1.35,
