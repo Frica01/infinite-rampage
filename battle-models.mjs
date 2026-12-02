@@ -338,6 +338,7 @@ export function setWeapon(actor, index, recoil, alternate, pose) {
   }
   if (actor.weapon) actor.weapon.position.set(.046, .078, -.045 + (pose ? 0 : !actor.secondWeapon||!alternate ? recoil * .035 : 0))
   if (actor.secondWeapon) actor.secondWeapon.position.set(-.046, .078, -.045 + (!pose&&alternate ? recoil * .035 : 0))
+  if(actor.weaponIndex===1&&actor.weapon&&pose)actor.weapon.position.y+=Math.min(.018,pose.recoil*.018);
   if (firearmModels.has(actor.weaponIndex) || pose?.staff) {
     aimMountedWeapon(actor.weapon,!actor.secondWeapon||!alternate,recoil,pose);
     aimMountedWeapon(actor.secondWeapon,alternate,recoil,pose);

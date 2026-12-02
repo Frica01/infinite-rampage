@@ -216,6 +216,8 @@ export function createBattleRenderer(canvas, adapters) {
     const target=bodyPoseTargets(motion,actor.phase,charge,release,dashing,dead,actor.poseTarget)
     chibiMotion(target,enemy.kind,gait.moving,gait.phase,charge,release,winding,Boolean(enemy.rangedCast),dead,enemy.boss,enemy.nest)
     if(!dead&&!enemy.boss&&!enemy.nest&&enemy.kind===10)target.lift+=.045*Math.sin(time*3+gait.seed*6)
+    const life=adapters.lifePose?.(enemy,time,gait.phase,gait.moving,quality,actor.lifePose??={})
+    if(life){target.pitch=Math.max(-.25,Math.min(.28,target.pitch+life.pitch));target.roll=Math.max(-.11,Math.min(.11,target.roll+life.roll));target.lift=Math.max(-.02,Math.min(.18,target.lift+life.lift));target.squash=Math.max(.82,Math.min(1.16,target.squash+life.squash));if(!enemy.boss&&!enemy.nest&&!dead)target.width=Math.max(.95,Math.min(1.08,1/Math.sqrt(target.squash)))}
     // Tiny visual compression, never override attack anticipation or move collision bounds.
     if(!dead&&!attacking&&!dashing&&!enemy.nest){target.pitch+=reaction*(enemy.boss?.018:.055);const v=(adapters.elasticImpact?.(bodyAge,enemy.hitStrength??.5)??reaction)*(enemy.boss?.035:.17);target.squash=Math.max(.78,Math.min(1.19,target.squash-v));target.width=Math.max(.91,Math.min(1.13,target.width+v*.55))}
     const { position, rotation, scale } = actor.pose
@@ -296,7 +298,7 @@ export function createBattleRenderer(canvas, adapters) {
       const gait=squadGait(forwardSpeed,lateralSpeed,!actor.start&&actor.squadStrafing,actor.squadGait??={})
       actor.squadStrafing=gait.strafing
       actor.squadRate=actor.start?gait.rate:T.MathUtils.damp(actor.squadRate,gait.rate,12,timing.dt)
-      const targetRoll=pose.roll
+      const targetRoll=pose.roll+(pose.idleRoll??0)+(traveling?item.id.side*.045*Math.sin(Math.PI*Math.max(0,Math.min(1,item.progress))):0)
       actor.squadRoll=actor.start?targetRoll:T.MathUtils.damp(actor.squadRoll,targetRoll,15,timing.dt)
       const targetYaw=Math.PI+heading+(traveling?item.id.side*(item.phase==='leaving'?-1.8:.48):0)
       actor.squadYaw=actor.start?targetYaw:T.MathUtils.damp(actor.squadYaw,targetYaw,10,timing.dt)
@@ -304,7 +306,9 @@ export function createBattleRenderer(canvas, adapters) {
       actor.root.rotation.set(actor.squadPitch, actor.squadYaw, actor.squadRoll)
       // Integrated visual stride; no time*speed jump on lane reversal. Keep offset small.
       actor.squadPhase=(actor.squadPhase+timing.dt*actor.squadRate*pose.rate)%1
-      actor.pose.position.y=T.MathUtils.damp(actor.pose.position.y,pose.bob*Math.abs(Math.sin(actor.squadPhase*Math.PI*2)),16,timing.dt)
+      const travelLift=traveling&&!vehicle?.065*Math.sin(Math.PI*Math.max(0,Math.min(1,item.progress))):0
+      actor.pose.position.y=T.MathUtils.damp(actor.pose.position.y,pose.bob*Math.abs(Math.sin(actor.squadPhase*Math.PI*2))+(pose.idleLift??0)+travelLift,16,timing.dt)
+      actor.pose.scale.y=T.MathUtils.damp(actor.pose.scale.y,pose.idleScale??1,12,timing.dt)
       actor.root.scale.setScalar((isHero ? 1.68 : tank ? (evolved ? 1.60 : 1.25) : type === 5 ? (evolved ? 2.65 : 1.98) : 1.46) * (vehicle && isHero ? 1.12 : 1))
       actor.color((isHero && skinTints[state.skin]) || (evolved ? '#ffdc93' : squadTints[type]), isHero ? .10 : 0)
       // 每个兵种独立使用实际装备；不能被其他单位的旧弹道改变。

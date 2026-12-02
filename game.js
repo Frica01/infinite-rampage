@@ -122,6 +122,7 @@ function updateSupport(a){
  let removed=false;
  while(a.support.length&&a.support[0].until<=a.t+1e-9){
   const batch=a.support.shift();
+  recordSupportLife(a,batch,'out');
   a.army[batch.type]-=batch.count;
   a.team-=batch.count;
   a.wounds[batch.type]=0;
@@ -135,7 +136,7 @@ function updateSupport(a){
   if(count>0){
    recruit(a,batch.type,count);
    batch.count=count;batch.until=until;
-   a.support.push(batch);
+   a.support.push(batch);recordSupportLife(a,batch,'in');
   }
  }
 }
@@ -501,7 +502,7 @@ function drawGrowthFX(P,quality){
  if(!s||phase!=='play')return;
  const r=growthState(s).reward;
  if(r&&s.t<r.until)drawRewardReveal(ctx,P,r,s.t,quality);
- drawWeaponQuality(ctx,P,s,qualities[s.quality][2]);drawRunIdentity(ctx,P,s,buildRoutes,quality);
+ drawLifeDetails(ctx,P,s,quality);drawWeaponQuality(ctx,P,s,qualities[s.quality][2]);drawRunIdentity(ctx,P,s,buildRoutes,quality);
 }
 
 const conversions={9:0,10:3,18:15,19:17,20:1};
@@ -928,7 +929,7 @@ function resolveMelee(a,e){
  return true;
 }
 function randomEnemyKind(){return (s.wave>=3&&Math.random()<.24?(Math.random()<.68?9:10):s.wave>=2&&Math.random()<.30?(s.wave>=3&&Math.random()<.4?6:3):Math.floor(Math.random()*Math.min(8,2+Math.floor(s.wave/2))))}
-function enemy(boss=false,kind=null,lane=null,z=1.18,small=false,fixed=false,mini=false){if(s.enemies.length>=MAX_ENEMIES&&!boss)return;kind=boss?8:kind??randomEnemyKind();const stageHp=campaignEnemyMultiplier(s,boss&&!mini);let d=difficulty(s.wave,s.t),elite=!boss&&!small&&Math.random()<Math.min(.27,.025*s.wave),hp=(boss?bossBaseHp(s.wave,fixed,mini):enemyBaseHp*kinds[kind].hp*normalHpGrowth(s.wave)*d.hp)*stageHp*(elite?2.2:1)*(small?.38:1)*(boss?1:worldRules[s.world].enemyHp);hp*=threatScale();const shield=kind===9?hp*1.15:kind===3?hp*.45:0;if(fixed)beginCleanBoss(s);s.enemies.push({lane:lane??(boss?0:Math.floor(Math.random()*3)-1),z,hp,max:hp,boss,fixed,mini,bornWave:s.wave,kind,elite,small,hit:0,slow:0,shot:2+Math.random(),stage:1,shield,shieldMax:shield,bossAge:0,healTimer:2.5});if(s.wave>=12&&!boss&&!small&&Math.random()<Math.min(.35,.08+(s.wave-12)*.008))mutateEnemy(s.enemies.at(-1),['巨型','狂暴','晶化'][Math.floor(Math.random()*3)]);catalogQueue(s,s.enemies.at(-1));}
+function enemy(boss=false,kind=null,lane=null,z=1.18,small=false,fixed=false,mini=false){if(s.enemies.length>=MAX_ENEMIES&&!boss)return;kind=boss?8:kind??randomEnemyKind();const stageHp=campaignEnemyMultiplier(s,boss&&!mini);let d=difficulty(s.wave,s.t),elite=!boss&&!small&&Math.random()<Math.min(.27,.025*s.wave),hp=(boss?bossBaseHp(s.wave,fixed,mini):enemyBaseHp*kinds[kind].hp*normalHpGrowth(s.wave)*d.hp)*stageHp*(elite?2.2:1)*(small?.38:1)*(boss?1:worldRules[s.world].enemyHp);hp*=threatScale();const shield=kind===9?hp*1.15:kind===3?hp*.45:0;if(fixed)beginCleanBoss(s);s.enemies.push({lane:lane??(boss?0:Math.floor(Math.random()*3)-1),z,hp,max:hp,boss,fixed,mini,bornWave:s.wave,kind,elite,small,hit:0,slow:0,shot:2+Math.random(),stage:1,shield,shieldMax:shield,bossAge:0,visualBornAt:s.t,healTimer:2.5});if(s.wave>=12&&!boss&&!small&&Math.random()<Math.min(.35,.08+(s.wave-12)*.008))mutateEnemy(s.enemies.at(-1),['巨型','狂暴','晶化'][Math.floor(Math.random()*3)]);catalogQueue(s,s.enemies.at(-1));}
 
 function markGiant(e,world=false){e.giant=true;e.worldBoss=world;e.lane=world?0:(Math.random()<.5?-.5:.5);e.hp*=world?3:1.7;e.max=e.hp;e.hitWidth=world?1.65:.99;return e}
 function spawnNest(){if(s.enemies.length>=MAX_ENEMIES||s.enemies.some(e=>e.nest&&!e.dead))return;enemy(false,2,Math.floor(Math.random()*3)-1,.93);let e=s.enemies.at(-1);e.nest=true;e.mutation=null;e.speedBoost=1;e.hitWidth=undefined;e.shield=e.shieldMax=0;e.hp=e.max=nestBaseHp*difficulty(s.wave,s.t).hp*campaignEnemyMultiplier(s)*threatScale();e.shot=1.5}
@@ -1071,7 +1072,7 @@ if(!s)return;let objects=[...s.gates.map(g=>({type:'gate',z:g.z,g})),...s.enemie
 for(let b of s.hostile){let p=project(b.lane,b.z);circle(p.x,p.y-18*p.k,Math.max(4,7*p.k),b.kind==='mage'?'#c486ff':b.kind==='drone'?'#ffad65':'#ff536a');circle(p.x,p.y-18*p.k,3*p.k,'#fff1be')}
 drawElementalSignals(ctx,(l,z,y=0)=>{const p=project(l,z);return {...p,y:p.y-y*24*p.k}},s,graphics.preset);drawElementalEffects(ctx,(l,z,y=0)=>{const p=project(l,z);return {...p,y:p.y-y*24*p.k}},effects,dt,phase==='play',graphics.preset);
 for(let f of floats){let a=project(f.lane,f.z);ctx.globalAlpha=Math.min(1,f.life*3);ctx.font=`bold ${Math.max(11,(f.critical?23:16)*a.k)}px sans-serif`;ctx.textAlign='center';ctx.fillStyle=f.shield?'#80eaff':f.critical?'#ffda70':'#fff';ctx.fillText((f.shield?'盾 ':'')+f.n+(f.critical?'!':''),a.x,a.y-40*a.k-(.65-f.life)*45);ctx.globalAlpha=1;if(phase==='play')f.life-=dt}compactLive(floats,f=>f.life>0);
-let p=project(s.x,.04),k=p.k,c=[roles[s.role].color,'#f48aff','#ffce52','#89dfff','#c5a4ff','#83e6c6','#d69be9'][s.skin],pose= combatPose(s.role,s.weapon,visualShot(s,0,s.weapon),t, s.enemies.some(e=>e.fixed&&!e.dead)?0:roadSpeed,(s.laneVelocity||0)*2.15,false,Boolean(s.heroRide)),bob=Math.sin(roadTime*6*pose.rate)*pose.bob*65;
+let p=project(s.x,.04),k=p.k,c=[roles[s.role].color,'#f48aff','#ffce52','#89dfff','#c5a4ff','#83e6c6','#d69be9'][s.skin],pose= combatPose(s.role,s.weapon,visualShot(s,0,s.weapon),t, s.enemies.some(e=>e.fixed&&!e.dead)?0:roadSpeed,(s.laneVelocity||0)*2.15,false,Boolean(s.heroRide)),bob=Math.sin(roadTime*6*pose.rate)*pose.bob*65-pose.idleLift*65;
 if(s.heroRide){
  circle(p.x,p.y,28*k,'#0007');
  for(const side of [-1,1])rect(p.x+side*19*k-4*k,p.y-26*k,8*k,33*k,'#151d22');
@@ -1080,15 +1081,15 @@ if(s.heroRide){
  rect(p.x-11*k,p.y-38*k,22*k,7*k,'#263d48');
  for(const side of [-1,1])rect(p.x+side*14*k-2*k,p.y-5*k,4*k,3*k,'#ba674e');
 }else{
- circle(p.x,p.y,22*k,'#0007');ctx.save();ctx.translate(p.x,p.y);ctx.rotate(pose.roll*.8);ctx.translate(-p.x,-p.y);const y=p.y+bob+pose.recoil*2*k-pose.cast*k,coat=s.skin?c:['#325665','#26313e','#e0e8ef','#527d9d'][s.role];rect(p.x-12*k,y-22*k,24*k,23*k,coat);rect(p.x-10*k,p.y-4*k,7*k,16*k,'#233952');rect(p.x+3*k,p.y-4*k,7*k,16*k,'#233952');circle(p.x,y-29*k,12*k,s.role===3?'#476981':'#d6b695');rect(p.x-12*k,y-37*k,24*k,8*k,'#172c41');
+ circle(p.x,p.y,22*k,'#0007');ctx.save();ctx.translate(p.x,p.y);ctx.rotate(pose.roll*.8+pose.idleRoll);ctx.translate(-p.x,-p.y);const y=p.y+bob+pose.recoil*2*k-pose.cast*k,coat=s.skin?c:['#325665','#26313e','#e0e8ef','#527d9d'][s.role];rect(p.x-12*k,y-22*k,24*k,23*k,coat);const stride=Math.sin(roadTime*6*pose.rate)*pose.bob*180;rect(p.x-10*k,p.y-4*k+stride,7*k,16*k,'#233952');rect(p.x+3*k,p.y-4*k-stride,7*k,16*k,'#233952');circle(p.x,y-29*k,12*k,s.role===3?'#476981':'#d6b695');rect(p.x-12*k,y-37*k,24*k,8*k,'#172c41');
  if(s.role===0){rect(p.x-11*k,y-18*k,22*k,13*k,'#172e3b');for(let j=0;j<4;j++)rect(p.x+(-8+j*5)*k,y-15*k,3*k,3*k,'#6ce3cb');for(const side of [-1,1])circle(p.x+side*11*k,y-29*k,3*k,'#6ce3cb')}
  else if(s.role===1){rect(p.x-k,y-20*k,2*k,18*k,'#465465');rect(p.x-10*k,y-31*k,20*k,4*k,'#152333')}
  else if(s.role===2){poly([{x:p.x-10*k,y:y-18*k},{x:p.x+10*k,y:y-18*k},{x:p.x+17*k,y:y+5*k},{x:p.x-17*k,y:y+5*k}],coat);rect(p.x-13*k,y-9*k,26*k,4*k,'#527da0');circle(p.x,y-41*k,5*k,'#263f60')}
  else {for(const side of [-1,1])circle(p.x+side*12*k,y-18*k,7*k,'#779eb7');rect(p.x-8*k,y-20*k,16*k,13*k,'#294961');rect(p.x-6*k,y-17*k,12*k,3*k,'#9defff')}
  if(pose.staff){ctx.save();ctx.translate(p.x+14*k,y-7*k);ctx.rotate(-.22-pose.cast*.25);rect(-1.5*k,-16*k,3*k,16*k,'#526e96');circle(0,-18*k,4*k,weapons[s.weapon].color);if(pose.flash>0){ctx.globalAlpha=pose.flash*.75;circle(0,-18*k,6*k,weapons[s.weapon].color);ctx.globalAlpha=1}ctx.restore()}else{for(const side of s.weapon===3?[-1,1]:[1]){const active=s.weapon!==3||(side===-1)===pose.left,wx=p.x+side*16*k,wy=y-25*k+(active?pose.recoil*4*k:0);rect(wx-3*k,wy,6*k,23*k,'#c7e7f5');if(active&&pose.flash>0){ctx.globalAlpha=pose.flash;circle(wx,wy-2*k,3*k,weapons[s.weapon].color);ctx.globalAlpha=1}}}ctx.restore();ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y+8,25*k,9*k,0,0,Math.PI*2);ctx.stroke();}
-for(let i=1;i<Math.min(s.team,24);i++){let o=formationOffset(s,i,Math.min(s.team,24)),q=project(s.x+o.x/2.15,.04+o.z*.018),r=9*q.k;circle(q.x,q.y,r,'#0006');rect(q.x-r,q.y-r*2,r*2,r*1.6,c);circle(q.x,q.y-r*2.1,r*.82,'#dec09f');rect(q.x-r*.8,q.y-r*2.8,r*1.6,r*.65,'#28394c')}for(let q of particles){let a=project(q.lane,q.z);ctx.globalAlpha=Math.max(0,q.life);circle(a.x+q.dx*20*(1-q.life),a.y+q.dy*25*(1-q.life),3*a.k,q.color);ctx.globalAlpha=1;if(phase==='play')q.life-=dt}compactLive(particles,q=>q.life>0);
+for(let i=1;i<Math.min(s.team,24);i++){let o=formationOffset(s,i,Math.min(s.team,24)),q=project(s.x+o.x/2.15,.04+o.z*.018),r=9*q.k;q.y+=Math.sin(roadTime*6+i*.8)*r*.08;circle(q.x,q.y,r,'#0006');rect(q.x-r,q.y-r*2,r*2,r*1.6,c);circle(q.x,q.y-r*2.1,r*.82,'#dec09f');rect(q.x-r*.8,q.y-r*2.8,r*1.6,r*.65,'#28394c')}for(let q of particles){let a=project(q.lane,q.z);ctx.globalAlpha=Math.max(0,q.life);circle(a.x+q.dx*20*(1-q.life),a.y+q.dy*25*(1-q.life),3*a.k,q.color);ctx.globalAlpha=1;if(phase==='play')q.life-=dt}compactLive(particles,q=>q.life>0);
 }
-let renderer=null;try{if(typeof createBattleRenderer==='function')renderer=createBattleRenderer($('scene3d'),{gateColor,bulletColor,formationOffset,selectedWorld,units,roadDistance,visualShot,combatPose,combatShake,elasticImpact,elasticDeath,portalFlashes:()=>portalFlashes,debugWeapon:globalThis.__debugWeapon===true})}catch(e){console.warn('WebGL fallback',e)}
+let renderer=null;try{if(typeof createBattleRenderer==='function')renderer=createBattleRenderer($('scene3d'),{gateColor,bulletColor,formationOffset,selectedWorld,units,roadDistance,visualShot,combatPose,lifePose,combatShake,elasticImpact,elasticDeath,portalFlashes:()=>portalFlashes,debugWeapon:globalThis.__debugWeapon===true})}catch(e){console.warn('WebGL fallback',e)}
 // Bounded far-enemy ground cues; dangerous roles first, nearest in each lane otherwise.
 function enemyCueTargets(enemies){const cues=[];for(const e of enemies){if(e.dead||e.z<.72||e.z>1.5)continue;const priority=e.boss||e.nest||e.elite||e.rangedCast||e.melee||e.shield>0||e.kind===10;const lane=Math.max(0,Math.min(2,Math.round(e.lane)+1));const key=lane+(priority?3:0);if(!cues[key]||e.z<cues[key].z)cues[key]=e}return cues.filter(Boolean)}
 function drawEnemyCues(P){for(const e of enemyCueTargets(s.enemies)){const p=P(e.lane,e.z,.025);if(p.visible===false||p.x<8||p.x>W-8||p.y<8||p.y>H-8)continue;const r=Math.max(6,Math.min(15,20*p.k)),color=e.boss||e.elite?'#f2be84':e.shield>0?'#82dafa':e.rangedCast||e.melee?'#ffad80':e.kind===10?'#9cddb1':'#e4b0a0';ctx.save();ctx.globalAlpha=.8;ctx.strokeStyle='#101e28';ctx.lineWidth=3.5;ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.35,0,0,Math.PI*2);ctx.stroke();ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke();ctx.restore()}}
@@ -1165,7 +1166,7 @@ function showPerformance(p){
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine}${p.fallbackReason?' ('+p.fallbackReason+')':''} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.4.6-preview.1',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.4.7-preview.1',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download='rampage-v24-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

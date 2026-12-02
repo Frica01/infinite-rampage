@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { portraitFraming } from './cartoon-style.mjs'
+import { portraitFraming, heroShowcasePose } from './cartoon-style.mjs'
 import { battleAssets, createModelActor, heroModels } from './battle-models.mjs'
 
 const portraits = import.meta.glob('./assets/portraits/*.png', { eager: true, import: 'default', query: '?url&no-inline' })
@@ -59,7 +59,7 @@ export function startHeroPreview() {
     pointer = event.clientX
   })
   for (const event of ['pointerup', 'lostpointercapture']) canvas.addEventListener(event, () => { pointer = undefined })
-  let nextFrame, fallback=false
+  let nextFrame, fallback=false, poseClock=0;const poseScratch={};const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
   function failPreview(error) {
     if(fallback)return; fallback=true;
     console.warn('Hero preview fallback',error);
@@ -83,6 +83,7 @@ export function startHeroPreview() {
         actor?.dispose()
         actor = null
         role = i
+        poseClock=0
         battleAssets.preload(heroModels[role])
         status.textContent = '正在加载角色模型'
       }
@@ -94,11 +95,17 @@ export function startHeroPreview() {
       }
     }
     if (actor) {
-      if (rotating && pointer === undefined) targetAngle += dt * .48
+      if (rotating && pointer === undefined&&!reduced?.matches) targetAngle += dt * .48
       angle += (targetAngle-angle)*(1-Math.exp(-dt*16))
       actor.root.rotation.y = angle
       actor.color(['#ffffff', '#f4adef', '#ffdc9e', '#89dfff', '#c5a4ff', '#83e6c6', '#d69be9'][+skin.value])
-      actor.animate('idle', dt, 1)
+      poseClock+=reduced?.matches?0:dt
+      const p=heroShowcasePose(role,poseClock,poseScratch)
+      actor.animate('idle', reduced?.matches?0:dt, p.speed)
+      actor.pose.position.y=reduced?.matches?0:p.lift
+      actor.pose.rotation.x=reduced?.matches?0:p.pitch
+      actor.pose.rotation.z=reduced?.matches?0:p.roll
+      actor.pose.scale.y=reduced?.matches?1:p.scale
     }
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight)
     if (canvas.width !== w || canvas.height !== h || camera.aspect !== w/h) {
@@ -116,7 +123,7 @@ export function startHeroPreview() {
       actor?.dispose()
       actor = null
       last = lastTick = undefined
-      angle=targetAngle=-.42;pointer=undefined
+      angle=targetAngle=-.42;pointer=undefined;poseClock=0
     } else if (!fallback && nextFrame === undefined) nextFrame = requestAnimationFrame(frame)
   })
   observeMenu.observe(menu, { attributes: true, attributeFilter: ['hidden'] })
