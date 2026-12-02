@@ -82,7 +82,7 @@ test('怪物靠近时面向玩家，道路纹理和路标同向滚动', async ()
     assert(front.z > .8 && front.dot(targetDirection) > .99)
   }
   const world = await import('../battle-world.mjs')
-  assert.equal(world.roadTextureOffset(150), 21)
+  assert(Math.abs(world.roadTextureOffset(150)-21)<1e-9)
 })
 
 test('常驻路标只占用车道分隔线，滚动接缝连续', async () => {

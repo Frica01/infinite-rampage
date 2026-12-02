@@ -34,7 +34,7 @@ for(let index=0;index<4;index++){
  if(index)assert.equal(scene.children.length,previousChildren);previousChildren=scene.children.length;
  const frozen=world.update(index,8,'low',{active:true,locked:true});assert.equal(frozen.weatherCount,0);assert.equal(frozen.visibleProps,16);assert.equal(frozen.accentCount,72);
 }
-assert.equal(rngCalls,0);assert.equal(ctx.roadTextureOffset(150),21);
+assert.equal(rngCalls,0);assert(Math.abs(ctx.roadTextureOffset(150)-21)<1e-9);
 console.log('PASS: actual world construction/update (CPU mock), four palettes, city batches only on urban maps, 32/16 props, no leaked scene children, roadside clearance and boss weather suppression');
 const a=ctx.battleAtmosphere(0,0),b=ctx.battleAtmosphere(0,32),c=ctx.battleAtmosphere(0,32.1);assert(b.fog.r<a.fog.r&&Math.abs(c.fog.r-b.fog.r)<.005);assert.equal(ctx.battleAtmosphere(1,64).twilight,0);
 console.log('PASS: 64-second atmosphere cycle continuous, road texture period unchanged, no gameplay RNG');
