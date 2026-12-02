@@ -412,7 +412,7 @@ run('let brokenHp=armored.hp;damage(armored,10)')
 assert.equal(run('armored.hp'), run('brokenHp-10'))
 pass('破甲')
 
-run('start("endless");s.t=110;s.bossWave=6;s.spawn=999;enemy(false,5,0,.5);enemy(false,0,0,.51);let eater=s.enemies[0];let priorMax=eater.max;eater.feedTimer=0;update(.01)')
+run('start("endless");s.t=110;s.bossWave=6;s.spawn=999;enemy(false,5,0,.5);enemy(false,0,0,.51);s.enemies[1].elite=false;let eater=s.enemies[0];let priorMax=eater.max;eater.feedTimer=0;update(.01)')
 assert(run('eater.max>priorMax&&eater.feeds===1'))
 pass('异形寄生吞噬')
 

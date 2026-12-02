@@ -357,3 +357,24 @@ function drawCombatFeedback(ctx,P,a,quality='medium'){
   for(let i=list.length-1;i>=0&&drawn<budget;i--)if(paint(list[i],duration))drawn++;
  }
 }
+
+
+// Single reward reveal; localized, no full-screen flash or new particle/RNG state.
+function drawRewardReveal(ctx,P,r,t,quality){
+ const p=P(r.lane,r.z,.45),age=t-r.at;if(age<0||p.visible===false||!Number.isFinite(p.x+p.y+p.k))return;
+ const legend=r.style==='legend',q=Math.min(1,age/(r.until-r.at)),alpha=(1-q)*Math.min(1,.35+age*7),radius=Math.max(9,Math.min(40,24*p.k))*(.65+q*(legend?3.1:1.65));
+ ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=r.color;ctx.fillStyle=r.color;ctx.lineWidth=legend?2.6:1.6;
+ for(let j=0;j<(legend?3:1);j++){const size=radius*(1+j*.21);ctx.beginPath();ctx.ellipse(p.x,p.y,size,size*.52,0,0,Math.PI*2);ctx.stroke()}
+ const n=quality==='low'?4:legend?10:6;
+ for(let j=0;j<n;j++){const a=j*Math.PI*2/n+q*.5,x=p.x+Math.cos(a)*radius,y=p.y+Math.sin(a)*radius*.55-q*14,sz=Math.max(1,(legend?4:2.6)*(1-q));ctx.beginPath();ctx.moveTo(x,y-sz);ctx.lineTo(x+sz,y);ctx.lineTo(x,y+sz);ctx.lineTo(x-sz,y);ctx.closePath();ctx.fill()}
+ ctx.restore();
+}
+function drawWeaponQuality(ctx,P,a,color){
+ if(!a.quality)return;
+ const p=P(a.x,.045,.12);if(p.visible===false||!Number.isFinite(p.x+p.y+p.k))return;
+ const r=Math.max(12,Math.min(42,21*p.k));ctx.save();ctx.strokeStyle=color;ctx.globalAlpha=.65;ctx.lineWidth=1.6;
+ // A small quality-coded ground badge, not a change to weapon/element projectile colors.
+ ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.28,0,0,Math.PI*2);ctx.stroke();
+ if(a.quality>=3){ctx.globalAlpha=.4;ctx.beginPath();ctx.ellipse(p.x,p.y,r*1.22,r*.34,0,0,Math.PI*2);ctx.stroke()}
+ ctx.restore();
+}

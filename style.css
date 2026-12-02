@@ -118,3 +118,7 @@ main,#overlay,#codexPanel{touch-action:pan-y;overscroll-behavior:contain}
 /* V2.4.1: compact post-run growth and next-build guidance. */
 .reportGrowth,.reportAdvice{margin:9px 0;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#1b303b;text-align:left}.reportGrowth h3,.reportAdvice h3{margin:0 0 5px;color:#a6e0c9;font-size:12px}.reportGrowth p,.reportAdvice p{margin:4px 0;font-size:12px;line-height:1.45;overflow-wrap:anywhere}.reportGrowth svg{display:block;width:100%;height:66px}.reportGrowth svg[hidden]{display:none}.reportGrowth small{color:var(--muted);font-size:10px}.reportAdvice{border-left:3px solid var(--accent)}#reportNextBuild{color:#e9c78c}.roundResult .roundActions{position:sticky;bottom:0;background:#101e28;padding:6px 0;margin-bottom:0;z-index:1}.roundResult #retry{background:var(--accent);color:#102c28}
 .reportGrowth #reportHighlight{color:#a6e0c9;font-weight:600}
+
+/* V2.4.4: compact reward + actionable route hint; no modal or click target. */
+#growthHint{font-size:10px;line-height:1.3;color:#a9e2ca;overflow-wrap:anywhere}#growthReward{font-size:11px;line-height:1.4;font-weight:750;overflow-wrap:anywhere;border-left:2px solid currentColor;padding-left:5px;margin:3px 0}
+#growthHint[hidden],#growthReward[hidden]{display:none}

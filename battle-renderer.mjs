@@ -5,7 +5,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { battlePosition, createBattleView, depthScale, enemyFacing, laneWidth } from './battle-view.mjs'
-import { battleAssets, createFarModelBatch, createModelActor, enemyAppearance, heroModels, supportHumanModels, preloadBattleModels, battleModelReadiness, setWeapon } from './battle-models.mjs'
+import { battleAssets, createFarModelBatch, createModelActor, enemyAppearance, heroModels, supportHumanModels, preloadBattleModels, battleModelReadiness, setWeapon, applyWeaponQuality } from './battle-models.mjs'
 import { createBattleWorld } from './battle-world.mjs'
 import { createSupportVisuals, supportTravel } from './support-visuals.mjs'
 import { createBattleEffects } from './battle-effects.mjs'
@@ -314,7 +314,7 @@ export function createBattleRenderer(canvas, adapters) {
           : pose.staff&&gait.marching?'armedWalk':gait.motion
         actor.animate(motion, timing.dt, traveling ? 1.2 : vehicle ? .96 : actor.squadRate*pose.rate, actor.start ? (i * .271) % 1 : 0)
       }
-      if (!vehicle) setWeapon(actor, equipped, recoil, pose.left, pose)
+      if (!vehicle) {setWeapon(actor, equipped, recoil, pose.left, pose);applyWeaponQuality(actor,isHero?state.quality:0)}
       actor.start = false
     }
     const hero = actors.get(slots[0])
