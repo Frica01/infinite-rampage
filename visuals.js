@@ -148,9 +148,89 @@ function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1){
  }
  if(bad&&!locked){let progress=Math.min(1,(g.charge?.[i]||0)/(g.target||45));ctx.fillStyle='#111928';ctx.fillRect(x+w*.12,a.y-7,w*.76,4);ctx.fillStyle='#fff2b0';ctx.fillRect(x+w*.12,a.y-7,w*.76*progress,4)}ctx.restore();ctx.restore();
 }
-function projectileVisual(ctx,P,b,t,color){let a=P(b.lane,b.z,.8),q=P(b.lane,Math.max(.03,b.z-(b.unit===5||b.weapon===8?.13:b.weapon===1?.075:.048)),.8),k=Math.max(.2,a.k);ctx.save();let width=Math.max(2,(b.unit===5?13:b.unit===4?10:5)*k);let gr=ctx.createLinearGradient(q.x,q.y,a.x,a.y===q.y?a.y+.01:a.y);gr.addColorStop(0,color+'00');gr.addColorStop(.65,color);gr.addColorStop(1,'#ffffff');ctx.lineCap='round';ctx.strokeStyle=gr;ctx.lineWidth=width*2;ctx.globalAlpha=.35;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=width;ctx.stroke();ctx.fillStyle='#fff8de';ctx.beginPath();ctx.arc(a.x,a.y,Math.max(1,width*.26),0,Math.PI*2);ctx.fill();if(b.element==='lightning'){ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,k*2);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo((a.x+q.x)/2+Math.sin(t*65+b.lane)*8*k,(a.y+q.y)/2);ctx.lineTo(a.x,a.y);ctx.stroke()}else if(b.element==='ice'||b.element==='fire'){for(let j=1;j<=3;j++){let f=j/4;ctx.fillStyle=color;ctx.globalAlpha=1-f;ctx.beginPath();ctx.arc(a.x+(q.x-a.x)*f+Math.sin(t*20+j)*width*.6,a.y+(q.y-a.y)*f,Math.max(1,width*(1-f)*.45),0,Math.PI*2);ctx.fill()}}if(b.weapon===1){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=Math.max(1,2*k);ctx.beginPath();ctx.moveTo(a.x-5*k,a.y+7*k);ctx.lineTo(a.x,a.y);ctx.lineTo(a.x+5*k,a.y+7*k);ctx.stroke()}if(b.weapon===2||b.weapon===6){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(a.x,a.y,Math.max(2,7*k),Math.max(2,4*k),t*4,0,Math.PI*2);ctx.stroke()}if(b.weapon===8||b.unit===5){ctx.strokeStyle='#d9fff6';ctx.globalAlpha=.8;ctx.lineWidth=Math.max(1,3*k);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke()}ctx.restore()}
+function projectileVisual(ctx,P,b,t,color){let a=P(b.lane,b.z,.8),q=P(b.lane,Math.max(.03,b.z-(b.unit===5||b.weapon===8?.13:b.weapon===1?.075:.048)),.8),k=Math.max(.2,a.k);ctx.save();let width=Math.max(2,(b.unit===5?13:b.unit===4?10:5)*k);let gr=ctx.createLinearGradient(q.x,q.y,a.x,a.y===q.y?a.y+.01:a.y);gr.addColorStop(0,color+'00');gr.addColorStop(.65,color);gr.addColorStop(1,'#ffffff');ctx.lineCap='round';ctx.strokeStyle=gr;ctx.lineWidth=width*2;ctx.globalAlpha=.35;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=width;ctx.stroke();ctx.fillStyle='#fff8de';ctx.beginPath();ctx.arc(a.x,a.y,Math.max(1,width*.26),0,Math.PI*2);ctx.fill();if(b.element==='lightning'){ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,k*2);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo((a.x+q.x)/2+Math.sin(t*24+b.lane)*8*k,(a.y+q.y)/2);ctx.lineTo(a.x,a.y);ctx.stroke()}else if(b.element==='ice'||b.element==='fire'){for(let j=1;j<=3;j++){let f=j/4;ctx.fillStyle=color;ctx.globalAlpha=1-f;ctx.beginPath();ctx.arc(a.x+(q.x-a.x)*f+Math.sin(t*15+j)*width*.4,a.y+(q.y-a.y)*f,Math.max(1,width*(1-f)*.45),0,Math.PI*2);ctx.fill()}}if(b.weapon===1){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=Math.max(1,2*k);ctx.beginPath();ctx.moveTo(a.x-5*k,a.y+7*k);ctx.lineTo(a.x,a.y);ctx.lineTo(a.x+5*k,a.y+7*k);ctx.stroke()}if(b.weapon===2||b.weapon===6){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(a.x,a.y,Math.max(2,7*k),Math.max(2,4*k),t*4,0,Math.PI*2);ctx.stroke()}if(b.weapon===8||b.unit===5){ctx.strokeStyle='#d9fff6';ctx.globalAlpha=.8;ctx.lineWidth=Math.max(1,3*k);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke()}ctx.restore()}
 
 // Bounded screen-space burst, independent of gameplay and frame rate.
 const portalFlashes=[];
 function portalFlash(lane,z,t,color,purify){if(portalFlashes.length>=24)portalFlashes.shift();portalFlashes.push({lane,z,t,color,purify})}
 function drawPortalFlashes(ctx,P,t){for(let i=portalFlashes.length-1;i>=0;i--){let e=portalFlashes[i],f=(t-e.t)/.65;if(f>=1){portalFlashes.splice(i,1);continue}if(f<0)continue;let p=P(e.lane,e.z,1),r=Math.max(8,72*p.k)*(0.3+f*1.6);ctx.save();ctx.globalAlpha=(1-f)*.85;ctx.strokeStyle=e.color;ctx.lineWidth=Math.max(1,4*(1-f));for(let j=0;j<2;j++){ctx.beginPath();ctx.ellipse(p.x,p.y,r*(1+j*.22),r*.64*(1+j*.22),0,0,Math.PI*2);ctx.stroke()}for(let j=0;j<12;j++){let a=j*Math.PI/6+f*.5,x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r*.75;ctx.fillStyle=j%3===0?'#ffffff':e.color;ctx.fillRect(x,y,Math.max(1,4*(1-f)),Math.max(1,8*(1-f)))}ctx.restore()}}
+
+// V2.4 Beta 3: bounded shared screen-space elemental feedback. No simulation
+// writes, randomness, new lights, particles, or GPU batches. Coordinates use the
+// same projection as gate labels. Rings are cues, not exact collision outlines.
+function drawElementalSignals(ctx,P,a,quality='medium'){
+ if(!a)return 0;
+ const rank=i=>(a.buildPoints?.[i]||0)>=2, t=a.t, mask=a.fusionMask||0;
+ const low=quality==='low', cap=low?3:6;
+ let count=0;
+ function mark(l,z,color,alpha,rx,ry,shape='arc'){
+  const p=P(l,z,.04);if(p.visible===false||!Number.isFinite(p.x+p.y+p.k))return;
+  const x=p.x,y=p.y,k=Math.max(.15,p.k),w=Math.min(92,rx*k),h=Math.min(28,ry*k);
+  ctx.save();ctx.globalAlpha=Math.max(0,Math.min(.85,alpha));ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,Math.min(2.4,k*1.5));ctx.lineCap='round';
+  if(shape==='ice'){
+   for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(x+side*w*.35,y-h*.6);ctx.lineTo(x+side*w,y);ctx.lineTo(x+side*w*.35,y+h*.6);ctx.stroke();}
+  }else if(shape==='guard'){
+   // Open segmented shield silhouette, not a solid bubble obscuring the hero.
+   ctx.beginPath();ctx.ellipse(x,y,w,h,0,Math.PI*.12,Math.PI*.88);ctx.stroke();ctx.beginPath();ctx.ellipse(x,y,w,h,0,Math.PI*1.12,Math.PI*1.88);ctx.stroke();
+  }else{
+   ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.stroke();
+   if(shape==='overclock'&&!low){ctx.globalAlpha*=.55;ctx.beginPath();ctx.ellipse(x,y,w*.72,h*.72,0,0,Math.PI*2);ctx.stroke();}
+  }
+  ctx.restore();count++;
+ }
+ // Firepower feedback requires a real projectile near the firing point; no cue
+ // when the projectile buffer is saturated and a scheduled shot was discarded.
+ const shot=rank(0)&&a.bullets?.find(b=>!b.dead&&b.z>=.07&&b.z<.105&&Math.abs(b.lane-a.x)<.30);
+ if(shot){const p=P(shot.lane,shot.z,.8);if(p.visible!==false&&Number.isFinite(p.x+p.y+p.k)){const k=Math.max(.2,p.k);ctx.save();ctx.strokeStyle='#ffd36a';ctx.globalAlpha=.68;ctx.lineWidth=Math.max(1,k*1.4);ctx.beginPath();ctx.moveTo(p.x-5*k,p.y+4*k);ctx.lineTo(p.x-10*k,p.y+9*k);ctx.moveTo(p.x+5*k,p.y+4*k);ctx.lineTo(p.x+10*k,p.y+9*k);ctx.stroke();ctx.restore();count++;}}
+ // Only actual arrival batches, not incoming promises; at most one ripple.
+ const recent=a.support?.[a.support.length-1], arrival=t-(recent?.at??-100);
+ if(rank(3)&&recent?.count>0&&recent.until>t&&arrival>=0&&arrival<.48)mark(a.x,.045,'#83e6b5',.8*(1-arrival/.48),27+arrival*40,9+arrival*13);
+ const hit=t-(a.lastImpact??-100);
+ const steel=Boolean((mask&4)&&a.team>1), guarding=rank(4)&&hit>=0&&hit<.42;
+ // Merge simultaneous guard and steel cues into one bracket rather than two rings.
+ if(guarding)mark(a.x,.045,steel?'#83e6b5':'#78d5c9',.85*(1-hit/.42),steel?52:42,steel?18:15,'guard');
+ else if(steel)mark(a.x,.045,'#83e6b5',.36,52,18,'guard');
+ if((mask&8)&&t<(a.overclockUntil||0))mark(a.x,.065,'#ffd36a',.46+.14*Math.sin(t*5),34,11,'overclock');
+ // Only enemies actually slowed, capped per quality; near and middle distance enemies only. No persistent full-body ice shell or added labels.
+ if(rank(2)){let shown=0;for(const e of a.enemies||[]){if(e.dead||!(e.slow>0)||e.fixed||e.z>.85||e.z<.05)continue;mark(e.lane,e.z,'#8ee5ff',.56,17,6,'ice');if(++shown>=cap)break;}}
+ return count;
+}
+
+// One implementation for Canvas fallback and the Three.js HUD. Age all records
+// even if the visual budget is exhausted; prioritize actual fusion and support
+// cues over ordinary chain decoration. Existing effect records stay capped at 70.
+function drawElementalEffects(ctx,P,items,dt,playing,quality='medium'){
+ const low=quality==='low', limit=low?12:quality==='high'?32:22;let drawn=0;
+ function paint(f){
+  const a=P(f.a,f.z,f.ring ? .15 : 1);if(a.visible===false||!Number.isFinite(a.x+a.y+a.k))return false;
+  const style=f.style||'',duration=style==='thunder'?.18:.3,progress=Math.max(0,Math.min(1,1-f.life/duration)),k=Math.max(.15,a.k);
+  const color=f.color||(f.shield?'#80eaff':f.heal?'#75ffad':f.ring?'#ffb65b':style==='thunder'?'#bfadff':'#a5eeff');
+  const alpha=Math.min(.9,Math.max(0,f.life*5));
+  if(f.ring){
+   const special=style==='iceStorm'||style==='void'||style==='voidFusion'||style==='voidSecret';
+   const size=Math.min(115,Math.max(4,(10+progress*(special?105:70))*k));
+   ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,Math.min(2.5,2*k));
+   ctx.beginPath();ctx.ellipse(a.x,a.y,size,size*.37,0,0,Math.PI*2);ctx.stroke();
+   if(special&&!low){
+    ctx.globalAlpha*=.65;ctx.beginPath();ctx.ellipse(a.x,a.y,size*.7,size*.26,0,0,Math.PI*2);ctx.stroke();
+    if(style==='iceStorm'){for(let i=0;i<6;i++){const theta=i*Math.PI/3,x=a.x+Math.cos(theta)*size,y=a.y+Math.sin(theta)*size*.37;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(theta)*7*k,y+Math.sin(theta)*4*k-5*k);ctx.stroke();}}
+    else {ctx.globalAlpha=alpha*.75;ctx.beginPath();ctx.ellipse(a.x,a.y,size*.38,size*.14,-.25,0,Math.PI*2);ctx.stroke();if(style==='voidFusion'||style==='voidSecret'){ctx.beginPath();ctx.ellipse(a.x,a.y,size*.54,size*.18,.25,0,Math.PI*2);ctx.stroke();}if(style==='voidSecret'){ctx.strokeStyle='#ffd36a';ctx.beginPath();ctx.ellipse(a.x,a.y,size*.86,size*.31,0,Math.PI*.2,Math.PI*.85);ctx.stroke();}}
+   }
+   ctx.restore();return true;
+  }
+  const b=P(f.b,f.z2,1);if(b.visible===false||!Number.isFinite(b.x+b.y+b.k))return false;
+  ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,Math.min(2.5,2*k));ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a.x,a.y);
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.max(1,Math.hypot(dx,dy)),amp=Math.min(10,6*k);
+  if(f.shield||f.heal){ctx.lineTo(b.x,b.y);}else{for(let i=1;i<4;i++){const d=i/4,offset=(i%2?1:-1)*amp;ctx.lineTo(a.x+dx*d-dy/len*offset,a.y+dy*d+dx/len*offset);}ctx.lineTo(b.x,b.y);}
+  ctx.stroke();ctx.restore();return true;
+ }
+ for(let priority=1;priority>=0;priority--)for(let i=items.length-1;i>=0&&drawn<limit;i--){const f=items[i],important=Boolean(f.shield||f.heal||f.ring&&f.style);if(Number(important)!==priority||f.life<=0)continue;if(paint(f))drawn++;}
+ let write=0;for(const f of items){if(playing)f.life-=dt;if(f.life>0)items[write++]=f;}items.length=write;return drawn;
+}
+
+// Real fusion procs must survive a full cosmetic queue. Evict the oldest
+// ordinary decoration first; keep the original hard cap and never add damage.
+function pushElementalProc(items,record){
+ if(items.length>=70){const old=items.findIndex(f=>!f.shield&&!f.heal&&!(f.ring&&f.style));items.splice(old<0?0:old,1);}
+ items.push(record);
+}

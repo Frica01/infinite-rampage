@@ -257,7 +257,7 @@ export function createBattleEffects(scene, adapters) {
     for (const bullet of state.hostile) if (!bullet.dead) projectile(bullet, true, time, quality)
     if (muzzleLight.intensity > 0) {
       const { x, y, z } = muzzleLight.position
-      stamp(sparks, x / laneWidth, -z / depthScale, y, .13, .14, .27, '#ffd08a', 0, time * 45, muzzleLight.intensity * .48)
+      stamp(sparks, x / laneWidth, -z / depthScale, y, .13, .14, .27, state.weapon===6?'#8ee5ff':state.weapon===7?'#bfadff':state.weapon===2?'#d4a2ff':(state.buildPoints?.[0]||0)>=2?'#ffd36a':'#ffd08a', 0, time * 18, muzzleLight.intensity * .40)
     }
     const ultimate = state.ultimateFlash
     if (ultimate && ultimate.until > time) {
