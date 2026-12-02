@@ -10,8 +10,8 @@ const T={Object3D,Color,InstancedMesh};for(const name of ['ShaderMaterial','Mesh
 const c=vm.createContext({T,depthScale:48,laneWidth:2.15,battlePosition:(p,l,z,y)=>p.set(l*2.15,y,-z*48),enemyAppearance:()=>({height:2})});
 vm.runInContext(fs.readFileSync('cartoon-style.mjs','utf8').replace(/\bexport /g,''),c);
 vm.runInContext(fs.readFileSync('battle-effects.mjs','utf8').replace(/^import .*$/gm,'').replace(/\bexport /g,'')+'\nthis.createBattleEffects=createBattleEffects;',c);
-vm.runInContext(fs.readFileSync('visuals.js','utf8')+'\nthis.projectileDetail=projectileDetail;',c);
-const batches=[], fx=c.createBattleEffects({add:x=>batches.push(x)},{projectileDetail:c.projectileDetail,bulletColor:()=> '#afffff',portalFlashes:()=>[],gateColor:()=> '#fff'});
+vm.runInContext(fs.readFileSync('visuals.js','utf8')+'\nthis.projectileDetail=projectileDetail;this.weaponVisualProfile=weaponVisualProfile;',c);
+const batches=[], fx=c.createBattleEffects({add:x=>batches.push(x)},{projectileDetail:c.projectileDetail,weaponVisualProfile:c.weaponVisualProfile,bulletColor:()=> '#afffff',portalFlashes:()=>[],gateColor:()=> '#fff'});
 const bolts=Array.from({length:350},(_,i)=>({lane:i%3-1,z:.4,weapon:7}));
 const hostile=Array.from({length:150},(_,i)=>({lane:i%3-1,z:.4,kind:['drone','mage','boss'][i%3]}));
 const state={enemies:[],gates:[],bullets:bolts,hostile,x:0};
@@ -47,7 +47,7 @@ assert.equal(gateRipples.count,9);
 const rims=batches.find(b=>b.name==='gate-rims');assert.equal(rims.count,18);assert(rims.matrices[12].scale[0]>rims.matrices[9].scale[0]);
 console.log('PASS: independent per-instance gate reveal, geometry rise, ripple count (mock only)');
 const flashList=Array.from({length:24},(_,i)=>({lane:i%3-1,z:.06,t:10,color:'#66ddaa',purify:i%2===0}));
-const extraBatches=[];const fx6=c.createBattleEffects({add:x=>extraBatches.push(x)},{projectileDetail:c.projectileDetail,bulletColor:()=> '#afffff',portalFlashes:()=>flashList,gateColor:()=> '#fff'});
+const extraBatches=[];const fx6=c.createBattleEffects({add:x=>extraBatches.push(x)},{projectileDetail:c.projectileDetail,weaponVisualProfile:c.weaponVisualProfile,bulletColor:()=> '#afffff',portalFlashes:()=>flashList,gateColor:()=> '#fff'});
 const ripples=extraBatches.find(b=>b.name==='gate-ripples');
 fx6.update({...state,gates:[rows[0]]},10.1,'medium',light);
 assert.equal(ripples.count,54);assert.equal(extraBatches.find(b=>b.name==='gate-shards').count,288);assert.equal(extraBatches.find(b=>b.name==='hostile-cores').count,150);assert.equal(ripples.instanceMatrix.ranges[0][1],54*16);
@@ -95,7 +95,7 @@ console.log('PASS: body hit spark scales with shared pulse, expires and preserve
 
 // Real destruction routing in the CPU instance mock, independent of the projectile cap.
 vm.runInContext('this.deathVisualEvents=deathVisualEvents;this.deathFragment=deathFragment;this.recordCombatDeath=recordCombatDeath;',c);
-const destructionBatches=[],destruction=c.createBattleEffects({add:x=>destructionBatches.push(x)},{projectileDetail:c.projectileDetail,bulletColor:()=> '#afffff',portalFlashes:()=>[],gateColor:()=> '#fff',deathVisualEvents:c.deathVisualEvents,deathFragment:c.deathFragment});
+const destructionBatches=[],destruction=c.createBattleEffects({add:x=>destructionBatches.push(x)},{projectileDetail:c.projectileDetail,weaponVisualProfile:c.weaponVisualProfile,bulletColor:()=> '#afffff',portalFlashes:()=>[],gateColor:()=> '#fff',deathVisualEvents:c.deathVisualEvents,deathFragment:c.deathFragment});
 const crowded={...state,t:5,enemies:Array.from({length:180},(_,i)=>({kind:i%15,lane:i%3-1,z:.4,dead:false}))};
 for(let i=0;i<180;i++)c.recordCombatDeath(crowded,{kind:[3,4,2][i%3],lane:i%3-1,z:.4});
 destruction.update(crowded,5.2,'high',light);
