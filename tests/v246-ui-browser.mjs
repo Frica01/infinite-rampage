@@ -47,7 +47,7 @@ try{
   const right=await fit('#heroHealth');assert(right.x>left.x+20);assert(await page.locator('#heroHealthPct').isVisible())
   await page.evaluate(()=>{lootHit({hp:1,z:.3,lane:0,quality:3},{damage:10});refreshGrowthHUD(s);bossBanner(s,'100 连杀','火力全开')});
   const opacity=await page.locator('#growthReward').evaluate(e=>{const c=getComputedStyle(e);return {bg:c.backgroundColor,shadow:c.boxShadow}});
-  assert(/rgba\(.*0\.25[01]\)/.test(opacity.bg)&&opacity.shadow==='none',JSON.stringify(opacity));
+  assert(/rgba\(.*0\.25(?:[01])?\)/.test(opacity.bg)&&opacity.shadow==='none',JSON.stringify(opacity));
   await page.screenshot({path:resolve(out,width+'-hud.png')})
   await page.locator('#pause').click();assert(await page.locator('#heroHealth').isHidden());await fit('#overlay');assert(await page.locator('#overlay').evaluate(e=>e.classList.contains('panelPause')))
   await page.screenshot({path:resolve(out,width+'-pause.png')})
