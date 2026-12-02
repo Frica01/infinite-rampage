@@ -152,3 +152,7 @@ button:disabled{cursor:not-allowed;opacity:.55}
 #heroHealth #hp{display:block;height:100%;border-radius:999px;transition:none}
 #heroHealthPct{font-size:10px;font-weight:850;color:#ffd1d7;line-height:1.1;text-shadow:0 1px 3px #101827,0 0 4px #101827}
 @media(max-width:360px){#hud .combatHud{padding:4px 5px}#hud .combatHud #pause{width:34px;height:34px;min-width:34px;min-height:34px}#hud #formation,#hudDetailsToggle{padding:3px 5px;font-size:10px}#hud .tacticalLine{font-size:10px}#hud .combatHud #stage{max-width:82px}}
+
+/* V2.5.2: rewards float above the action without an opaque card. */
+#hud .battleToast #growthReward{background:#14273740;border:1px solid #c2dfed22;border-left:0;border-radius:9px;padding:5px 8px;box-shadow:none;text-shadow:0 1px 3px #08131e,0 0 5px #08131e;max-width:100%;width:fit-content;margin:0 auto 3px}
+#hud .battleToast #notice{font-size:12px;font-weight:750;text-shadow:0 1px 3px #08131e,0 0 5px #08131e}

@@ -18,12 +18,19 @@ const results=[]
 try{
  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--disable-webgl']})
  for(const [width,height] of [[320,568],[390,844],[1280,720]]){
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,reducedMotion:'reduce'}),errors=[]
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:width===390?2:1,reducedMotion:'reduce'}),errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto('http://127.0.0.1:'+server.address().port)
   await page.waitForFunction(()=>document.querySelectorAll('#characters button').length===4)
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('#characters img')).every(i=>i.complete&&i.naturalWidth>0))
   const fit=async sel=>{const r=await page.locator(sel).evaluate(e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,scroll:e.scrollWidth,client:e.clientWidth}});assert(r.x>=-1&&r.x+r.w<=width+1&&r.y>=-1&&r.y+r.h<=height+1,sel+' '+JSON.stringify(r));assert(r.scroll<=r.client+2,sel+' horizontal overflow '+JSON.stringify(r));return r}
+  if(width===390){
+    for(const [preset,scale] of [['low',.75],['medium',1.5],['high',2]]){
+      await page.locator('#qualitySetting').selectOption(preset);
+      assert.equal(await page.locator('#game').evaluate(e=>e.width),Math.floor(width*scale));
+    }
+    await page.locator('#qualitySetting').selectOption('medium');
+  }
   await fit('#menu');await page.screenshot({path:resolve(out,width+'-lobby.png')})
   await page.locator('#characters button').nth(3).click();assert.equal(await page.locator('#heroName').textContent(),'机甲战士')
   await page.locator('#endless').click();await page.waitForFunction(()=>phase==='play'&&s.t>.1)
@@ -38,6 +45,9 @@ try{
   await page.evaluate(()=>{s.lane=s.x=1})
   await page.waitForFunction(()=>{const r=document.getElementById('heroHealth').getBoundingClientRect();return r.x+r.width/2>innerWidth*.54})
   const right=await fit('#heroHealth');assert(right.x>left.x+20);assert(await page.locator('#heroHealthPct').isVisible())
+  await page.evaluate(()=>{lootHit({hp:1,z:.3,lane:0,quality:3},{damage:10});refreshGrowthHUD(s);bossBanner(s,'100 连杀','火力全开')});
+  const opacity=await page.locator('#growthReward').evaluate(e=>{const c=getComputedStyle(e);return {bg:c.backgroundColor,shadow:c.boxShadow}});
+  assert(/rgba\(.*0\.25[01]\)/.test(opacity.bg)&&opacity.shadow==='none',JSON.stringify(opacity));
   await page.screenshot({path:resolve(out,width+'-hud.png')})
   await page.locator('#pause').click();assert(await page.locator('#heroHealth').isHidden());await fit('#overlay');assert(await page.locator('#overlay').evaluate(e=>e.classList.contains('panelPause')))
   await page.screenshot({path:resolve(out,width+'-pause.png')})
