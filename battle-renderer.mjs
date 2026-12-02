@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { allowBloom, bodyPoseTargets, advanceEnemyGait, squadGait, hitPulse } from './cartoon-style.mjs'
+import { allowBloom, bodyPoseTargets, advanceEnemyGait, squadGait, hitPulse, chibiMotion, chibiDeathTilt } from './cartoon-style.mjs'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
@@ -175,7 +175,7 @@ export function createBattleRenderer(canvas, adapters) {
     }
     const stopped = enemy.nest || (enemy.boss && enemy.z <= (enemy.fixed ? .521 : .231))
     const motion = dead ? (actor.hasDeath?'death':'idle') : dashing ? 'run' : (enemy.cast || enemy.rangedCast || winding) ? 'idle' : attacking ? 'attack' : time < actor.hitAnimationUntil ? 'hit'
-      : stopped || !gait.moving ? 'idle' : enemy.kind === 6 ? 'crawl' : fast ? 'run' : 'walk'
+      : !enemy.boss && enemy.kind===3 ? (gait.moving?'fly':'hover') : stopped || !gait.moving ? 'idle' : enemy.kind === 6 ? 'crawl' : fast ? 'run' : 'walk'
     actor.recoilDepth = T.MathUtils.damp(actor.recoilDepth, dead ? 0 : Math.max(0, reaction) * (enemy.boss ? .0018 : .0045), 18, timing.dt)
     const visualDepth = enemy.z + actor.recoilDepth
     const hover = [3, 4, 5].includes(enemy.kind) && !enemy.boss && !dead
@@ -189,7 +189,7 @@ export function createBattleRenderer(canvas, adapters) {
       actor.yaw = actor.start ? heading : T.MathUtils.lerp(actor.yaw, heading, 1 - Math.exp(-timing.dt * 8))
     }
     // 没有死亡骨骼动作的怪物向后仰倒（远离镜头），不要朝镜头正面扑倒。
-    actor.root.rotation.set(dead && !actor.hasDeath ? -Math.min(Math.PI / 2, age * 4) : dead || attacking || dashing ? 0 : -reaction * (enemy.boss ? .035 : .10), actor.yaw, 0)
+    actor.root.rotation.set(dead && !actor.hasDeath ? chibiDeathTilt(age) : dead || attacking || dashing ? 0 : -reaction * (enemy.boss ? .035 : .10), actor.yaw, 0)
     let color = enemy.themeColor || '#ffffff'
     if (enemy.combatPhase >= 3) color = enemy.variant === 1 ? '#87d9ff' : '#ff9578'
     if (enemy.slow > 0) color = '#a0e2ff'
@@ -200,26 +200,21 @@ export function createBattleRenderer(canvas, adapters) {
       if (shieldFlash > .15) color = '#a9e8ff'
       if (reaction > .10) color = '#ffd2a0'
     }
-    actor.color(color, dead || enemy.nest ? 0 : .26)
+    actor.color(color, dead || enemy.nest ? 0 : (color==='#ffffff'?.14:.26))
     actor.animationLag += timing.dt
     const interval = !enemy.boss && !dead ? (enemy.z > 1 ? (pressure < .83 ? .25 : .18) : enemy.z > .72 ? (pressure < .83 ? .15 : .10) : enemy.z > .40 ? .05 : pressure < .83 ? .033 : 0) : 0
     const distant = !enemy.boss && !dead && !enemy.rangedCast && !winding && !dashing && enemy.z > .72
     // Spread expensive far skeleton updates across frames, rather than updating an entire wave at once.
     const budget = pressure < .83 ? 12 : 24
     const due = actor.animationLag >= interval || dead || enemy.cast || enemy.rangedCast || winding || dashing || (!distant && actor.lastMotion!==motion)
-    const speed = motion==='idle' ? 1 : dashing ? T.MathUtils.clamp((enemy.walkSpeed??1.8)/3.2,.28,1.65) : Math.max(.10,gait.rate)
+    const speed = motion==='idle' || motion==='hover' ? 1 : dashing ? T.MathUtils.clamp((enemy.walkSpeed??1.8)/3.2,.28,1.65) : Math.max(.10,gait.rate)
     actor.phase = gait.phase
     const cast=enemy.cast??enemy.rangedCast??(winding?enemy.melee:null)
     const charge = cast ? 1-Math.max(0,cast.left/cast.total) : 0
     const release = dead ? 0 : enemy.impact ? Math.max(0,Math.min(1,enemy.impact.left/.3)) : (enemy.kind===3||enemy.kind===6) ? Math.max(0,1-(time-(enemy.lastAttack??-100))/.25) : 0
     const target=bodyPoseTargets(motion,actor.phase,charge,release,dashing,dead,actor.poseTarget)
-    // Short rounded poses reinforce real attack states, without moving the gameplay hitbox.
-    if(!dead&&!enemy.boss&&!enemy.nest){
-      if(winding){target.squash*=.90;target.pitch-=.10*charge}
-      else if(enemy.rangedCast){target.squash*=1+.075*charge;target.pitch-=.06*charge}
-      else if(enemy.kind===4&&gait.moving){target.squash*=1+.065*Math.sin(gait.phase*2*Math.PI)}
-      else if(enemy.kind===10){target.lift+=.045*Math.sin(time*3+gait.seed*6)}
-    }
+    chibiMotion(target,enemy.kind,gait.moving,gait.phase,charge,release,winding,Boolean(enemy.rangedCast),dead,enemy.boss,enemy.nest)
+    if(!dead&&!enemy.boss&&!enemy.nest&&enemy.kind===10)target.lift+=.045*Math.sin(time*3+gait.seed*6)
     // Tiny visual compression, never override attack anticipation or move collision bounds.
     if(!dead&&!attacking&&!dashing&&!enemy.nest){target.pitch+=reaction*(enemy.boss?.018:.055);target.squash-=reaction*(enemy.boss?.01:.035)}
     const { position, rotation, scale } = actor.pose
@@ -228,6 +223,7 @@ export function createBattleRenderer(canvas, adapters) {
     rotation.z=T.MathUtils.damp(rotation.z,target.roll,13,poseDt)
     position.y=T.MathUtils.damp(position.y,target.lift,14,poseDt)
     scale.y=T.MathUtils.damp(scale.y,target.squash,14,poseDt)
+    scale.x=scale.z=T.MathUtils.damp(scale.x,target.width,14,poseDt)
     if (actor.start || (timing.dt > 0 && due && (!distant || distantAnimationUpdates < budget || actor.animationLag > .5))) {
       if (distant) distantAnimationUpdates++
       actor.animate(motion, actor.start && dead ? Math.max(0, age) : Math.max(0,actor.animationLag), dead || attacking || stopped ? 1 : speed,

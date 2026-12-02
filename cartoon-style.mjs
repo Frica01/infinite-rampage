@@ -100,3 +100,21 @@ export function hitPulse(age, strength=.5) {
   const t=age/.16;
   return (1-t*t*(3-2*t))*Math.max(0,Math.min(1,strength));
 }
+
+// Chibi motion accents are visual only; reuse the actor's scratch pose object.
+export function chibiMotion(target,kind,moving,phase,charge,release,winding,ranged,dead,boss,nest){
+  if(!dead&&!boss&&!nest){
+    const stride=Math.sin(phase*Math.PI*2);
+    if(winding){target.squash*=1-.14*charge;target.pitch-=.10*charge;}
+    else if(ranged){target.squash*=1+.075*charge;target.pitch-=.06*charge;}
+    else if(kind===4&&moving){target.squash*=1+.10*stride;target.lift+=Math.max(0,stride)*.04;}
+    else if(kind===1&&moving){target.pitch+=.045;target.roll*=.65;}
+    else if(kind===2||kind===9){target.roll*=.55;target.lift*=.75;}
+    if(release>0&&(kind===3||kind===6))target.squash*=1-.035*release;
+  }
+  // Counterbalance vertical squash without enlarging silhouettes excessively.
+  target.squash=Math.max(.82,Math.min(1.16,target.squash));
+  target.width=dead||boss||nest?1:Math.max(.95,Math.min(1.08,1/Math.sqrt(target.squash)));
+  return target;
+}
+export function chibiDeathTilt(age){const t=Math.max(0,Math.min(1,age/.48));return t===0?0:-Math.PI*.5*t*t*(3-2*t);}

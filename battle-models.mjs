@@ -62,6 +62,8 @@ const barrelPitchAxis = new Vector3(1, 0, 0)
 const aimWorld = new Quaternion(), aimLocal = new Quaternion(), recoilAxis = new Vector3()
 const clipNames = {
   idle: ['Idle', 'Flying_Idle'],
+  hover: ['Flying_Idle', 'Idle'],
+  fly: ['Fast_Flying', 'Run', 'Flying_Idle'],
   run: ['Run', 'Fast_Flying', 'Walk'],
   armed: ['Run_Gun', 'Run', 'Walk'],
   armedWalk: ['Walk_Gun', 'Walk'],
@@ -133,7 +135,7 @@ export function createModelActor(key, animated = true) {
       if (clip) {
         const next = mixer.clipAction(clip)
         if (next !== active) {
-          const locomotion = /^(armed|armedWalk|armedStrafe|walk|run|crawl)$/
+          const locomotion = /^(armed|armedWalk|armedStrafe|walk|run|crawl|fly)$/
           const inheritedPhase = active && locomotion.test(activeName) && locomotion.test(name)
             ? (active.time / Math.max(.001,active.getClip().duration)) % 1 : phase
           const rejoining=blending.has(next) && next.getEffectiveWeight()>.001 && locomotion.test(name)
@@ -200,7 +202,8 @@ export function createFarModelBatch(key, scene, capacity = 180) {
   if (!asset) return null
   const model = clone(asset.frame), dummy = new Object3D(), tint = new Color(), point = new Vector3()
   const mixer = asset.animations.length ? new AnimationMixer(model) : null
-  const clip = ['Walk', 'Run', 'Fast_Flying', 'Flying_Idle', 'Crawl', 'Idle'].map(name => asset.animations.find(a => a.name === name)).find(Boolean)
+  const order=key==='ChibiEnemy3'?['Fast_Flying','Flying_Idle','Run','Idle']:['Walk','Run','Fast_Flying','Flying_Idle','Crawl','Idle']
+  const clip = order.map(name => asset.animations.find(a => a.name === name)).find(Boolean)
   if (mixer && clip) mixer.clipAction(clip).play()
   const poses = [[], []]
   try {
