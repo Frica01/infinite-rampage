@@ -787,7 +787,8 @@ function staggerArrival(a,lane,z,kind,d){
   const t=(e.z-breachZ)/arrivalSpeed(a,e.kind,d,e.speedBoost||1);if(Math.abs(t-initial)<2.5)others.push(t);
  }
  others.sort((x,y)=>x-y);
- for(const t of others)if(Math.abs(t-eta)<.65)eta=t+.65;
+ const gap=a.mode==='campaign'&&a.campaignStage>=4&&a.wave>=3&&d.surge&&!d.rest?.43:.65;
+ for(const t of others)if(Math.abs(t-eta)<gap)eta=t+gap;
  return Math.min(1.65,z+Math.min(.14,Math.max(0,eta-initial)*speed));
 }
 function flankLane(a,kind,lanes,defaultLane,index){
