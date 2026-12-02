@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
-const roles=[{name:'键盘侠',icon:'⌨',damage:18,rate:5,hp:110,color:'#58e8ca'},{name:'西装暴徒',icon:'✦',damage:32,rate:2.9,hp:130,color:'#ffcf75'},{name:'修仙者',icon:'剑',damage:25,rate:3.6,hp:110,color:'#ac9cff'},{name:'机甲战士',icon:'▣',damage:13,rate:7,hp:160,color:'#73bfff'}];
+const roles=[{name:'键盘侠',icon:'⌨',damage:19,rate:5,hp:110,color:'#58e8ca'},{name:'西装暴徒',icon:'✦',damage:35,rate:3.1,hp:130,color:'#ffcf75'},{name:'修仙者',icon:'剑',damage:28,rate:3.8,hp:110,color:'#ac9cff'},{name:'机甲战士',icon:'▣',damage:13,rate:7,hp:160,color:'#73bfff'}];
 // Hero talents are run-local and independent of build selection.
 const heroTalents=[
  {name:'无限可能',desc:'第4、7、10…排优先提供稀有进化（低生命救援优先）'},
@@ -20,8 +20,8 @@ function heroTalentText(a,full=false){const t=heroTalents[a.role];if(!t)return '
  return '天赋 · '+t.name+' · '+status+(full?' / '+t.desc+(a.role===1||a.role===3?' · 本局触发 '+count+' 次':''):'');
 }
 const worlds=[['失控都市','#263d4d','#657e88','#293b48'],['霓虹禁区','#201939','#ad49cb','#293050'],['深渊炼狱','#3e201e','#ff7845','#4c2929'],['异星荒原','#243c38','#83e6a1','#364b45']];
-const buffs=[['攻击 +35%',s=>applyGrowth(s,'damage')],['攻速 +25%',s=>applyGrowth(s,'rate')],['弹道 +1',s=>s.shots++],['回复 35%',s=>s.hp=Math.min(s.maxHp,s.hp+s.maxHp*.35)],['生命上限 +25%',s=>s.maxHp*=1.25],['闪电链',s=>s.chain++],['爆炸强化',s=>s.blast++],['吸血 +3%',s=>s.leech+=.03],['净化诅咒',s=>{if(s.curse){s.damage/=.92;s.curse--}else if(s.vulnerability)s.vulnerability--}],['攻击 -20%',s=>s.damage*=.8],['生命 -20%',s=>s.hp*=.8],['暴击 +15%',s=>s.crit+=.15],['护甲 +15%',s=>s.armor=Math.min(.75,s.armor+.15)],['冰冻弹',s=>s.frost++],['稀有：弹道 +3',s=>s.shots+=3]];
-const weapons=[{name:'手枪',rate:1,damage:1,color:'#ffb45c',pierce:1},{name:'弓弩',rate:.8,damage:1.5,color:'#ffd66b',pierce:3},{name:'魔杖',rate:1.1,damage:1.3,color:'#c995ff',pierce:2},{name:'双枪',rate:1.6,damage:1.2,color:'#ff9848',pierce:1},{name:'霰弹枪',rate:.85,damage:2.8,color:'#ffce85',pierce:1},{name:'加特林',rate:2.4,damage:1.5,color:'#ff793c',pierce:2},{name:'冰霜法杖',rate:1.5,damage:2.5,color:'#70ddff',pierce:3},{name:'雷霆法杖',rate:1.7,damage:3,color:'#a5b7ff',pierce:4},{name:'激光炮',rate:2,damage:4,color:'#70ffca',pierce:6}];
+const buffs=[['攻击 +35%',s=>applyGrowth(s,'damage')],['攻速 +25%',s=>applyGrowth(s,'rate')],['弹道 +1',s=>s.shots++],['回复 35%',s=>s.hp=Math.min(s.maxHp,s.hp+s.maxHp*.35)],['生命上限 +25%',s=>{const gain=s.maxHp*.25;s.maxHp+=gain;s.hp=Math.min(s.maxHp,s.hp+gain)}],['闪电链',s=>s.chain++],['爆炸强化',s=>s.blast++],['吸血 +3%',s=>s.leech+=.03],['净化诅咒',s=>{if(s.curse){s.damage/=.92;s.curse--}else if(s.vulnerability)s.vulnerability--}],['攻击 -20%',s=>s.damage*=.8],['生命 -20%',s=>s.hp*=.8],['暴击 +15%',s=>s.crit+=.15],['护甲 +15%',s=>s.armor=Math.min(.75,s.armor+.15)],['冰冻弹',s=>s.frost++],['稀有：弹道 +3',s=>s.shots+=3]];
+const weapons=[{name:'手枪',rate:1,damage:1,color:'#ffb45c',pierce:1},{name:'弓弩',rate:.9,damage:1.65,color:'#ffd66b',pierce:3},{name:'魔杖',rate:1.2,damage:1.45,color:'#c995ff',pierce:2},{name:'双枪',rate:1.6,damage:1.35,color:'#ff9848',pierce:1},{name:'霰弹枪',rate:.9,damage:3,color:'#ffce85',pierce:1},{name:'加特林',rate:2.4,damage:1.5,color:'#ff793c',pierce:2},{name:'冰霜法杖',rate:1.5,damage:2.5,color:'#70ddff',pierce:3},{name:'雷霆法杖',rate:1.7,damage:3,color:'#a5b7ff',pierce:4},{name:'激光炮',rate:2,damage:3.8,color:'#70ffca',pierce:6}];
 const units=[{name:'枪械兵',weapon:null,mult:1,rate:1,color:'#65b9ee'},{name:'弓弩兵',weapon:1,mult:1.3,rate:.8,color:'#80d49b'},{name:'魔法师',weapon:2,mult:1.5,rate:1,color:'#b69aff'},{name:'重装兵',weapon:5,mult:2,rate:1.3,color:'#e8ac60'},{name:'坦克',weapon:4,mult:6,rate:.55,color:'#90a77e'},{name:'战争机甲',weapon:8,mult:10,rate:1.2,color:'#e87898'}];
 // One wounded front unit per class; remaining members have full individual HP.
 const unitHealth=[65,85,75,150,330,500,90,220];
@@ -169,7 +169,7 @@ function vehiclePower(a,i){return i===4&&a.army[4]>=3?1.6:i===5&&a.army[5]>=3?1.
 function mutateEnemy(e,type){if(e.boss||e.nest||e.small||e.mutation)return false;e.mutation=type;if(type==='巨型'){e.hp*=2.5;e.max*=2.5;e.hitWidth=.58}else if(type==='狂暴'){e.speedBoost=1.55}else if(type==='晶化'){e.shield=(e.shield||0)+e.max*.6;e.shieldMax=e.shield}return true}
 function updateUltimate(a,dt){let kind=ultimateKind(a);if(!kind)return;a.ultimateWait=Math.max(0,(a.ultimateWait??4)-dt);if(a.ultimateWait>0)return;let targets=a.enemies.filter(e=>!e.dead&&Math.abs(e.lane-a.x)<(e.hitWidth??.65)).sort((x,y)=>x.z-y.z);if(!targets.length)return;let target=targets[0],power=armyDps(a)*(kind==='orbital'?1.8:1.25),radius=kind==='orbital'?.2:.28;let victims=a.enemies.filter(e=>!e.dead&&Math.abs(e.z-target.z)<radius&&Math.abs(e.lane-target.lane)<(kind==='orbital'?1.1:1.7)).slice(0,24);a.ultimateWait=kind==='orbital'?8:6;a.ultimateFlash={kind,lane:target.lane,z:target.z,until:a.t+.65};for(let e of victims){damage(e,power);if(kind==='void'&&!e.dead)e.slow=2}burst(target.lane,target.z,kind==='orbital'?'#8affee':'#bb85ff',28);announce(kind==='orbital'?'轨道歼灭炮！':'虚空黑洞！')}
 function drawUltimate(P){let f=s?.ultimateFlash;if(!f||f.until<=s.t)return;let p=P(f.lane,f.z),r=Math.max(16,85*p.k),alpha=(f.until-s.t)/.65;ctx.save();ctx.globalAlpha=alpha;let c=f.kind==='orbital'?'#8affee':'#bb85ff';ctx.strokeStyle=c;ctx.lineWidth=4;for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(p.x,p.y,r*(1+i*.35),r*.38*(1+i*.35),0,0,Math.PI*2);ctx.stroke()}if(f.kind==='orbital'){ctx.fillStyle='#baffee88';ctx.fillRect(p.x-r*.22,0,r*.44,p.y);ctx.fillStyle='#ffffff';ctx.fillRect(p.x-3,0,6,p.y)}else{circle(p.x,p.y-r*.35,r*.42,'#24113c');ctx.strokeStyle='#d8b5ff';ctx.beginPath();ctx.arc(p.x,p.y-r*.35,r*.5,s.t*9,s.t*9+4.8);ctx.stroke()}ctx.restore()}
-function armyDps(a){return a.army.reduce((sum,n,i)=>{let u=units[i],w=weapons[u.weapon??a.weapon];return sum+n*u.mult*w.damage*synergy(a,i)*vehiclePower(a,i)*Math.min(30,a.rate*w.rate*u.rate*eventRate(a))},0)*a.damage*buildDirect(a)*heroFirePower(a)*formation(a).attack*worldAttack(a)*a.shots*(1+.12*a.weaponLevel)*qualities[a.quality][1]}
+function armyDps(a){return a.army.reduce((sum,n,i)=>{let u=units[i],w=weapons[u.weapon??a.weapon];return sum+n*u.mult*w.damage*synergy(a,i)*vehiclePower(a,i)*Math.min(30,a.rate*w.rate*u.rate*eventRate(a))},0)*a.damage*buildDirect(a)*buildArmyPower(a)*heroFirePower(a)*formation(a).attack*worldAttack(a)*a.shots*(1+.12*a.weaponLevel)*qualities[a.quality][1]}
 const negative=new Set([9,10]);
 function addBuff(name,fn,bad=false){const id=buffs.length;if(bad)negative.add(id);buffs.push([name,fn]);return id}
 const supportGates=new Set([
@@ -207,8 +207,8 @@ const riskRoutes=new Map([...riskGates].map((id,i)=>[id,i===2?3:0]));
 const buildRoutes=[
  {name:'极限火力',short:'火力',color:'#ffd36a',gates:['攻击 +35%','攻速 +25%','弹道 +1','暴击 +15%','稀有：弹道 +3','武器进阶'],perks:['直射伤害 +12%','直射伤害 +25%']},
  {name:'雷霆连锁',short:'雷霆',color:'#bfadff',gates:['闪电链','雷电弹','爆炸强化'],perks:['连锁/爆炸附伤 +15%（受原上限限制）','连锁/爆炸附伤 +30%（受原上限限制）']},
- {name:'绝对零度',short:'冰霜',color:'#8ee5ff',gates:['冰冻弹','冰霜弹'],perks:['直击附带2秒减速','直击附带2.5秒减速']},
- {name:'军团统帅',short:'军团',color:'#83e6b5',gates:[],perks:['支援光幕额外枪械兵 +1','支援光幕额外枪械兵 +2']},
+ {name:'绝对零度',short:'冰霜',color:'#8ee5ff',gates:['冰冻弹','冰霜弹'],perks:['直击减速2秒；已减速非固定首领目标的直击伤害 +10%','直击减速2.5秒；已减速非固定首领目标的直击伤害 +18%']},
+ {name:'军团统帅',short:'军团',color:'#83e6b5',gates:[],perks:['支援光幕额外枪械兵 +1；实际援军在场全军伤害 +12%','支援光幕额外枪械兵 +2；实际援军在场全军伤害 +22%']},
  {name:'不灭堡垒',short:'堡垒',color:'#78d5c9',gates:['生命上限 +25%','护甲 +15%','吸血 +3%','回复 35%'],perks:['实际战斗承伤 -10%','实际战斗承伤 -20%']},
  {name:'虚空湮灭',short:'虚空',color:'#d4a2ff',gates:['火焰弹','武器等级 +1'],perks:['直击触发虚空脉冲：40%伤害、最多4敌、冷却4秒','直击触发虚空脉冲：60%伤害、最多6敌、冷却3秒']}
 ];
@@ -249,7 +249,7 @@ function mysteryKill(a,e){const t=a.mysteryTrial;if(!t||t.status!=='active'||e.b
 function startHiddenBoss(a){
  if(!a.hiddenAccepted||a.hiddenStarted)return false;
  a.hiddenStarted=true;enemy(true,8,0,1.02,false,true,false);const e=a.enemies.at(-1);
- e.hiddenBoss=true;e.theme='sentinel';e.themeName='秘境守望者';e.themeColor='#d4a2ff';e.variant=1;e.hp=e.max*=.75;e.siegeGuard={at:null,budget:0};e.skillTimer=1.5;
+ e.hiddenBoss=true;e.theme='sentinel';e.themeName='秘境守望者';e.themeColor='#d4a2ff';e.variant=1;e.hp=e.max*=.90;e.siegeGuard={at:null,budget:0};e.skillTimer=1.5;
  bossBanner(a,'秘境守望者','隐藏首领降临 · 战场封锁');announce('命运之门开启 · 击破秘境守望者');return true;
 }
 const isSupportBuildGate=id=>supportGates.has(id)||riskRoutes.get(id)===3;
@@ -257,7 +257,9 @@ const buildGateRoute=buffs.map(([name],id)=>rareEvolutionGates.get(id)??riskRout
 const buildGatePools=buildRoutes.map((_,i)=>buildGateRoute.flatMap((r,id)=>r===i&&!riskGates.has(id)&&!rareEvolutionGates.has(id)?[id]:[]));
 function buildRank(a,i){const n=a.buildPoints?.[i]||0;return n>=4?2:n>=2?1:0}
 function buildDirect(a){const rank=buildRank(a,0);return rank===2?1.25:rank===1?1.12:1}
+function buildArmyPower(a){const rank=buildRank(a,3);return a.team>1?(rank===2?1.22:rank===1?1.12:1):1}
 function buildChain(a){const rank=buildRank(a,1);return rank===2?1.30:rank===1?1.15:1}
+function buildFrostPower(a,e){const rank=buildRank(a,2);return e.slow>0&&!e.fixed?(rank===2?1.18:rank===1?1.10:1):1}
 function buildSlow(a,b){const rank=buildRank(a,2);return rank?1.5+rank*.5:b.element==='ice'||b.weapon===6?1.5:0}
 // Cross-build evolutions: one completed route and one awakened route. All are run-local.
 const fusionRecipes=[
@@ -475,7 +477,7 @@ function campaignEnemyMultiplier(a,boss=false){
  if(a.mode!=='campaign')return 1;
  const target=campaignStages[a.campaignStage].hp;
  const late=a.campaignStage>=4;
- const ramp=boss||a.wave>=3?1:a.wave===2?(late?.60:.75):(late?.28:.45);
+ const ramp=boss||a.wave>=3?1:a.wave===2?(late?.50:.70):(late?.22:.40);
  return (1+(target-1)*ramp)*(a.eliteChallenge?1.25:1);
 }
 function campaignKind(a){if(a.mode!=='campaign'||a.t-a.lockedTime<12)return null;const p=campaignTactics[a.campaignStage],types=p.types??campaignStages[a.campaignStage].types;return types&&Math.random()<(a.wave>=3?p.bias:.35)?types[Math.floor(Math.random()*types.length)]:null}
@@ -740,6 +742,7 @@ function meleeMotion(a,e,dt){
  if(m.state==='recover'){m.left-=dt;if(m.left>1e-9)return 0;m.state='spent';}
  return 1;
 }
+function breachLoss(a,e){const heavy=e.elite||e.kind===2||e.kind===9;return a.mode==='campaign'&&!a.eliteChallenge?(e.nest?36:heavy?28:16):(e.nest?40:heavy?35:20)}
 function contactDamage(a,e){return (1-a.armor)*(1+.08*(a.vulnerability||0))*Math.min(a.maxHp*.35,10*Math.pow(1.09,a.wave-1)*(e.elite?1.5:1))}
 function resolveMelee(a,e){
  const m=e.melee;if(e.dead||m?.state!=='dash'||e.z>.115)return false;
@@ -788,10 +791,11 @@ function bossSiegeDamage(a,e,n,lane=null){
  const core=e.parts?.armor.hp===0&&Number.isFinite(lane)&&Math.abs(lane-e.parts.coreLane)<.48;
  const refill=Math.max(e.exposedUntil>a.t?.22:.15,core?.24:0);
  g.budget=Math.min(e.max*.15,g.budget+elapsed*e.max*refill);
- // A separate shared reserve converts 12% of excess output, bounded at 5% HP/s.
+ // A shared reserve converts 12% of excess (core 20%), bounded at 5% HP/s (core 8%).
  // No initial reserve and no per-hit refill: a burst cannot bypass entry protection.
- g.overflow=Math.min(e.max*.05,(g.overflow||0)+elapsed*e.max*.05);
- const base=Math.min(n,g.budget),extra=Math.min((n-base)*.12,g.overflow);
+ const overflowRate=core?.08:.05;
+ g.overflow=Math.min(e.max*overflowRate,(g.overflow||0)+elapsed*e.max*overflowRate);
+ const base=Math.min(n,g.budget),extra=Math.min((n-base)*(core?.20:.12),g.overflow);
  g.budget=Math.max(0,g.budget-base);g.overflow=Math.max(0,g.overflow-extra);
  if(base+extra<n)g.blockedAt=a.t;
  return base+extra;
@@ -834,7 +838,7 @@ if(s.wave>=2&&s.bossWave!==s.wave&&!locked){s.bossWave=s.wave;let fixed=s.wave%5
 for(let o of s.loot)o.z-=locked?0:dt*roadSpeed/48;compactLive(s.loot,o=>!o.dead&&o.z>.045);
 if(!s.gates.length&&s.gate<=0){const row=s.gateRows||0,timing=gateTiming(s,locked,row);s.gates.push({z:timing.z,ids:evolutionGateIds(s),born:s.t,reveal:0,row});s.gate=timing.rest;s.gateRows=row+1}
 for(let g of s.gates){if(g.born==null){g.born=s.t-2;g.reveal=1}g.reveal=Math.min(1,Math.max(0,(s.t-g.born)/1.15));g.z-=dt*gateFlowSpeed;if(g.z<=.060000001&&!g.used){g.used=true;s.gate=gateTiming(s,locked,g.row??openingGateRows).rest;s.firstGateAt??=s.t;const gateLane=Math.max(-1,Math.min(1,Math.round(s.x)));let id=g.ids[gateLane+1];const title=gateTitle(id);buffs[id][1](s);const evolution=applyBuildGate(s,id);portalFlash(gateLane,.06,s.t,gateColor(id),false);sound(negative.has(id)?'hurt':'gate');syncArmy(s);announce(evolution||title.replace(' / ',' · '));if(!s.fusion&&heroFusionReady(s)){s.fusion=true;if(s.role===2)s.talentCount++;announce(evolution.startsWith('融合觉醒')?evolution+' · 雷霆爆破':'技能进化：雷霆爆破！')}burst(gateLane,.06,gateColor(id),16)}}compactLive(s.gates,g=>g.z>-.05&&!g.used);
-for(let i=0;i<8;i++){s.timers[i]-=dt;if(!s.army[i]||s.timers[i]>0)continue;let u=units[i],wi=u.weapon??s.weapon,w=weapons[wi],rate=Math.min(30,s.rate*w.rate*u.rate*eventRate(s));s.timers[i]=Math.max(-dt,s.timers[i])+1/rate;(s.lastFire??=Array(8).fill(-100))[i]=s.t;sound(i===4?'tank':['shot','bow','magic','dual','scatter','gatling','frost','thunder','laser'][wi],s.x,.045);let count=Math.min(8,s.shots*Math.min(3,s.army[i])*(wi===4?3:1));const charged=heroCharge(s,i);for(let j=0;j<count;j++){let l=Math.max(-1.35,Math.min(1.35,s.x+(j-(count-1)/2)*.03));if(s.bullets.length<350){if(j===0)recordVisualShot(s,i,wi);s.bullets.push({lane:l,z:.07,weaponId:wi,overcharge:charged&&j===0,damage:s.damage*buildDirect(s)*heroFirePower(s)*(charged&&j===0?2.8:1)*formation(s).attack*worldAttack(s)*s.shots*s.army[i]*u.mult*w.damage*synergy(s,i)*vehiclePower(s,i)*(1+.12*s.weaponLevel)*qualities[s.quality][1]/count,weapon:wi,speed:i===4?.72:[.95,1.25,.75,1.1,.85,1.4,.8,1.7,2.6][wi],element:s.element??(i===2?'lightning':null),pierce:w.pierce+(charged&&j===0?1:0),unit:i,hit:new Set()})}}}
+for(let i=0;i<8;i++){s.timers[i]-=dt;if(!s.army[i]||s.timers[i]>0)continue;let u=units[i],wi=u.weapon??s.weapon,w=weapons[wi],rate=Math.min(30,s.rate*w.rate*u.rate*eventRate(s));s.timers[i]=Math.max(-dt,s.timers[i])+1/rate;(s.lastFire??=Array(8).fill(-100))[i]=s.t;sound(i===4?'tank':['shot','bow','magic','dual','scatter','gatling','frost','thunder','laser'][wi],s.x,.045);let count=Math.min(8,s.shots*Math.min(3,s.army[i])*(wi===4?3:1));const charged=heroCharge(s,i);for(let j=0;j<count;j++){let l=Math.max(-1.35,Math.min(1.35,s.x+(j-(count-1)/2)*.03));if(s.bullets.length<350){if(j===0)recordVisualShot(s,i,wi);s.bullets.push({lane:l,z:.07,weaponId:wi,overcharge:charged&&j===0,damage:s.damage*buildDirect(s)*buildArmyPower(s)*heroFirePower(s)*(charged&&j===0?2.8:1)*formation(s).attack*worldAttack(s)*s.shots*s.army[i]*u.mult*w.damage*synergy(s,i)*vehiclePower(s,i)*(1+.12*s.weaponLevel)*qualities[s.quality][1]/count,weapon:wi,speed:i===4?.72:[.95,1.25,.75,1.1,.85,1.4,.8,1.7,2.6][wi],element:s.element??(i===2?'lightning':null),pierce:w.pierce+(charged&&j===0?1:0),unit:i,hit:new Set()})}}}
 
 const squadFront=squadPredecessors(s.enemies);
 for(let ei=0,initialEnemies=s.enemies.length;ei<initialEnemies;ei++){const e=s.enemies[ei];if(e.dead)continue;if(e.targetLane!=null){let delta=e.targetLane-e.lane;e.lane+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.8)}if(e.boss&&(!e.fixed||e.z<=.520001))e.bossAge=(e.bossAge||0)+dt;if(e.kind===5&&s.wave>=6){e.feedTimer=(e.feedTimer??3)-dt;if(e.feedTimer<=0){e.feedTimer=3;let prey=s.enemies.find(o=>o!==e&&!o.dead&&!o.boss&&!o.nest&&!o.elite&&o.kind===0&&Math.abs(o.z-e.z)<.12&&Math.abs(o.lane-e.lane)<.4);if(prey&&(e.feeds||0)<4){prey.dead=true;e.feeds=(e.feeds||0)+1;let gain=e.max*.2;e.max+=gain;e.hp+=gain;burst(e.lane,e.z,'#bd78ff',12)}}}if(e.kind===9)shieldAllies(s,e,dt);if(e.kind===10){e.healTimer-=dt;if(e.healTimer<=0){e.healTimer=2.5;for(let o of s.enemies){if(o!==e&&!o.dead&&o.hp<o.max&&Math.abs(o.z-e.z)<.23&&(o.boss||Math.abs(o.lane-e.lane)<=1.05)){if((o.boss||campaignTactic(s)?.heal)&&s.t<(o.nextPriestHeal??0))continue;if(o.boss||campaignTactic(s)?.heal)o.nextPriestHeal=s.t+2.5;o.hp=Math.min(o.max,o.hp+o.max*(o.boss?.01:campaignTactic(s)?.heal??.07));if(effects.length<70)effects.push({a:e.lane,b:o.lane,z:e.z,z2:o.z,life:.3,heal:true})}}}}if(e.burn>0){e.burn-=dt;e.burnTick=(e.burnTick||0)+dt;if(e.burnTick>=.25){damage(e,e.burnDps*e.burnTick);e.burnTick=0;}if(e.dead)continue}e.slow-=dt;if(e.nest){e.shot-=dt;if(e.shot<=0&&e.z>.12){e.shot=1.5;enemy(false,0,e.lane,Math.max(.08,e.z-.05));enemy(false,1,e.lane,Math.max(.08,e.z-.02))}}const previousZ=e.z;const approach=e.fixed?(e.siegeGuard?.at===null ? .10 : .07):e.nest?0:e.boss?.035:(.040*d.speed)*worldRules[s.world].enemySpeed*kinds[e.kind].speed*(e.speedBoost||1)*(s.rageUntil>s.t?1.5:1);
@@ -861,7 +865,7 @@ for(const g of s.gates){let i=Math.round(b.lane)+1;if(i>=0&&i<3&&negative.has(g.
 for(const o of s.loot)if(!o.dead&&!b.hit?.has(o)&&Math.abs(o.lane-b.lane)<.45&&o.z>=old-.04&&o.z<=b.z+.04&&o.z<closest){closest=o.z;target=o;targetType='loot';}
 if(!targetType)break;
 if(targetType==='hostile'){b.hit.add(target);const power=counterPower(b.weapon,'bolt'),absorbed=Math.min(target.hp,b.damage*power);target.hp-=absorbed;b.damage=Math.max(0,b.damage-absorbed/power);if(target.hp<=0){target.dead=true;s.intercepts=(s.intercepts||0)+1;heroCounter(s);sound('intercept',target.lane,target.z);if(locked&&s.enemies.some(e=>e.fixed&&!e.dead&&e.z<=.520001)){s.bossIntercepts=(s.bossIntercepts||0)+1;if(s.bossIntercepts%6===0){for(const boss of s.enemies)bossWindow(s,boss,3);announce('连续拦截 · 首领虚弱 3秒')}}burst(target.lane,closest,'#80eaff',6);}if(b.damage<=0||--b.pierce<=0)b.dead=true;continue;}
-if(targetType==='gate'||targetType==='loot'){b.hit?.add(target);if(targetType==='gate')gateHit(target,Math.round(b.lane)+1,b);else lootHit(target,b);if(--b.pierce<=0)b.dead=true;continue}let e=targetType==='enemy'?target:null;if(e){b.hit?.add(e);const wasSlowed=fusionActive(s,1)&&e.slow>0;damage(e,b.damage,b.weapon,b.lane);if(b.unit===4){let remaining=12;for(const o of s.enemies){if(o!==e&&!o.dead&&Math.abs(o.z-e.z)<.12&&Math.abs(o.lane-e.lane)<1.2){damage(o,b.damage*.6);if(--remaining===0)break;}}if(effects.length<70)effects.push({a:e.lane,z:e.z,life:.28,ring:true});}if(b.element==='fire'){e.burn=2;e.burnDps=b.damage*.35*(1+s.flame*.2)}const slowTime=buildSlow(s,b);if(slowTime>0&&!e.dead)e.slow=Math.max(e.slow||0,slowTime);if(b.weapon===2&&b.unit!==4){let remaining=4;for(const o of s.enemies){if(o!==e&&!o.dead&&Math.abs(o.z-e.z)<.08&&Math.abs(o.lane-e.lane)<.65){damage(o,b.damage*.22);if(--remaining===0)break;}}}if(b.weapon===7){let o=s.enemies.find(o=>o!==e&&!o.dead&&Math.abs(o.z-e.z)<.16&&Math.abs(o.lane-e.lane)<1.5);if(o){damage(o,b.damage*.35);if(effects.length<70)effects.push({a:e.lane,b:o.lane,z:e.z,z2:o.z,life:.18,style:buildRank(s,1)?'thunder':undefined})}}if(s.chain||s.blast){let remaining=Math.min(8,s.chain+s.blast),chainHits=0;for(const o of s.enemies){if(o===e||o.dead||Math.abs(o.z-e.z)>=.18)continue;damage(o,b.damage*Math.min(3,.3*(s.chain+s.blast)*(s.fusion?2:1)*buildChain(s)));chainHits++;if(effects.length<70)effects.push({a:e.lane,b:o.lane,z:e.z,z2:o.z,life:.18,style:buildRank(s,1)?'thunder':undefined});if(--remaining<=0||phase==='end')break;}if(s.blast&&effects.length<70)effects.push({a:e.lane,z:e.z,life:.25,ring:true});if(chainHits)fusionOverclock(s)}if(wasSlowed)fusionIceStorm(s,e,b,wasSlowed);if(buildRank(s,5))buildVoidPulse(s,e,b);b.pierce--;if(b.pierce<=0)b.dead=true}
+if(targetType==='gate'||targetType==='loot'){b.hit?.add(target);if(targetType==='gate')gateHit(target,Math.round(b.lane)+1,b);else lootHit(target,b);if(--b.pierce<=0)b.dead=true;continue}let e=targetType==='enemy'?target:null;if(e){b.hit?.add(e);const wasSlowed=fusionActive(s,1)&&e.slow>0;damage(e,b.damage*buildFrostPower(s,e),b.weapon,b.lane);if(b.unit===4){let remaining=12;for(const o of s.enemies){if(o!==e&&!o.dead&&Math.abs(o.z-e.z)<.12&&Math.abs(o.lane-e.lane)<1.2){damage(o,b.damage*.6);if(--remaining===0)break;}}if(effects.length<70)effects.push({a:e.lane,z:e.z,life:.28,ring:true});}if(b.element==='fire'){e.burn=2;e.burnDps=b.damage*.35*(1+s.flame*.2)}const slowTime=buildSlow(s,b);if(slowTime>0&&!e.dead)e.slow=Math.max(e.slow||0,slowTime);if(b.weapon===2&&b.unit!==4){let remaining=4;for(const o of s.enemies){if(o!==e&&!o.dead&&Math.abs(o.z-e.z)<.08&&Math.abs(o.lane-e.lane)<.65){damage(o,b.damage*.22);if(--remaining===0)break;}}}if(b.weapon===7){let o=s.enemies.find(o=>o!==e&&!o.dead&&Math.abs(o.z-e.z)<.16&&Math.abs(o.lane-e.lane)<1.5);if(o){damage(o,b.damage*.35);if(effects.length<70)effects.push({a:e.lane,b:o.lane,z:e.z,z2:o.z,life:.18,style:buildRank(s,1)?'thunder':undefined})}}if(s.chain||s.blast){let remaining=Math.min(8,s.chain+s.blast),chainHits=0;for(const o of s.enemies){if(o===e||o.dead||Math.abs(o.z-e.z)>=.18)continue;damage(o,b.damage*Math.min(3,.3*(s.chain+s.blast)*(s.fusion?2:1)*buildChain(s)));chainHits++;if(effects.length<70)effects.push({a:e.lane,b:o.lane,z:e.z,z2:o.z,life:.18,style:buildRank(s,1)?'thunder':undefined});if(--remaining<=0||phase==='end')break;}if(s.blast&&effects.length<70)effects.push({a:e.lane,z:e.z,life:.25,ring:true});if(chainHits)fusionOverclock(s)}if(wasSlowed)fusionIceStorm(s,e,b,wasSlowed);if(buildRank(s,5))buildVoidPulse(s,e,b);b.pierce--;if(b.pierce<=0)b.dead=true}
 if(phase==='end')break;}}
 clearCollisionBins();
 if(phase==='play')updateUltimate(s,dt);
@@ -873,7 +877,7 @@ if(phase==='play')for(const e of s.enemies){if(e.dead||e.z>=breachZ)continue;
  if(!e.meleeContactResolved&&(Math.abs(e.lane-s.x)<.65||e.boss)){if(e.kind===5&&!e.boss&&s.wave>=8){s.parasiteUntil=Math.max(s.parasiteUntil||0,s.t+6);announce('寄生侵蚀 · 6秒')}hurtArmy(s,(1-s.armor)*(1+.08*(s.vulnerability||0))*(e.boss?s.maxHp*.55:Math.min(s.maxHp*.35,Math.max(e.kind===7?s.maxHp*.08:0,10*Math.pow(1.09,s.wave-1)*(e.elite?1.5:1)))));burst(s.x,.05,'#ff526a',14)}
  if(e.kind===7&&!e.boss&&effects.length<70)effects.push({a:e.lane,z:.06,life:.25,ring:true});
  e.dead=true;if(e.boss)continue;
- const loss=e.nest?40:e.elite||e.kind===2||e.kind===9?35:20;
+ const loss=breachLoss(s,e);
  s.defense=Math.max(0,s.defense-loss);s.breach={lane:e.lane,z:e.z,kind:e.kind,t:s.t};burst(e.lane,.06,'#ff526a',20);sound('hurt');announce('防线受损 −'+loss+'%');
  if(s.defense<=0){finish(false,'breach');break}
 }
@@ -972,7 +976,7 @@ function showPerformance(p){
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.4.0-beta.5',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.4.0-beta.6',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download='rampage-v24-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
