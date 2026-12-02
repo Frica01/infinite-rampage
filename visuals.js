@@ -274,9 +274,9 @@ function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning){
  const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#7950d3':e.themeColor||colors[0],dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
  const shape=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,Math.PI*2);ctx.fill()};
  ctx.save();ctx.translate(p.x,p.y);ctx.scale(r,r);shape(0,0,.95,.34,'#0005');
- const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;const life=lifePose(e,t,((t*(kind===1?1.5:.8)+e.z*2)%1),move>0,e.z>.85?'low':'medium');ctx.translate(0,bob-life.lift);ctx.rotate(life.roll);ctx.scale(1-life.squash*.4,1+life.squash);if(!warning&&!e.nest){const v=elasticImpact(t-(e.lastBodyHit??-100),e.hitStrength??.5)*(e.boss?.035:.17);ctx.scale(1+v*.55,1-v)}const fill=flash?feedback:base;
+ const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;const life=lifePose(e,t,((t*(kind===1?1.5:.8)+e.z*2)%1),move>0,e.z>.85?'low':'medium');ctx.translate(0,bob-life.lift);ctx.rotate(life.roll);ctx.scale(1-life.squash*.4,1+life.squash);if(!warning&&!e.nest){const v=elasticImpact(t-(e.lastBodyHit??-100),e.hitStrength??.5)*(e.boss?.035:.17);ctx.scale(1+v*.55,1-v)}const fill=flash?feedback:ecologyMark(e)?.[0]||base;
  if(e.nest){shape(0,-.68,.92,.68,dark);shape(0,-.83,.72,.43,accent);shape(0,-.55,.22,.22,fill);ctx.restore();return}
- const eyes=(y,w=.36)=>{const fierce=[0,1,2,7,8,9].includes(kind);for(const side of [-1,1]){shape(side*w,y,.20,fierce?.16:.24,kind===6?'#4c4265':'#fff4db');shape(side*w,y+.015,.092,fierce?.085:.13,kind===6?accent:'#26394c');shape(side*w-.025,y-.025,.032,.035,'#fff');if(fierce){ctx.save();ctx.translate(side*w,y-.15);ctx.rotate(side*.28);shape(0,0,.23,.05,dark);ctx.restore()}else if([4,5,10].includes(kind))shape(side*w*1.48,y+.19,.09,.04,'#f7a6af')}};
+ const eyes=(y,w=.36)=>{const fierce=[0,1,2,7,8,9].includes(kind),blink=!warning&&((t+e.z*3+kind*.37)%4.3)<.10,openness=blink?.16:warning?1.18:1;for(const side of [-1,1]){shape(side*w,y,.20,(fierce?.16:.24)*openness,kind===6?'#4c4265':'#fff4db');shape(side*w,y+.015,.092,(fierce?.085:.13)*openness,kind===6?accent:'#26394c');if(!blink)shape(side*w-.025,y-.025,.032,.035,'#fff');if(fierce){ctx.save();ctx.translate(side*w,y-.15);ctx.rotate(side*.28);shape(0,0,.23,.05,dark);ctx.restore()}else if([4,5,10].includes(kind))shape(side*w*1.48,y+.19,.09,.04,'#f7a6af')}};
  if(kind===4){shape(0,-.83,1.04,.94,fill);shape(0,-.47,.63,.32,accent);eyes(-1.08);shape(0,-.85,.16,.06,dark)}
  else if(kind===3){shape(0,-1.12,.95,.71,fill);for(const side of [-1,1]){shape(side*.97,-1.1,.45,.25,dark);shape(side*.97,-1.28,.34,.095,accent)}shape(0,-1.15,.66,.32,dark);shape(0,-1.15,.27,.22,accent);shape(0,-.43,.30,.16,accent)}
  else if(kind===1){for(const side of [-1,1])shape(side*.5,-.19+side*life.stride*.15,.22,.32,dark);shape(0,-.77,.99,.61,fill);shape(0,-1.35,.70,.62,fill);for(const side of [-1,1])shape(side*.53,-1.87,.22,.40,dark);eyes(-1.45,.29);shape(0,-1.11,.42,.22,accent);shape(0,-1.2,.16,.09,dark);for(const side of [-1,1])shape(side*.15,-1.01,.055,.075,'#fff4db')}
@@ -510,4 +510,62 @@ function drawWorldChestMark(ctx,p,index,color,scale=1){
  else if(index===2){ctx.moveTo(x-3*k,y+3*k);ctx.lineTo(x,y-4*k);ctx.lineTo(x+3*k,y+3*k)}
  else{ctx.moveTo(x,y-4*k);ctx.lineTo(x+4*k,y);ctx.lineTo(x,y+4*k);ctx.lineTo(x-4*k,y);ctx.closePath()}
  ctx.stroke();ctx.restore();
+}
+
+
+// V2.4.9: bounded ecology sidecar. Links describe real actions, not speculative buffs.
+const ecologyRuns=new WeakMap();
+function recordEcology(a,source,target,kind){
+ let list=ecologyRuns.get(a);if(!list){list=[];ecologyRuns.set(a,list)}
+ if(list.length>=24)list.shift();
+ list.push({at:a.t,source,target,kind});
+}
+function ecologyMark(e){
+ if(e.boss||e.nest||e.small)return null;
+ return e.rareHunt?['#e6a4ff','hunt']:e.mutation==='晶化'?['#86e9ff','crystal']:e.mutation==='狂暴'?['#ff9a83','rage']:e.mutation==='巨型'?['#edc18a','giant']:e.elite?['#ffd36a','elite']:null;
+}
+function ecologyPriority(e){
+ return e.rareHunt?5:e.mutation?4:e.rangedCast||e.melee?.state==='windup'||e.melee?.state==='dash'||e.melee?.state==='armed'?3:e.elite?2:e.squadId!=null?1:0;
+}
+function drawEcology(ctx,P,a,quality){
+ const t=a.t,list=ecologyRuns.get(a),budget=quality==='low'?3:quality==='high'&&a.enemies.length<65?10:6;
+ const visible=p=>p.visible!==false&&Number.isFinite(p.x+p.y+p.k);
+ if(list){
+  let w=0;for(const f of list)if(t-f.at<.52)list[w++]=f;list.length=w;
+  for(let i=Math.max(0,list.length-budget);i<list.length;i++){
+   const f=list[i],q=(t-f.at)/.52,A=P(f.source.lane,f.source.z,.85),B=P(f.target.lane,f.target.z,.65);
+   if(q<0||f.source.dead||!visible(A)||!visible(B))continue;
+   const c=f.kind==='heal'?'#9af1bb':f.kind==='shield'?'#86ddff':'#d9a3ff';
+   ctx.save();ctx.strokeStyle=c;ctx.fillStyle=c;ctx.globalAlpha=(1-q)*.76;ctx.lineWidth=1.5;
+   ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.stroke();
+   const phase=f.kind==='feed'?1-q:q,x=A.x+(B.x-A.x)*phase,y=A.y+(B.y-A.y)*phase;
+   ctx.beginPath();ctx.arc(x,y,3.2*(1-q)+1,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+ }
+ // Limit all marks together. Prioritize rare variants and active attack cues.
+ const candidates=[];
+ for(const e of a.enemies){if(e.dead||e.boss||e.nest||e.z>1.12)continue;const priority=ecologyPriority(e);if(!priority)continue;
+  let at=candidates.length;while(at>0&&(priority>candidates[at-1][0]||priority===candidates[at-1][0]&&e.z<candidates[at-1][1].z))at--;
+  if(at<budget){candidates.splice(at,0,[priority,e]);if(candidates.length>budget)candidates.pop()}
+ }
+ for(const [,e] of candidates){
+  const p=P(e.lane,e.z,.04);if(!visible(p))continue;
+  const r=Math.max(6,Math.min(17,20*p.k)),mark=ecologyMark(e);
+  ctx.save();ctx.globalAlpha=.8;ctx.lineWidth=1.5;
+  if(mark){
+   const [color,style]=mark;ctx.strokeStyle=color;ctx.fillStyle=color;
+   // Short ground-side chevrons, not an extra hazard telegraph.
+   for(const side of [-1,1]){const x=p.x+side*r,y=p.y;ctx.beginPath();ctx.moveTo(x-side*4,y-4);ctx.lineTo(x,y);ctx.lineTo(x-side*4,y+4);ctx.stroke()}
+   if(style==='crystal'||style==='hunt'){ctx.beginPath();ctx.moveTo(p.x,p.y-8);ctx.lineTo(p.x+4,p.y-4);ctx.lineTo(p.x,p.y);ctx.lineTo(p.x-4,p.y-4);ctx.closePath();ctx.fill()}
+   else if(style==='rage'){ctx.beginPath();ctx.moveTo(p.x-3,p.y);ctx.lineTo(p.x+2,p.y-6);ctx.lineTo(p.x-1,p.y-6);ctx.stroke()}
+   else if(style==='giant'){ctx.beginPath();ctx.moveTo(p.x-r,p.y+4);ctx.lineTo(p.x+r,p.y+4);ctx.stroke()}
+  }
+  if(e.squadId!=null){ctx.strokeStyle='#a9bcd7';ctx.globalAlpha=.6;ctx.beginPath();ctx.moveTo(p.x-4,p.y+6);ctx.lineTo(p.x+4,p.y+6);ctx.stroke()}
+  if(e.rangedCast||e.melee?.state==='windup'){
+   const cast=e.rangedCast||e.melee,q=Math.max(0,Math.min(1,1-cast.left/Math.max(.001,cast.total)));
+   ctx.strokeStyle=e.kind===6?'#d4a2ff':e.kind===3?'#86d8ff':'#ffb18d';ctx.globalAlpha=.82;
+   ctx.beginPath();ctx.ellipse(p.x,p.y,r*.65,r*.24,0,Math.PI,Math.PI+Math.PI*2*q);ctx.stroke();
+  }
+  ctx.restore();
+ }
 }
