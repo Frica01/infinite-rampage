@@ -22,3 +22,7 @@ tests/rc1-webgl-evidence/
 *.zip
 .DS_Store
 Thumbs.db
+
+# Local release validation outputs
+/tests/v251-webgl-evidence/
+/tests/v251-balance.json
