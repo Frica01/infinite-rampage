@@ -68,7 +68,10 @@ function drawBanner(){
  const alpha=Math.max(0,Math.min(1,age*8,remaining*4)),w=Math.min(W-24,b.kind==='combo'?248:314),x=(W-w)/2,h=46;
  const y=Math.max(140,H*.26)-(1-alpha)*6,c=b.kind==='boss'?'#ec967f':b.kind==='victory'?'#88d5bb':b.color||'#e6be86';
  ctx.save();ctx.globalAlpha=alpha;
- rect(x,y,w,h,'#142334f2');rect(x,y,3,h,c);rect(x+3,y+h-2,(w-3)*Math.min(1,remaining/2.2),2,c);
+ const critical=b.kind==='boss'||b.kind==='victory';
+ rect(x,y,w,h,critical?'#1423349c':b.kind==='combo'?'#14233430':'#14233448');
+ ctx.globalAlpha=alpha*(critical?.85:.38);rect(x,y,3,h,c);rect(x+3,y+h-2,(w-3)*Math.min(1,remaining/2.2),2,c);
+ ctx.globalAlpha=alpha;ctx.shadowColor='#08131e';ctx.shadowBlur=3;ctx.shadowOffsetY=1;
  ctx.textAlign='center';ctx.fillStyle=c;ctx.font=`bold ${Math.min(19,W*.048)}px system-ui`;ctx.fillText(b.title,W/2,y+19,w-20);
  ctx.font='600 11px system-ui';ctx.fillStyle='#c8dce7';ctx.fillText(b.subtitle,W/2,y+35,w-20);ctx.restore();
 }
@@ -814,12 +817,12 @@ function showExploration(){const e=explorationState();$('achievementsPanel').hid
  const p=document.createElement('p');p.textContent='融合收藏：'+fusionRecipes.map((r,i)=>((e.fusions&(1<<i))?'✓ ':'未发现 · ')+r.name).join(' / ');content.append(p);const q=document.createElement('p');q.textContent='精英挑战纪录：'+bitCount(e.eliteClears)+'/8 关';content.append(q);const m=document.createElement('p');m.textContent='秘境档案：'+(e.secretFusion?'虚空超频 · 虚空歼灭炮＋超频风暴后穿越命运之门；超频期间脉冲伤害+25个百分点、纵深半径.24。':'未知进化 · 尚未发现')+' / 星界试炼 '+(e.trial?'已完成':'未完成');content.append(m);
 }
 $('achievementsOpen').onclick=showExploration;$('achievementsClose').onclick=()=>{$('achievementsPanel').hidden=true};
-const graphicsPresets={low:{scale:.75,bloom:false},medium:{scale:1,bloom:false},high:{scale:1.5,bloom:true}};let graphics={preset:"medium",fps:60,showPerf:false};try{let g=JSON.parse(localStorage.getItem("rampage-graphics")||"{}");if(Object.hasOwn(graphicsPresets,g.preset))graphics.preset=g.preset;if([0,30,60].includes(g.fps))graphics.fps=g.fps;graphics.showPerf=g.showPerf===true}catch{};function applyGraphics(){globalThis.rampageGraphics={...graphicsPresets[graphics.preset],fps:graphics.fps};$("livePerf").hidden=!graphics.showPerf;$("perfToggle").textContent=graphics.showPerf?"实时诊断：开":"实时诊断：关";try{localStorage.setItem("rampage-graphics",JSON.stringify(graphics))}catch{}resize()}
+const graphicsPresets={low:{scale:.75,pixels:2073600,bloom:false},medium:{scale:1.5,pixels:3110400,bloom:false},high:{scale:2,pixels:4147200,bloom:false}};let graphics={preset:"medium",fps:60,showPerf:false};try{let g=JSON.parse(localStorage.getItem("rampage-graphics")||"{}");if(Object.hasOwn(graphicsPresets,g.preset))graphics.preset=g.preset;if([0,30,60].includes(g.fps))graphics.fps=g.fps;graphics.showPerf=g.showPerf===true}catch{};function applyGraphics(){globalThis.rampageGraphics={...graphicsPresets[graphics.preset],preset:graphics.preset,fps:graphics.fps};$("livePerf").hidden=!graphics.showPerf;$("perfToggle").textContent=graphics.showPerf?"实时诊断：开":"实时诊断：关";try{localStorage.setItem("rampage-graphics",JSON.stringify(graphics))}catch{}resize()}
 $("qualitySetting").value=graphics.preset;$("fpsLimit").value=String(graphics.fps);$("qualitySetting").onchange=()=>{if(Object.hasOwn(graphicsPresets,$("qualitySetting").value))graphics.preset=$("qualitySetting").value;applyGraphics()};$("fpsLimit").onchange=()=>{graphics.fps=+["0","30","60"].find(v=>v===$("fpsLimit").value)||0;applyGraphics()};
 $("perfToggle").onclick=()=>{graphics.showPerf=!graphics.showPerf;applyGraphics()};
 let viewportRevision=0;
-function renderScaleBudget(w,h,requested){return Math.min(requested,Math.sqrt(2073600/Math.max(1,w*h)))}
-function resize(){viewportRevision++;W=innerWidth;H=innerHeight;D=renderScaleBudget(W,H,Math.min(devicePixelRatio||1,graphicsPresets[graphics.preset].scale));const bw=Math.max(1,Math.floor(W*D)),bh=Math.max(1,Math.floor(H*D));if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}ctx.setTransform(D,0,0,D,0,0)}addEventListener('resize',resize);applyGraphics();
+function renderScaleBudget(w,h,requested,pixels=2073600){return Math.min(requested,Math.sqrt(pixels/Math.max(1,w*h)))}
+function resize(){viewportRevision++;W=innerWidth;H=innerHeight;D=renderScaleBudget(W,H,Math.min(devicePixelRatio||1,graphicsPresets[graphics.preset].scale),graphicsPresets[graphics.preset].pixels);const bw=Math.max(1,Math.floor(W*D)),bh=Math.max(1,Math.floor(H*D));if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}ctx.setTransform(D,0,0,D,0,0)}addEventListener('resize',resize);applyGraphics();
 function showRole(){let r=roles[selected];$('previewPanel').style.setProperty?.('--hero-accent',r.color);$('heroName').textContent=r.name;$('heroClass').textContent=['战术策划','近战反击','元素宗师','重装火力'][selected];$("roleInfo").textContent=`${r.name} · 基础攻击 ${r.damage} · 攻速 ${r.rate}/秒 · 生命 ${r.hp}`;$("roleTalent").textContent=heroTalents[selected].name+" · "+heroTalents[selected].desc;$('roleRecommend').textContent='推荐构筑 · '+['火力 / 虚空','军团 / 堡垒','雷霆 / 冰霜','火力 / 堡垒'][selected];refreshEpicLobby();}
 $('heroEpicPreview').onclick=()=>{if(!heroEpicCount(selected))return;const b=$('heroEpicPreview');globalThis.rampageEpicPreview=!globalThis.rampageEpicPreview;b.textContent=globalThis.rampageEpicPreview?'预览原形':'预览觉醒';b.setAttribute?.('aria-pressed',String(globalThis.rampageEpicPreview));$('previewPanel').classList.toggle('epicPreview',globalThis.rampageEpicPreview)};
 function campaignUnlocked(){return Math.max(0,Math.min(campaignStages.length-1,Math.trunc(Number(best.campaignUnlocked)||0)))}
@@ -1226,18 +1229,18 @@ let perfHistory=[],latestPerf=null;
 function resetFrameSamples(){perfClock=null;perfFrames=0;lastDrawAt=null;frameSamples=[];simSamples=[];drawSamples=[];simElapsed=0;renderElapsed=0}
 function perfSnapshot(now){
  const fallbackReason=renderFallbackReason(),stat=fallbackReason?null:renderer?.stats?.(), fps=Math.round(perfFrames*1000/Math.max(1,now-perfClock)),p95=framePercentile(frameSamples,.95),long=frameSamples.filter(ms=>ms>Math.max(25,1000/(graphics.fps||60)*1.5)).length;
- return {time:Math.round((s?.t??0)*10)/10,mode:s?.mode,stage:s?.campaignStage,wave:s?.wave,fps,p95:+p95.toFixed(2),long,simP95:+framePercentile(simSamples,.95).toFixed(2),drawP95:+framePercentile(drawSamples,.95).toFixed(2),engine:fallbackReason?'Canvas':(stat?.engine??'WebGL'),fallbackReason,quality:stat?.quality??graphics.preset,scale:stat?.scale??D,calls:stat?.calls??null,triangles:stat?.triangles??null,renderCpuMs:stat?.frameCpuMs??null,farInstanced:stat?.farInstanced??0,farTriangles:stat?.farTriangles??null,farOriginalTriangles:stat?.farOriginalTriangles??null,visibleProps:stat?.visibleProps??null,weatherCount:stat?.weatherCount??0,weatherName:stat?.weatherName??null,animated:stat?.animated??null,pooledActors:stat?.pooledActors??null,geometries:stat?.geometries??null,textures:stat?.textures??null,bloom:stat?.bloom??false,shadows:stat?.shadows??false,enemies:s?.enemies.length??0,bullets:s?.bullets.length??0,hostile:s?.hostile.length??0};
+ return {time:Math.round((s?.t??0)*10)/10,mode:s?.mode,stage:s?.campaignStage,wave:s?.wave,fps,p95:+p95.toFixed(2),long,simP95:+framePercentile(simSamples,.95).toFixed(2),drawP95:+framePercentile(drawSamples,.95).toFixed(2),engine:fallbackReason?'Canvas':(stat?.engine??'WebGL'),fallbackReason,quality:stat?.quality??graphics.preset,scale:stat?.scale??D,bufferWidth:stat?.bufferWidth??canvas.width,bufferHeight:stat?.bufferHeight??canvas.height,pressure:stat?.pressure??1,calls:stat?.calls??null,triangles:stat?.triangles??null,renderCpuMs:stat?.frameCpuMs??null,farInstanced:stat?.farInstanced??0,farTriangles:stat?.farTriangles??null,farOriginalTriangles:stat?.farOriginalTriangles??null,visibleProps:stat?.visibleProps??null,weatherCount:stat?.weatherCount??0,weatherName:stat?.weatherName??null,animated:stat?.animated??null,pooledActors:stat?.pooledActors??null,geometries:stat?.geometries??null,textures:stat?.textures??null,bloom:stat?.bloom??false,shadows:stat?.shadows??false,enemies:s?.enemies.length??0,bullets:s?.bullets.length??0,hostile:s?.hostile.length??0};
 }
 function showPerformance(p){
  if(!p)return;
- const short=`${p.fps} FPS · P95 ${p.p95.toFixed(1)}ms · 长帧 ${p.long} · ${p.quality}${p.engine==='Canvas'?' · 兼容':''}`;
+ const short=`${p.fps} FPS · P95 ${p.p95.toFixed(1)}ms · 长帧 ${p.long} · ${p.quality} · ${p.scale.toFixed(2)}×${p.engine==='Canvas'?' · 兼容':''}`;
  $('livePerf').textContent=short;
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine}${p.fallbackReason?' ('+p.fallbackReason+')':''} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.5.1',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.5.2',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download='rampage-v251-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const a=document.createElement('a');a.href=url;a.download='rampage-v252-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('perfExport').onclick=exportPerformance;
 function frame(now){

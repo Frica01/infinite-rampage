@@ -110,7 +110,9 @@ export function startHeroPreview() {
       actor.pose.scale.y=reduced?.matches?1:p.scale
     }
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight)
-    if (canvas.width !== w || canvas.height !== h || camera.aspect !== w/h) {
+    const dpr=Math.min(2,globalThis.devicePixelRatio||1)
+    if (canvas.width !== Math.floor(w*dpr) || canvas.height !== Math.floor(h*dpr) || camera.aspect !== w/h) {
+      renderer.setPixelRatio(dpr)
       renderer.setSize(w, h, false)
       framePortrait(w/h)
     }

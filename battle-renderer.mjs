@@ -34,7 +34,8 @@ export function createBattleRenderer(canvas, adapters) {
   const squadContacts=[]
   const slots = Array.from({ length: 24 }, () => ({}))
   const squadVisuals = createSupportVisuals(slots.length-1)
-  const styles = { .75: 'low', 1: 'medium', 1.5: 'high' }
+  const styles = { .75: 'low', 1: 'medium', 1.5: 'medium', 2: 'high' }
+  let previousGraphicsKey=''
   let generation = 0, serial = 0, pooledActors = 0
   const maxPooledActors = 48
   let distantAnimationUpdates = 0
@@ -358,7 +359,7 @@ export function createBattleRenderer(canvas, adapters) {
     bloomPass = new UnrealBloomPass(new T.Vector2(width, height), .48, .55, .82)
     composer.addPass(bloomPass)
     composer.addPass(new OutputPass())
-    composer.setPixelRatio(Math.min(scale, .9))
+    composer.setPixelRatio(scale)
     composer.setSize(width, height)
   }
 
@@ -370,9 +371,11 @@ export function createBattleRenderer(canvas, adapters) {
     if (lost) return
     const started = performance.now()
     const settings = globalThis.rampageGraphics
-    const selectedQuality = styles[settings?.scale ?? 1] ?? 'medium'
+    const selectedQuality = settings?.preset??styles[settings?.scale ?? 1]??'medium'
     const requested = Math.min(globalThis.devicePixelRatio || 1, settings?.scale ?? 1)
     const targetFps = settings?.fps || 60
+    const graphicsKey=selectedQuality+':'+targetFps
+    if(graphicsKey!==previousGraphicsKey){previousGraphicsKey=graphicsKey;pressure=1;suspendTiming()}
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight)
     if (!active) suspendTiming()
     if (active) {
@@ -390,11 +393,12 @@ export function createBattleRenderer(canvas, adapters) {
     }
     const quality = pressure < .83 ? 'low' : selectedQuality
     const wantsBloom = allowBloom(quality,settings?.bloom,pressure)
-    scale = adapters.renderScaleBudget(w,h,requested) * pressure
+    // Preserve edge definition before sacrificing resolution; high is a clarity-first preset.
+    scale = adapters.renderScaleBudget(w,h,requested,settings?.pixels) * Math.max(selectedQuality==='high'?.90:selectedQuality==='medium'?.85:.62,pressure)
     if (w !== width || h !== height || renderedSize !== scale) {
       width = w; height = h; renderedSize = scale
       gl.setDrawingBufferSize(w, h, scale)
-      composer?.setPixelRatio(Math.min(scale, .9))
+      composer?.setPixelRatio(scale)
       composer?.setSize(w, h)
     }
     const timing = view.update(state, time, w, h, state?adapters.combatShake?.(state,time)??0:0)
@@ -440,7 +444,7 @@ export function createBattleRenderer(canvas, adapters) {
     report = { engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
       frame: generation, calls: gl.info.render.calls, triangles: gl.info.render.triangles,
       objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
-      frameCpuMs: renderCost, scale, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
+      frameCpuMs: renderCost, scale, pressure, bufferWidth:canvas.width,bufferHeight:canvas.height, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
       animated: animatedCount(), pooledActors, farInstanced:farCount,farTriangles,farOriginalTriangles,distantAnimationUpdates, ...battleAssets.stats() }
   }
 

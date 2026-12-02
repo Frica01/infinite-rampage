@@ -18,15 +18,23 @@ const results=[]
 try{
  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:process.env.ALLOW_SOFTWARE_WEBGL==='1'?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]})
  for(const [width,height] of [[390,844],[1280,720]]){
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1}),errors=[]
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:width===390?2:1}),errors=[]
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await page.goto('http://127.0.0.1:'+server.address().port)
   await page.waitForFunction(()=>window.__battleRenderStats?.engine==='three-webgl2',undefined,{timeout:60000})
   const gpu=await page.evaluate(()=>{const gl=document.getElementById('scene3d').getContext('webgl2'),e=gl.getExtension('WEBGL_debug_renderer_info');return e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):null})
   assert(gpu,'Unable to identify GPU');if(process.env.ALLOW_SOFTWARE_WEBGL!=='1')assert(!/swiftshader|llvmpipe|software/i.test(gpu),'Hardware WebGL required: '+gpu)
+  if(width===390){
+   await page.locator('#qualitySetting').selectOption('high');
+   await page.waitForFunction(()=>window.__battleRenderStats?.scale>=1.8&&!window.__battleRenderStats?.bloom,undefined,{timeout:20000});
+   const sharp=await page.evaluate(()=>({stats:window.__battleRenderStats,w:document.getElementById('scene3d').width,h:document.getElementById('scene3d').height}));
+   assert(sharp.w>=width*1.8&&sharp.h>=height*1.8&&sharp.w*sharp.h<=4147200);
+   await page.screenshot({path:resolve(out,'390-high-dpi-lobby.png')});
+   await page.locator('#qualitySetting').selectOption('medium');
+  }
   for(let role=0;role<4;role++){
    await page.evaluate(role=>{selected=role;document.getElementById('world').value=String(role);start('endless');s.heroEpic=true;s.heroEpicAt=s.t;s.spawn=s.gate=s.lootTimer=s.nestTimer=999;for(let i=0;i<12;i++)enemy(false,i%11,i%3-1,.42+(i%4)*.17)},role)
-   await page.waitForFunction(()=>s.t>1&&window.__battleRenderStats?.animated>0,undefined,{timeout:20000});await page.evaluate(()=>{s.hp=s.maxHp*.25;s.lane=s.x=-1});await page.waitForFunction(()=>{const e=document.getElementById('heroHealth'),r=e.getBoundingClientRect();return !e.hidden&&e.getAttribute('aria-valuenow')==='25'&&r.x>=0&&r.x+r.width<=innerWidth&&r.y>=0&&r.y+r.height<=innerHeight},undefined,{timeout:10000});await page.screenshot({path:resolve(out,`${width}-role${role}.png`)});const stats=await page.evaluate(()=>window.__battleRenderStats);assert.equal(stats.engine,'three-webgl2');assert(stats.worldAccents>0&&stats.calls>0&&stats.glbFailed===0)
+   await page.waitForFunction(()=>s.t>1&&window.__battleRenderStats?.animated>0,undefined,{timeout:20000});await page.evaluate(()=>{s.hp=s.maxHp*.25;s.lane=s.x=-1});await page.waitForFunction(()=>{const e=document.getElementById('heroHealth'),r=e.getBoundingClientRect();return !e.hidden&&e.getAttribute('aria-valuenow')==='25'&&r.x>=0&&r.x+r.width<=innerWidth&&r.y>=0&&r.y+r.height<=innerHeight},undefined,{timeout:10000});await page.screenshot({path:resolve(out,`${width}-role${role}.png`)});const stats=await page.evaluate(()=>window.__battleRenderStats);assert.equal(stats.engine,'three-webgl2');assert(stats.worldAccents>0&&stats.calls>0&&stats.glbFailed===0);assert(stats.scale>=(width===390?1.275:.85)-1e-6&&stats.bufferWidth*stats.bufferHeight<=3110400)
   }
   // Controlled stress, not a gameplay balance run. Sample the first 12 wall-clock seconds.
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.hp=s.maxHp=1e9;for(let i=0;i<180;i++){enemy(false,i%11,i%3-1,.55+(i%30)*.023);let e=s.enemies.at(-1);e.hp=e.max=1e9;e.speedBoost=.001}for(let i=0;i<350;i++)s.bullets.push({lane:i%3-1,z:.07+(i%25)*.004,speed:.01,damage:1,pierce:1,weapon:0,hit:new Set()});for(let i=0;i<150;i++)s.hostile.push({lane:i%3-1,z:.8,speed:0,hp:100,maxHp:100});s.defense=1e9})
