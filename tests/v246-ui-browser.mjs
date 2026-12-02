@@ -67,10 +67,19 @@ try{
   await page.locator('#pause').click();assert(await page.locator('#heroHealth').isHidden());await fit('#overlay');assert(await page.locator('#overlay').evaluate(e=>e.classList.contains('panelPause')))
   await page.screenshot({path:resolve(out,width+'-pause.png')})
   await page.locator('#resume').click();await page.evaluate(()=>finish(false));await fit('#overlay');assert(await page.locator('#overlay').evaluate(e=>e.classList.contains('panelDefeat')))
+  assert(await page.locator('#reportTrainPanel').isVisible());assert(await page.locator('#reportTrainPanel').evaluate(e=>Boolean(e.compareDocumentPosition(document.querySelector('.reportBuildSummary'))&Node.DOCUMENT_POSITION_FOLLOWING)));assert(await page.locator('#reportBuild').isVisible());assert.equal(await page.locator('#reportMore').evaluate(e=>e.open),false);assert(await page.locator('#reportGrowthChart').isHidden());assert.equal(await page.locator('#reportSettings').evaluate(e=>e.open),false);
   await page.screenshot({path:resolve(out,width+'-defeat.png')})
+  await page.locator('#reportMore>summary').click();assert(await page.locator('#reportGrowthText').isVisible());await fit('#overlay');await page.screenshot({path:resolve(out,width+'-glory-report-details.png')});
+  await page.locator('#reportMore>summary').click();
   await page.locator('#retry').click();await page.evaluate(()=>finish(true));await fit('#overlay');assert(await page.locator('#overlay').evaluate(e=>e.classList.contains('panelVictory')))
+  assert(await page.locator('#reportTrainPanel').isHidden());assert.equal(await page.locator('#reportMore').evaluate(e=>e.open),false);
   await page.screenshot({path:resolve(out,width+'-victory.png')})
-  await page.locator('#home').click();await page.locator('#bestiaryOpen').click();await fit('#bestiaryPanel');await page.screenshot({path:resolve(out,width+'-bestiary.png')})
+  await page.locator('#home').click();await page.locator('#codexOpen').click();await fit('#codexPanel');
+  assert.equal(await page.locator('.codexTab').count(),7);assert.equal(await page.locator('.codexSection:not([hidden]) .codexCard').count(),6);assert.equal(await page.locator('.codexSection:not([hidden]) .codexGlyph').count(),6);
+  assert.match(await page.locator('.codexSection:not([hidden])').textContent(),/极限火力.*2点.*4点/s);await page.screenshot({path:resolve(out,width+'-glory-codex-routes.png')});
+  await page.locator('.codexTab').nth(1).click();assert.equal(await page.locator('.codexSection:not([hidden]) .codexCard').count(),4);assert.equal(await page.locator('.codexSection:not([hidden]) .codexIngredient').count(),8);assert.match(await page.locator('.codexSection:not([hidden])').textContent(),/任一4点、另一至少2点/);await fit('#codexPanel');await page.screenshot({path:resolve(out,width+'-glory-codex-fusion.png')});
+  await page.locator('.codexTab').nth(3).click();assert.equal(await page.locator('.codexSection:not([hidden]) .codexCard').count(),9);assert.match(await page.locator('.codexSection:not([hidden])').textContent(),/巨兽破甲效率/);
+  await page.locator('.codexTab').nth(5).click();assert.match(await page.locator('.codexSection:not([hidden])').textContent(),/未发现|已发现/);await page.locator('#codexClose').click();assert(await page.locator('#codexPanel').isHidden());await page.locator('#bestiaryOpen').click();await fit('#bestiaryPanel');await page.screenshot({path:resolve(out,width+'-bestiary.png')})
   if(width===390){
     await page.locator('#bestiaryClose').click();
     for(let i=0;i<4;i++){
@@ -127,9 +136,9 @@ try{
     await page.evaluate(()=>{menu();start('endless');s.kills=15;finish(false)});
     const panel=await page.locator('#overlay').evaluate(e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,scroll:e.scrollWidth,client:e.clientWidth,top:e.scrollTop}});
     assert(panel.x>=-1&&panel.x+panel.w<=845&&panel.y>=-1&&panel.y+panel.h<=391&&panel.scroll<=panel.client+2&&panel.top===0,JSON.stringify(panel));
-    await page.screenshot({path:resolve(out,'844-landscape-result.png')});
+    assert.equal(await page.locator('#reportMore').evaluate(e=>e.open),false);await page.screenshot({path:resolve(out,'844-landscape-result.png')});
     await page.locator('#retry').click();assert.equal(await page.evaluate(()=>phase),'play');
-    await page.evaluate(()=>{toggle();menu()});
+    await page.evaluate(()=>{toggle();menu()});await page.locator('#codexOpen').click();await page.locator('.codexTab').nth(1).click();const codeFit=await page.locator('#codexPanel').evaluate(e=>{const b=e.getBoundingClientRect();return b.x>=0&&b.y>=0&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1&&e.scrollWidth<=e.clientWidth+2});assert(codeFit);await page.screenshot({path:resolve(out,'844-landscape-glory-codex.png')});await page.locator('#codexClose').click();
     const native=await page.locator('#qualitySetting').evaluate(e=>{const key=new KeyboardEvent('keydown',{key:'ArrowLeft',cancelable:true,bubbles:true});e.dispatchEvent(key);return !key.defaultPrevented});
     assert(native);results.push({width:844,height:390,mode:'Canvas landscape result/retry',errors:[]});
   }

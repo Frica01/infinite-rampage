@@ -24,6 +24,11 @@ jobs:
         run: sh scripts/install-build-deps.sh
       - run: npm test
       - run: npm run build
+      - name: Install Chinese glyphs for faithful browser evidence
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fc-match -f '%{family}\n' 'sans-serif:lang=zh-cn' | grep -i 'Noto Sans CJK'
       - run: npm run test:ui
       - run: npm run test:balance
       - run: npm run test:webgl

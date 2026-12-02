@@ -1122,19 +1122,19 @@ function showGrowthReport(a,win,cause){
  $('reportHighlight').hidden=!highlights.length;$('reportHighlight').textContent=highlights.join(' · ');
  const [facts,next]=roundAdvice(a,win,cause);$('reportAdvice').textContent=facts;$('reportNextBuild').textContent=next;
 }
-function hideRoundReport(){setPanelMood('pause'); $('resultReport').hidden=true;$('retry').hidden=true;$('overlay').classList.toggle('roundResult',false);$('overlay').scrollTop=0; }
+function hideRoundReport(){$('reportMore').open=false;$('reportSettings').open=true;setPanelMood('pause'); $('resultReport').hidden=true;$('retry').hidden=true;$('overlay').classList.toggle('roundResult',false);$('overlay').scrollTop=0; }
 function growthTimeline(a){
  const milestones=[['首次强化',a.firstGateAt],['首次觉醒',a.firstAwakenAt],['首次进化',a.firstEvolutionAt],['首次融合',a.firstFusionAt]].filter(([,t])=>Number.isFinite(t));
  return milestones.length?' / '+milestones.map(([label,t])=>label+' '+t.toFixed(1)+'秒').join(' · '):'';
 }
 function setPanelMood(kind){const el=$('overlay');el.classList.toggle('panelVictory',kind==='victory');el.classList.toggle('panelDefeat',kind==='defeat');el.classList.toggle('panelPause',kind==='pause');$('panelBadge').textContent=kind==='victory'?'任务达成':kind==='defeat'?'战斗结束':'战斗暂停';$('panelSeal').textContent=kind==='victory'?'胜':kind==='defeat'?'终':'Ⅱ'}
-function showRoundReport(a,win,cause){setPanelMood(win?'victory':'defeat');
+function showRoundReport(a,win,cause){$('reportMore').open=false;$('reportSettings').open=false;setPanelMood(win?'victory':'defeat');showReportBuild(a);
  const num=n=>Math.max(0,Math.round(Number.isFinite(n)?n:0)).toLocaleString();
  const seconds=Math.max(0,Math.floor(a.t)),duration=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
  const campaign=a.mode==='campaign',percent=(value,max)=>Math.max(0,Math.min(100,Math.round(100*value/Math.max(1,max))));
  const hp=percent(a.hp,a.maxHp),defense=percent(a.defense??defenseMax,defenseMax);
  $('summary').textContent=campaign?`第 ${a.campaignStage+1} 关 · ${campaignStages[a.campaignStage].name}${a.eliteChallenge?' · 精英挑战':''}`:`无限模式 · ${worlds[a.world][0]}`;
- $('reportStatus').textContent=win?'任务完成':cause==='breach'?'防线完整度耗尽':'本局战斗结束';
+ $('reportStatus').textContent=win?'任务完成':cause==='breach'?'防线完整度耗尽':'本局战斗结束';$('reportMotto').textContent=win?'荣耀属于坚持到最后的你':cause==='breach'?'守住防线，再战一次':'下一次，带着成长归来';
  $('reportStatus').classList.toggle('victory',win);$('reportStatus').classList.toggle('defeat',!win);
  $('reportTime').textContent=duration;$('reportKills').textContent=num(a.kills);$('reportWave').textContent=campaign?`${Math.min(campaignFinalWave,a.wave)}/${campaignFinalWave}`:`第 ${num(a.wave)} 波`;$('reportCoins').textContent='+'+num(a.coins);
  $('reportLevel').textContent=num(a.level);$('reportCombo').textContent=num(a.peakCombo);$('reportIntercepts').textContent=num(a.intercepts);$('reportTeam').textContent=num(a.peakTeam||a.team);$('reportLosses').textContent=num(a.casualties);$('reportDps').textContent=num(a.peakDps);
@@ -1517,4 +1517,38 @@ function frame(now){
 }
 $('formation').onclick=changeFormation;
 
-$('codexOpen').onclick=()=>{$('codexPanel').hidden=false;$('codexContent').textContent='';for(const [title,items] of [['流派进化',buildRoutes.map(r=>`${r.name} · 2次：${r.perks[0]} · 4次：${r.perks[1]}`)],['交叉融合',fusionRecipes.map(r=>`${r.name} · ${r.routes.map(i=>buildRoutes[i].short).join(' + ')}（任一4点、另一至少2点） · ${r.desc}`)],['命运光幕',[...Array.from(riskGates,id=>'契约：'+buffs[id][0]+'（不可净化）'),'稀有进化：指定流派进度 +2，不附送普通属性或援军。']],['武器',weapons.map(w=>`${w.name} · 伤害 ×${w.damage} · 攻速 ×${w.rate} · 穿透 ${w.pierce}${w===weapons[4]?" · 巨兽破甲效率 +50%":w===weapons[5]?" · 拦截伤害 +50%":w===weapons[7]?" · 破盾伤害 +20%":w===weapons[8]?" · 破盾 +50% / 拦截 +20% / 巨兽破甲效率 +25%":""}`)],['怪物',kinds.map(k=>`${k.name} · 基础血量 ${Math.round(enemyBaseHp*k.hp)} · 移速 ×${k.speed}${k.name==='机械无人机'?' · 45%护盾 / 可拦截远程弹':k.name==='骷髅法师'?' · 可拦截魔法弹':k.name==='晶盾守卫'?' · 115%护盾 / 为附近3名怪物提供一次15%护盾':''}`)],['战场见闻图鉴',fieldAtlasLines()],['世界规则',worldRules.map((w,i)=>`${worlds[i][0]} · ${w.name} · ${w.weather}`)]]){let h=document.createElement('h3');h.textContent=title;$('codexContent').append(h);for(const item of items){let p=document.createElement('p');p.textContent=item;$('codexContent').append(p)}}};$('codexClose').onclick=()=>{$('codexPanel').hidden=true};menu();requestAnimationFrame(frame);
+// Glory UI: display-only catalog; data is derived from existing combat definitions.
+const routeGlyphs=['fire','bolt','ice','army','shield','void'];
+const weaponGlyphs=['pistol','bow','wand','dual','shotgun','gatling','frostwand','thunderwand','laser'];
+function gloryIcon(glyph){const el=document.createElement('span');el.className='glIcon gl-'+glyph;el.setAttribute?.('aria-hidden','true');return el}
+function gloryText(tag,text,cls=''){const el=document.createElement(tag);el.className=cls;el.textContent=text;return el}
+function codexCard(glyph,title,lines,color,parts){
+ const card=document.createElement('article');card.className='codexCard';card.style.setProperty?.('--codex-accent',color||'#a7c6df');
+ const head=document.createElement('div');head.className='codexCardHead';const badge=gloryIcon(glyph);badge.className+=' codexGlyph';head.append(badge);head.append(gloryText('h4',title));card.append(head);
+ if(parts){const equation=document.createElement('div');equation.className='codexEquation';parts.forEach((i,j)=>{if(j)equation.append(gloryText('span','+'));const part=document.createElement('span');part.className='codexIngredient';part.style.setProperty?.('--codex-accent',buildRoutes[i].color);part.append(gloryIcon(routeGlyphs[i]));part.append(gloryText('span',buildRoutes[i].short));equation.append(part)});card.append(equation)}
+ for(const [label,detail] of lines){const p=document.createElement('p');if(label)p.append(gloryText('strong',label+' '));p.append(gloryText('span',detail));card.append(p)}
+ return card;
+}
+function showCodex(){
+ const panel=$('codexPanel'),content=$('codexContent'),nav=$('codexNav');panel.hidden=false;panel.scrollTop=0;content.textContent='';nav.textContent='';
+ const groups=[
+ ['流派进化','fire',buildRoutes.map((r,i)=>codexCard(routeGlyphs[i],r.name,[['2点 · 觉醒',r.perks[0]],['4点 · 进化',r.perks[1]]],r.color))],
+ ['交叉融合','fusion',fusionRecipes.map(r=>codexCard('fusion',r.name,[['融合条件','任一4点、另一至少2点'],['技能效果',r.desc]],r.color,r.routes))],
+ ['命运光幕','gate',[...Array.from(riskGates,id=>codexCard('gate','契约：'+buffs[id][0],[['代价','不可净化']],'#e7a99a')),codexCard('event','稀有进化',[['流派进度','+2，不附送普通属性或援军。']],'#ffd48c')]],
+ ['武器','pistol',weapons.map((w,i)=>codexCard(weaponGlyphs[i],w.name,[['伤害','×'+w.damage],['攻速','×'+w.rate],['穿透',String(w.pierce)],...(i===4?[['特性','巨兽破甲效率 +50%']]:i===5?[['特性','拦截伤害 +50%']]:i===7?[['特性','破盾伤害 +20%']]:i===8?[['特性','破盾 +50% / 拦截 +20% / 巨兽破甲效率 +25%']]:[])],w.color))],
+ ['怪物','enemy',kinds.map(k=>codexCard('enemy',k.name,[['基础血量',String(Math.round(enemyBaseHp*k.hp))],['移速','×'+k.speed],...(k.name==='机械无人机'?[['特性','45%护盾 / 可拦截远程弹']]:k.name==='骷髅法师'?[['特性','可拦截魔法弹']]:k.name==='晶盾守卫'?[['特性','115%护盾 / 为附近3名怪物提供一次15%护盾']]:[])]))],
+ ['战场见闻','event',fieldAtlasLines().map(line=>{const found=line.startsWith('✓'),parts=line.slice(2).split(' · ');return codexCard(found?'event':'book',parts.shift(),[[found?'已发现':'未发现',parts.join(' · ')|| (found?'遭遇已记录':'继续探索战场')]],found?'#8ce2ba':'#9aafc1')})],
+ ['世界规则','world',worldRules.map((w,i)=>codexCard('world',worlds[i][0],[['规则',w.name],['天气',w.weather]],['#83d9bd','#b8b4f5','#ecad81','#b4e7a0'][i]))]
+ ];
+ const tabs=[],sections=[];
+ function select(i){tabs.forEach((tab,j)=>{tab.classList.toggle('active',i===j);tab.setAttribute?.('aria-pressed',String(i===j));sections[j].hidden=i!==j});panel.scrollTop=0}
+ groups.forEach(([title,glyph,cards],i)=>{const tab=document.createElement('button');tab.type='button';tab.className='codexTab';tab.append(gloryIcon(glyph));tab.append(gloryText('span',title));tab.onclick=()=>select(i);nav.append(tab);tabs.push(tab);const section=document.createElement('section');section.className='codexSection';section.append(gloryText('h3',title+' · '+cards.length+' 项'));const grid=document.createElement('div');grid.className='codexGrid';for(const card of cards)grid.append(card);section.append(grid);content.append(section);sections.push(section)});
+ select(0);
+}
+$('codexOpen').onclick=showCodex;$('codexClose').onclick=()=>{$('codexPanel').hidden=true;$('codexOpen').focus?.()};
+function showReportBuild(a){
+ const content=$('reportBuildGlyphs');content.textContent='';const weapon=gloryIcon(weaponGlyphs[a.weapon]||'pistol');weapon.className+=' reportBuildWeapon';weapon.style.color=weapons[a.weapon].color;content.append(weapon);
+ for(const [i,p] of (a.buildPoints||[]).entries()){if(!p)continue;const chip=document.createElement('span');chip.className='reportBuildChip';chip.style.setProperty?.('--codex-accent',buildRoutes[i].color);chip.append(gloryIcon(routeGlyphs[i]));chip.append(gloryText('span',buildRoutes[i].short+' '+p+'/4'));content.append(chip)}
+ for(const [i,recipe] of fusionRecipes.entries()){if(!fusionActive(a,i))continue;const chip=document.createElement('span');chip.className='reportBuildChip';chip.style.setProperty?.('--codex-accent',recipe.color);chip.append(gloryIcon('fusion'));chip.append(gloryText('span',recipe.name));content.append(chip)}
+}
+menu();requestAnimationFrame(frame);
