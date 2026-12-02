@@ -9,6 +9,7 @@ import { battleAssets, createFarModelBatch, createModelActor, enemyAppearance, h
 import { createBattleWorld } from './battle-world.mjs'
 import { createSupportVisuals, supportTravel } from './support-visuals.mjs'
 import { createBattleEffects } from './battle-effects.mjs'
+import { farLodEligible, adaptiveQuality, nextRenderPressure, createGpuTimer } from './gpu-performance.mjs'
 
 const squadTints = ['#ffffff', '#c8ead3', '#d2c5f6', '#e9c696', '#bfcdac', '#edc1cb', '#b3ecd5', '#afd6f3']
 const skinTints = [null, '#f4adef', '#ffdc9e', '#89dfff', '#c5a4ff', '#83e6c6', '#d69be9']
@@ -19,6 +20,7 @@ export function createBattleRenderer(canvas, adapters) {
   const context = canvas.getContext('webgl2', blockedContext)
   if (!context) return null
   const gl = new T.WebGLRenderer({ canvas, context, ...blockedContext })
+  let gpuTimer=createGpuTimer(context), bufferResizes=0, renderEnemyCount=0
   gl.toneMapping = T.ACESFilmicToneMapping
   gl.toneMappingExposure = 1.16
   gl.shadowMap.type = T.PCFShadowMap
@@ -121,8 +123,8 @@ export function createBattleRenderer(canvas, adapters) {
   }
 
   function drawFar(enemy, key, tall, horizontal, playerLane, time, quality, gait) {
-    // Only in low quality and genuinely far away. Hysteresis avoids repeated swaps at the threshold.
-    if (quality !== 'low' || enemy.boss || enemy.nest || enemy.rangedCast || enemy.melee?.state==='windup' || enemy.melee?.state==='dash' || enemy.cast || enemy.impact || enemy.z < (farMembers.has(enemy) ? .99 : 1.08)) {
+    // Dense high/medium scenes may batch distant ordinary actors too.
+    if (!farLodEligible(enemy,quality,farMembers.has(enemy),renderEnemyCount)) {
       farMembers.delete(enemy); return false
     }
     const batch=farBatches.get(key)
@@ -370,7 +372,7 @@ export function createBattleRenderer(canvas, adapters) {
 
   function animatedCount(){let n=0;for(const actor of actors.values())if(actor.animated)n++;return n}
 
-  function suspendTiming(){lastFrame=undefined;perfCount=totalCost=longFrames=stableWindows=0}
+  function suspendTiming(){lastFrame=undefined;perfCount=totalCost=longFrames=stableWindows=0;gpuTimer.reset(lost)}
 
   function render(state, time, active = true) {
     if (lost) return
@@ -384,24 +386,27 @@ export function createBattleRenderer(canvas, adapters) {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight)
     if (!active) suspendTiming()
     if (active) {
+      gpuTimer.poll()
       if (lastFrame !== undefined) { const elapsed=started-lastFrame; totalCost += Math.min(250,elapsed); if(elapsed>1000/targetFps*1.5)longFrames++; perfCount++ }
       lastFrame = started
     }
     if (perfCount >= 45) {
       const average = totalCost / perfCount
       const budget = 1000 / targetFps
-      if (state && (average > budget * 1.22 || longFrames >= 5)) { pressure = Math.max(.62, pressure - .12); stableWindows = 0 }
-      else if (state && average < budget * 1.08 && longFrames <= 1 && renderCost < budget * .55) {
-        if (++stableWindows >= 3) { pressure = Math.min(1, pressure + .04); stableWindows = 0 }
-      } else stableWindows = 0
+      if(state){
+        const timing=gpuTimer.stats()
+        const next=nextRenderPressure(pressure,stableWindows,{average,budget,longFrames,cpuMs:renderCost,gpuMs:timing.gpuSamples>=3?timing.gpuMs:null})
+        pressure=next.pressure;stableWindows=next.stableWindows
+      }else stableWindows=0
       perfCount = totalCost = longFrames = 0
     }
-    const quality = pressure < .83 ? 'low' : selectedQuality
+    const quality = adaptiveQuality(selectedQuality,pressure)
+    renderEnemyCount=state?.enemies.length??0
     const wantsBloom = allowBloom(quality,settings?.bloom,pressure)
     // Preserve edge definition before sacrificing resolution; high is a clarity-first preset.
     scale = adapters.renderScaleBudget(w,h,requested,settings?.pixels) * Math.max(selectedQuality==='high'?.90:selectedQuality==='medium'?.85:.62,pressure)
     if (w !== width || h !== height || renderedSize !== scale) {
-      width = w; height = h; renderedSize = scale
+      width = w; height = h; renderedSize = scale; bufferResizes++
       gl.setDrawingBufferSize(w, h, scale)
       composer?.setPixelRatio(scale)
       composer?.setSize(w, h)
@@ -416,10 +421,11 @@ export function createBattleRenderer(canvas, adapters) {
     const shadows = quality === 'high'
     if (gl.shadowMap.enabled !== shadows) {
       gl.shadowMap.enabled = shadows
-      scene.traverse(node => { if (node.isMesh && node.material) node.material.needsUpdate = true })
+      const materials=new Set();scene.traverse(node=>{if(node.isMesh&&node.material)for(const m of Array.isArray(node.material)?node.material:[node.material])materials.add(m)});for(const m of materials)m.needsUpdate=true
     }
     const roadTime = state ? time - state.lockedTime : time
-    const atmosphere = world.update(state?.world ?? adapters.selectedWorld(), roadTime, quality, {time,active:state?.weatherActive,locked:!state||state.enemies.some(e=>e.fixed&&!e.dead),boss:Boolean(state?.enemies.some(e=>e.fixed&&!e.dead))})
+    const bossActive=Boolean(state?.enemies.some(e=>e.fixed&&!e.dead))
+    const atmosphere = world.update(state?.world ?? adapters.selectedWorld(), roadTime, quality, {time,active:state?.weatherActive,locked:!state||bossActive,boss:bossActive})
     buildBins(state)
     squadContacts.length=0
     if (state) {
@@ -441,20 +447,23 @@ export function createBattleRenderer(canvas, adapters) {
     for(const batch of farBatches.values()){batch.flush();const counts=batch.triangleCounts();farTriangles+=counts.actual;farOriginalTriangles+=counts.original}
     effects.update(state, time, quality, lights,squadContacts)
     gl.info.reset()
-    if (wantsBloom) {
-      startBloom()
-      composer.render(timing.dt)
-    } else gl.render(scene, view.camera)
+    if(active)gpuTimer.begin()
+    try{
+      if (wantsBloom) {
+        startBloom()
+        composer.render(timing.dt)
+      } else gl.render(scene, view.camera)
+    }finally{if(active)gpuTimer.end()}
     renderCost += (performance.now() - started - renderCost) * .05
     report = { engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
       frame: generation, calls: gl.info.render.calls, triangles: gl.info.render.triangles,
       playerTrailCount:effects.playerTrailCount,hostileCoreCount:effects.hostileCoreCount,gateCount:effects.gateCount,gateShardCount:effects.gateShardCount,deathFragmentCount:effects.deathFragmentCount,objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
-      frameCpuMs: renderCost, scale, pressure, bufferWidth:canvas.width,bufferHeight:canvas.height, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
+      frameCpuMs: renderCost, ...gpuTimer.stats(), bufferResizes, selectedQuality, scale, pressure, bufferWidth:canvas.width,bufferHeight:canvas.height, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
       animated: animatedCount(), pooledActors, farInstanced:farCount,farTriangles,farOriginalTriangles,distantAnimationUpdates, ...battleAssets.stats() }
   }
 
-  canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); lost = true })
-  canvas.addEventListener('webglcontextrestored', () => { lost = false })
+  canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); lost = true; gpuTimer.reset(true) })
+  canvas.addEventListener('webglcontextrestored', () => { lost = false; gpuTimer=createGpuTimer(context);suspendTiming();renderedSize=0 })
   return {
     render,
     readiness: battleModelReadiness,

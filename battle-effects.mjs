@@ -15,7 +15,7 @@ export function createBattleEffects(scene, adapters) {
     result.setColorAt(0, tint.set('#ffffff'))
     result.count = 0
     result.frustumCulled = false
-    if (dynamic) result.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    if (dynamic) {result.instanceMatrix.setUsage(T.DynamicDrawUsage);result.instanceColor?.setUsage(T.DynamicDrawUsage)}
     scene.add(result)
     owned.push(result)
     return result

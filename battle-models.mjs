@@ -245,6 +245,7 @@ export function createFarModelBatch(key, scene, capacity = 180) {
         const batch = new InstancedMesh(geometry, node.material, capacity)
         batch.instanceMatrix.setUsage(DynamicDrawUsage)
         batch.setColorAt(0, tint.set('#ffffff'))
+        batch.instanceColor?.setUsage(DynamicDrawUsage)
         batch.count=0; batch.frustumCulled=false; batch.castShadow=false; batch.receiveShadow=false
         batch.name='far-enemy-'+key+'-'+phase
         batch.originalTriangles=originalTriangles
