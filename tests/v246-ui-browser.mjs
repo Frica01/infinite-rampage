@@ -152,5 +152,29 @@ try{
  await fourPage.evaluate(()=>{toggle();draw(0)});assert(await fourPage.locator('#blinkControls').isHidden());
  await fourPage.keyboard.press('e');assert.equal(await fourPage.evaluate(()=>s.x),0);
  await fourPage.close();
+ // Real touch taps, mode switching and shared save, portrait and landscape.
+ const touch=await browser.newPage({viewport:{width:320,height:568},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+ const touchErrors=[];touch.on('pageerror',e=>touchErrors.push(e.message));
+ await touch.goto('http://127.0.0.1:'+server.address().port+'/?qa=1');
+ await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas');
+ await touch.evaluate(()=>localStorage.setItem('rampage-v01',JSON.stringify({coins:123,kills:5,level:2})));
+ await touch.locator('#laneSwitch').tap();await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas'&&laneCount===4);
+ assert.equal(new URL(touch.url()).searchParams.get('qa'),'1');
+ assert.equal(await touch.evaluate(()=>JSON.parse(localStorage.getItem('rampage-v01')).coins),123);
+ for(const [width,height] of [[320,568],[844,390]]){
+   await touch.setViewportSize({width,height});
+   await touch.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=0;draw(0)});
+   const b=await touch.locator('#blinkRight').boundingBox();assert(b&&b.width>=44&&b.height>=44&&b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<=height+1,JSON.stringify(b));
+   await touch.locator('#blinkRight').tap();assert.equal(await touch.evaluate(()=>s.x),2);
+   await touch.locator('#pause').tap();assert(await touch.locator('#blinkControls').isHidden());
+   await touch.locator('#resume').tap();assert(await touch.locator('#blinkLeft').isDisabled());
+   await touch.evaluate(()=>{s.kills=8;finish(false)});
+   await touch.locator('#retry').tap();assert(await touch.evaluate(()=>s.x===0&&s.playerBlinkReady==null));
+   await touch.screenshot({path:resolve(out,'v277-touch-'+width+'.png')});
+   await touch.evaluate(()=>menu());
+ }
+ await touch.locator('#laneSwitch').tap();await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas'&&laneCount===3);
+ assert.equal(new URL(touch.url()).searchParams.get('lanes'),null);assert(await touch.locator('#blinkControls').isHidden());assert.deepEqual(touchErrors,[]);
+ results.push({mode:'V2.7.7 actual touch / mode switching / shared progress',viewports:[[320,568],[844,390]],errors:touchErrors});await touch.close();
  console.log('PASS: production browser, 3 full viewport checks plus landscape result/retry, six UI screens, real portraits, no page errors or horizontal overflow')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

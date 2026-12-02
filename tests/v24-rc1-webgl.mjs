@@ -57,15 +57,17 @@ try{
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;s.gates=[{z:.18,ids:[9,0,[...rareEvolutionGates.keys()][0]],born:0,reveal:1}];phase='pause';draw(0)})
   // Pixel-level check of the actual foreground gate, not merely instance counts.
   const veilPixels=await page.evaluate(()=>{
+    // Render and sample in the same browser task; avoid reading a previous canvas frame.
+    draw(0);
     const original=s.gates.slice(),P=renderer&&window.__battleRenderStats?.engine==='three-webgl2'?renderer.project:(l,z,y=0)=>{const p=project(l,z);return {...p,y:p.y-y*24*p.k}};
-    const p=P(0,original[0].z,1.9),q=P(0,original[0].z,.1);
-    const sx=Math.max(0,Math.floor(p.x*D-8*D)),sy=Math.max(0,Math.floor(Math.min(p.y,q.y)*D)),sw=Math.min(canvas.width-sx,Math.max(1,Math.floor(16*D))),sh=Math.min(canvas.height-sy,Math.max(1,Math.floor(Math.abs(q.y-p.y)*D)));
+    const p=P(0,original[0].z,1.9),q=P(0,original[0].z,.1),transform=ctx.getTransform(),dx=transform.a,dy=transform.d;
+    const sx=Math.max(0,Math.floor(p.x*dx-8*dx)),sy=Math.max(0,Math.floor(Math.min(p.y,q.y)*dy)),sw=Math.min(canvas.width-sx,Math.max(1,Math.floor(16*dx))),sh=Math.min(canvas.height-sy,Math.max(1,Math.floor(Math.abs(q.y-p.y)*dy)));
     if(sw<=0||sh<=0)return {changed:0,total:0};
     const before=ctx.getImageData(sx,sy,sw,sh).data;
     s.gates=[];draw(0);const without=ctx.getImageData(sx,sy,sw,sh).data;
     s.gates=original;draw(0);
     let changed=0;for(let i=0;i<before.length;i+=4)if(Math.abs(before[i]-without[i])+Math.abs(before[i+1]-without[i+1])+Math.abs(before[i+2]-without[i+2])+Math.abs(before[i+3]-without[i+3])>35)changed++;
-    return {changed,total:sw*sh};
+    return {changed,total:sw*sh,engine:window.__battleRenderStats.engine,gateCount:window.__battleRenderStats.gateCount,projection:{p,q},scale:{dx,dy},canvas:{width:canvas.width,height:canvas.height}};
   });
   assert(veilPixels.total>0&&veilPixels.changed>veilPixels.total*.15,'Visible gate pixels missing '+JSON.stringify(veilPixels));
   await page.screenshot({path:resolve(out,width+'-energy-approach.png')})
