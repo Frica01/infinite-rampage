@@ -139,7 +139,7 @@ export function createBattleRenderer(canvas, adapters) {
       return false
     }
     const phase=gait.phase*2
-    const hover=[3,4,5].includes(enemy.kind) ? .26+Math.sin(time*4+gait.seed*6)*.14 : Math.sin(phase*Math.PI)*.018
+    const hover=[3,4,5,14].includes(enemy.kind) ? .26+Math.sin(time*4+gait.seed*6)*.14 : Math.sin(phase*Math.PI)*.018
     let color=enemy.themeColor || variantTint(enemy)
     if(enemy.slow>0)color='#a0e2ff'
     if(time-(enemy.lastShieldHit??-100)<.12)color='#a9e8ff'
@@ -181,7 +181,7 @@ export function createBattleRenderer(canvas, adapters) {
       : !enemy.boss && enemy.kind===3 ? (gait.moving?'fly':'hover') : stopped || !gait.moving ? 'idle' : enemy.kind === 6 ? 'crawl' : fast ? 'run' : 'walk'
     actor.recoilDepth = T.MathUtils.damp(actor.recoilDepth, dead ? 0 : Math.max(0, reaction) * (enemy.boss ? .0018 : .0045), 18, timing.dt)
     const visualDepth = enemy.z + actor.recoilDepth
-    const hover = [3, 4, 5].includes(enemy.kind) && !enemy.boss && !dead
+    const hover = [3, 4, 5, 14].includes(enemy.kind) && !enemy.boss && !dead
       ? .26 + Math.sin(time * 4 + actor.sequence) * .14 : 0
     battlePosition(actor.root.position, enemy.lane + actor.separation, visualDepth, hover)
     // 倒向远离镜头的方向：被击杀的怪物朝画面远端倒下，而不是朝镜头扑倒。
