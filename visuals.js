@@ -56,14 +56,14 @@ function gateLabel(name){
 function gateLines(name){return name.split(' / ').flatMap(part=>gateLabel(part).split(' / '))}
 
 // 世界运动基准（单位/秒）：光幕、宝箱、路面使用同一速度，怪物另加自身行进速度。
-const battleLanes=Object.freeze(globalThis.__rampageFourLanes?[-1,0,1,2]:[-1,0,1]);
+const battleLanes=Object.freeze([-1,0,1,2]);
 const laneCount=battleLanes.length,laneMax=battleLanes.at(-1),laneCenter=(laneMax-1)/2;
 const laneClamp=x=>Math.max(-1,Math.min(laneMax,x));
 const laneIndex=x=>Math.round(laneClamp(x))+1;
 const laneNearest=x=>battleLanes[laneIndex(x)];
 const laneRandom=()=>battleLanes[Math.floor(Math.random()*laneCount)];
 const laneAtScreen=(x,w)=>battleLanes[Math.max(0,Math.min(laneCount-1,Math.floor(x/Math.max(1,w)*laneCount)))];
-const laneName=x=>(laneCount===4?['左外','左内','右内','右外']:['左','中','右'])[laneIndex(x)];
+const laneName=x=>['左外','左内','右内','右外'][laneIndex(x)];
 const roadSpeed=2.4;
 function roadDistance(time){return time*roadSpeed}
 

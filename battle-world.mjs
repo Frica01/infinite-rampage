@@ -28,7 +28,7 @@ export function buildRoadMarkings() {
   const laneDashes = []
   for (let i = 0; i < 3 * repeat / 3; i++) {
     const z = 42 - i * 3
-    for (const boundary of (worldLaneCount()===4?[-1,0,1]:[-.5,.5])) {
+    for (const boundary of [-1,0,1]) {
       const wear = .80 + noise(i % (repeat / 3) + boundary) * .16
       laneDashes.push([boundary * laneWidth, .012, z, .055, .012, 1.15, 0, new T.Color().setScalar(wear)])
     }

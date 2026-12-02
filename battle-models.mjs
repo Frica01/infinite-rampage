@@ -341,7 +341,7 @@ export function setWeapon(actor, index, recoil, alternate, pose) {
     primary.worldToLocal(actor.muzzleLocal)
     primary.quaternion.set(.43332, .55689, .43981, .55559)
     // Staff geometry is long along Z; its normalized height is not its length.
-    primary.scale.multiplyScalar(staffLength ? staffLength / Math.max(.001,bounds.max.z-bounds.min.z) : ([0.10, 0.24, 0.44, 0.13, 0.14, 0.13, 0.44, 0.44, 0.30][index] ?? 0.23))
+    primary.scale.multiplyScalar(staffLength ? staffLength / Math.max(.001,bounds.max.z-bounds.min.z) : ([0.10, 0.16, 0.44, 0.13, 0.14, 0.13, 0.44, 0.44, 0.30][index] ?? 0.23))
     if ([2, 6, 7].includes(index)) primary.rotateX(-Math.PI * .42)
     hand.add(primary)
     if (index === 3 && left && right) {

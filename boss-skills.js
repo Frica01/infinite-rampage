@@ -44,10 +44,9 @@ function drawBossDuel(ctx,P,state){
  return count;
 }
 /* Telegraphs are simulation-time events, owned by each living fixed boss. */
-function bossLanes(){return typeof battleLanes!=='undefined'?battleLanes:[-1,0,1]}
+function bossLanes(){return typeof battleLanes!=='undefined'?battleLanes:[-1,0,1,2]}
 function bossCastLanes(e,tier,x){
  const all=bossLanes(),last=all.at(-1),lane=Math.max(-1,Math.min(last,Math.round(x))),ice=e.variant===1;
- if(all.length===3){let lanes=ice?[lane===-1?0:-1,lane===1?0:1]:[lane];if(ice&&lanes.includes(lane))lanes=all.filter(l=>l!==lane);if(tier>=3||e.worldBoss||e.theme==='keyboard'||e.theme==='ai')lanes=[lane,lane===1?0:lane+1];if(e.theme==='ball')lanes=[-1,1];if(['chicken','office','cat'].includes(e.theme))lanes=tier>=3?[lane,lane===1?0:lane+1]:[lane];return {lane,ice,lanes}}
  const pair=[lane,lane===last?lane-1:lane+1];
  let lanes=ice?all.filter(l=>l!==lane).sort((a,b)=>Math.abs(b-lane)-Math.abs(a-lane)).slice(0,2):[lane];
  if(tier>=3||e.worldBoss||e.theme==='keyboard'||e.theme==='ai')lanes=pair;

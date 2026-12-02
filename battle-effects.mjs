@@ -8,7 +8,7 @@ export const gateWidth = laneWidth * .88
 
 export function createBattleEffects(scene, adapters) {
   const owned = []
-  const laneOffset=globalThis.__rampageFourLanes?.5:0
+  const laneOffset=.5
   const dummy = new T.Object3D(), tint = new T.Color()
   const timeUniform = { value: 0 }
   function mesh(geometry, material, max, dynamic = true) {

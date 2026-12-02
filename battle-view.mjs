@@ -4,8 +4,8 @@ import { blinkCameraLane } from './gpu-performance.mjs'
 
 export const laneWidth = 2.15
 export const depthScale = 48
-export const worldLaneCount=()=>globalThis.__rampageFourLanes?4:3
-export const worldLaneCenter=()=> (worldLaneCount()-3)*.5
+export const worldLaneCount=()=>4
+export const worldLaneCenter=()=>.5
 export const worldLaneX=lane=>(lane-worldLaneCenter())*laneWidth
 
 export function battlePosition(target, lane, depth, height = 0) {
@@ -60,7 +60,7 @@ export function createBattleView() {
     spread = MathUtils.lerp(spread, framing.spread, easing)
     bossFraming = MathUtils.lerp(bossFraming, framing.boss, easing)
     shake = fresh || !next ? 0 : impactCameraOffset(time - (next.lastImpact ?? -100), shake, dt)
-    const portraitDistance = framing.portrait+(worldLaneCount()===4?Math.max(.5,2.8/Math.max(.45,aspect)-2):0)
+    const portraitDistance = framing.portrait+Math.max(.5,2.8/Math.max(.45,aspect)-2)
     camera.position.set(follow, 9.2 + spread + shake + Math.max(-.026,Math.min(.026,heavyShake)) + portraitDistance * 0.65, 7.8 + spread + bossFraming + portraitDistance)
     target.set(follow, 0.5 + bossFraming * 0.6, -12.8 - bossFraming * 3)
     camera.lookAt(target)
