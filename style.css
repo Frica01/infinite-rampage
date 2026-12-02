@@ -194,8 +194,7 @@ main,#overlay,#codexPanel{touch-action:pan-y;overscroll-behavior:contain}
 
 /* Four-lane active skill: isolated touch surface, no interference with canvas swipes. */
 
-/* Release candidate: mode switch is only in the lobby; keep the same local save. */
-#laneSwitch{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;margin-top:5px;border-radius:8px;border:1px solid #78d5c680;color:#b1f1dd;font-size:12px;text-decoration:none;background:#203c49}#laneSwitch[hidden]{display:none}#laneSwitch:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
 
 /* Release controls: direction is readable without a keyboard; keep touch targets stable. */
 
