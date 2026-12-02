@@ -696,6 +696,21 @@ const campaignTactics=[
  {bias:.54,squad:.50,heal:.09,hint:'重装治疗 · 集中输出、优先清除祭司'},
  {bias:.54,squad:.50,range:.94,aura:.18,flank:2,hint:'综合对抗 · 混合构筑、灵活换道'},
 ];
+// Scheduled challenge profiles: stage 1, all opening waves and endless are unchanged.
+const campaignChallenge=[null,{interval:.97,surge:0,lanes:3},{interval:.95,surge:0,lanes:3},{interval:.93,surge:1,lanes:3},{interval:.90,surge:1,lanes:3},{interval:.87,surge:1,lanes:4},{interval:.84,surge:1,lanes:4},{interval:.82,surge:2,lanes:4}];
+function campaignChallengeProfile(a){return a?.mode==='campaign'&&a.wave>=3?campaignChallenge[a.campaignStage]??null:null}
+function trainingAttackMultiplier(mode,stage,level){
+ const n=Math.max(0,Number(level)||0);
+ // Retain first ten training levels exactly. Late campaign training remains beneficial
+ // but returns diminish; saved level, cost and endless/first-stage bonuses are unchanged.
+ const effective=mode==='campaign'&&stage>0&&n>10?10+30*(n-10)/(30+n-10):n;
+ return 1+.05*effective;
+}
+function campaignBossChallenge(a,e){
+ if(a?.mode!=='campaign'||a.campaignStage<3||!e.fixed||e.hiddenBoss)return null;
+ const late=a.campaignStage>=6;
+ return {cap:late?.10:.12,normal:late?.10:.12,exposed:late?.25:.24,core:late?.27:.26,overflow:late?.035:.04};
+}
 function campaignTactic(a){return a.mode==='campaign'&&a.wave>=3?campaignTactics[a.campaignStage]:null}
 function campaignAttackInterval(a,e){return (e.kind===3?2.4:3.4)*(campaignTactic(a)?.range??1)*(a.mode==='campaign'&&a.eliteChallenge&&a.wave>=3?.90:1)}
 function campaignAura(a){return (campaignTactic(a)?.aura??.15)+(a.mode==='campaign'&&a.eliteChallenge&&a.wave>=3?.03:0)}
@@ -803,7 +818,9 @@ function spawnRhythm(a,d,dps){
  }
  let batches=rest?1:extremeSurge(a,d)?4:surging?3:a.wave===1&&travel<12?1:2;
  if(a.mode==='campaign'&&a.campaignStage>=6&&a.wave===1){count=Math.min(2,count);batches=Math.min(2,batches);}
- return {count,batches,spacing:surging?.035:.05,interval:d.interval*(rest?3.2:surging?.65:travel<8?1.15:1)/worldRules[a.world].spawn*(a.mode==='campaign'&&a.wave<3?1.10+(a.campaignStage||0)*.025+(a.campaignStage>=6&&a.wave===1?.12:0):1)};
+ const challenge=campaignChallengeProfile(a);
+ if(challenge&&!rest&&surging){count=Math.min(20,count+challenge.surge);batches=Math.max(batches,challenge.lanes);}
+ return {count,batches,spacing:surging?.035:.05,interval:d.interval*(rest?3.2:surging?.65:travel<8?1.15:1)/worldRules[a.world].spawn*(a.mode==='campaign'&&a.wave<3?1.10+(a.campaignStage||0)*.025+(a.campaignStage>=6&&a.wave===1?.12:0):1)*(challenge&&!rest?challenge.interval:1)};
 }
 function isEndless(a){return a?.mode==='endless'}
 // Late surge widens the existing formation, not the existing spawn budget.
@@ -978,7 +995,7 @@ function refreshLobbyRecord(){$('record').textContent=`无限纪录：${best.kil
 function menu(){$('heroHealth').hidden=true;setHudDetails(false);combatHaptics(false);$('bestiaryPanel').hidden=true;$('sortieGuide').hidden=true;cancelGesture();hideRoundReport();showRole();refreshExploration();$('achievementsPanel').hidden=true;const unlocked=campaignUnlocked();campaignOptions.forEach((option,i)=>{option.disabled=i>unlocked});$('campaignStage').value=String(unlocked);campaignHint();refreshTraining();phase='menu';s=null;refreshBlinkHUD(null);$('menu').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;refreshLobbyRecord();}
 roles.forEach((r,i)=>{let b=document.createElement('button'),img=document.createElement('img'),name=document.createElement('span'),tag=document.createElement('small');b.type='button';b.style.setProperty?.('--hero-accent',r.color);img.src=globalThis.rampageHeroPortraits?.['./assets/portraits/hero'+i+'.png']||'assets/portraits/hero'+i+'.png';img.alt='';name.textContent=r.name;tag.textContent=['策略','反击','元素','重炮'][i];b.append(img);b.append(name);b.append(tag);b.classList.toggle('active',i===selected);b.setAttribute?.('aria-pressed',String(i===selected));b.onclick=()=>{selected=i;showRole();[...$('characters').children].forEach((x,j)=>{x.classList.toggle('active',i===j);x.setAttribute?.('aria-pressed',String(i===j))})};$('characters').append(b)});
 function resetForeground(){if(typeof ctx.reset==='function')ctx.reset();else{ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height)}ctx.setTransform(D,0,0,D,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'}
-function start(mode,requestedStage=0){resetForeground();setHudDetails(false);$('heroHealth').hidden=true;$('weatherStatus').hidden=true;$('bestiaryPanel').hidden=true;cancelGesture();hideRoundReport();const campaignStage=mode==='campaign'&&Number.isInteger(requestedStage)&&requestedStage>=0&&requestedStage<=campaignUnlocked()?requestedStage:0;$('nextStage').hidden=true;$('codexPanel').hidden=true;$('achievementsPanel').hidden=true;let r=roles[selected];const research=Number($('researchRoute').value)-1,eliteChallenge=mode==='campaign'&&$('eliteMode').value==='1'&&explorationUnlocked('conqueror');floats=[];effects=[];particles.length=0;portalFlashes.length=0;s={eliteChallenge,researchRecipe:Number.isInteger(research)&&research>=0&&research<fusionRecipes.length&&explorationUnlocked('collector')?research:-1,fusionMask:0,iceStormReady:0,overclockReady:0,overclockUntil:0,talentCount:0,talentCharge:0,counterReady:0,counterUntil:0,buildPoints:buildRoutes.map(()=>0),voidReady:0,peakTeam:1,peakDps:0,defeated:[],support:[],supportIncoming:[],mode,campaignStage,world:mode==='campaign'?campaignStages[campaignStage].world:selectedWorld(),skin:selectedSkin(),role:selected,t:0,lane:0,x:0,laneVelocity:0,hp:r.hp,maxHp:r.hp,damage:r.damage*(1+.05*(best.training||0)),rate:r.rate,shots:1,team:1,army:[1,0,0,0,0,0,0,0],timers:[0,0,0,0,0,0,0,0],casualties:0,coins:0,nestTimer:30,weapon:0,weaponLevel:0,quality:0,loot:[],lootTimer:8,element:null,flame:0,chain:0,blast:0,leech:0,crit:.08,armor:0,frost:0,fusion:false,level:1,xp:0,kills:0,wave:1,enemies:[],gates:[],bullets:[],hostile:[],spawn:0,gate:.5,fire:0,bossWave:0,lockedTime:0,rageUntil:0,breach:null,defense:defenseMax,heroRide:false,notice:'',noticeTime:0};particles=[];$('defense').style.width='100%';$('defense').style.background='#64c9bd';$('defenseText').textContent='防线 100%';$('buildProgress').textContent=buildSummary(s);$('heroTalent').textContent=heroTalentText(s);refreshTacticalStrip(s);phase='play';refreshBlinkHUD(s);refreshBattleHeader(s,{surge:false,rest:false},false);$('tacticalAlert').hidden=true;$('bossPanel').hidden=true;$('hudCombatStats').textContent='击杀 0 · 金币 0';growthState(s);eventRun(s);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(true);$('menu').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;sampleRoundGrowth(s,armyDps(s));updateSortieGuide();}
+function start(mode,requestedStage=0){resetForeground();setHudDetails(false);$('heroHealth').hidden=true;$('weatherStatus').hidden=true;$('bestiaryPanel').hidden=true;cancelGesture();hideRoundReport();const campaignStage=mode==='campaign'&&Number.isInteger(requestedStage)&&requestedStage>=0&&requestedStage<=campaignUnlocked()?requestedStage:0;$('nextStage').hidden=true;$('codexPanel').hidden=true;$('achievementsPanel').hidden=true;let r=roles[selected];const research=Number($('researchRoute').value)-1,eliteChallenge=mode==='campaign'&&$('eliteMode').value==='1'&&explorationUnlocked('conqueror');floats=[];effects=[];particles.length=0;portalFlashes.length=0;s={eliteChallenge,researchRecipe:Number.isInteger(research)&&research>=0&&research<fusionRecipes.length&&explorationUnlocked('collector')?research:-1,fusionMask:0,iceStormReady:0,overclockReady:0,overclockUntil:0,talentCount:0,talentCharge:0,counterReady:0,counterUntil:0,buildPoints:buildRoutes.map(()=>0),voidReady:0,peakTeam:1,peakDps:0,defeated:[],support:[],supportIncoming:[],mode,campaignStage,world:mode==='campaign'?campaignStages[campaignStage].world:selectedWorld(),skin:selectedSkin(),role:selected,t:0,lane:0,x:0,laneVelocity:0,hp:r.hp,maxHp:r.hp,damage:r.damage*trainingAttackMultiplier(mode,campaignStage,best.training||0),rate:r.rate,shots:1,team:1,army:[1,0,0,0,0,0,0,0],timers:[0,0,0,0,0,0,0,0],casualties:0,coins:0,nestTimer:30,weapon:0,weaponLevel:0,quality:0,loot:[],lootTimer:8,element:null,flame:0,chain:0,blast:0,leech:0,crit:.08,armor:0,frost:0,fusion:false,level:1,xp:0,kills:0,wave:1,enemies:[],gates:[],bullets:[],hostile:[],spawn:0,gate:.5,fire:0,bossWave:0,lockedTime:0,rageUntil:0,breach:null,defense:defenseMax,heroRide:false,notice:'',noticeTime:0};particles=[];$('defense').style.width='100%';$('defense').style.background='#64c9bd';$('defenseText').textContent='防线 100%';$('buildProgress').textContent=buildSummary(s);$('heroTalent').textContent=heroTalentText(s);refreshTacticalStrip(s);phase='play';refreshBlinkHUD(s);refreshBattleHeader(s,{surge:false,rest:false},false);$('tacticalAlert').hidden=true;$('bossPanel').hidden=true;$('hudCombatStats').textContent='击杀 0 · 金币 0';growthState(s);eventRun(s);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(true);$('menu').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;sampleRoundGrowth(s,armyDps(s));updateSortieGuide();}
 $('train').onclick=()=>{if(phase==='menu')purchaseTraining()};$('reportTrain').onclick=()=>{if(phase==='end'&&s&&!s.won)purchaseTraining()};$('endless').onclick=()=>{if(syncLaunchReadiness())start('endless')};$('campaign').onclick=()=>{if(syncLaunchReadiness())start('campaign',Number($('campaignStage').value))};$('nextStage').onclick=()=>{if(phase==='end'&&s.won&&s.mode==='campaign'&&s.campaignStage+1<campaignStages.length)start('campaign',s.campaignStage+1)};$('retry').onclick=()=>{if(phase==='end'&&s)start(s.mode,s.campaignStage)};$('reportDiagnostics').onclick=()=>{if(phase!=='end')return;const open=$('perfInfo').hidden;$('perfInfo').hidden=!open;$('reportDiagnostics').textContent=open?'收起性能详情':'展开性能详情';$('reportDiagnostics').setAttribute?.('aria-expanded',String(open))};$('home').onclick=menu;$('resume').onclick=()=>{if(phase!=='pause')return;phase='play';refreshBlinkHUD(s);combatHaptics(true);$('overlay').hidden=true};$('pause').onclick=toggle;
 function combatDetails(a){
  const roster=a.army.flatMap((n,i)=>n?[units[i].name+' '+n]:[]).join(' · ');
@@ -1273,15 +1290,15 @@ function counterPower(weapon,type){if(type==='armor')return weapon===4?1.5:weapo
 function bossSiegeDamage(a,e,n,lane=null){
  const g=e.siegeGuard;if(!g||n<=0)return n;
  if(e.z>.520001){const applied=Math.min(n,Math.max(0,e.hp-e.max*.75));if(applied<n)g.blockedAt=a.t;return applied;}
- const cap=g.raid?.08:g.duel?.10:.15;
+ const challenge=campaignBossChallenge(a,e),cap=g.raid?.08:g.duel?.10:challenge?.cap??.15;
  if(g.at==null){g.at=a.t;g.budget=e.max*cap;g.overflow=0;}
  const elapsed=Math.max(0,a.t-g.at);g.at=a.t;
  const core=e.parts?.armor.hp===0&&Number.isFinite(lane)&&Math.abs(lane-e.parts.coreLane)<.48;
- const refill=g.raid?Math.max(e.exposedUntil>a.t?.13:.065,core?.16:0):g.duel?Math.max(e.exposedUntil>a.t?.15:.09,core?.17:0):Math.max(e.exposedUntil>a.t?.22:.15,core?.24:0);
+ const refill=g.raid?Math.max(e.exposedUntil>a.t?.13:.065,core?.16:0):g.duel?Math.max(e.exposedUntil>a.t?.15:.09,core?.17:0):Math.max(e.exposedUntil>a.t?(challenge?.exposed??.22):(challenge?.normal??.15),core?(challenge?.core??.24):0);
  g.budget=Math.min(e.max*cap,g.budget+elapsed*e.max*refill);
  // A shared reserve converts 12% of excess (core 20%), bounded at 5% HP/s (core 8%).
  // No initial reserve and no per-hit refill: a burst cannot bypass entry protection.
- const overflowRate=g.raid?(core?.05:.025):g.duel?(core?.05:.03):(core?.08:.05);
+ const overflowRate=g.raid?(core?.05:.025):g.duel?(core?.05:.03):(core?.08:(challenge?.overflow??.05));
  g.overflow=Math.min(e.max*overflowRate,(g.overflow||0)+elapsed*e.max*overflowRate);
  const base=Math.min(n,g.budget),extra=Math.min((n-base)*(core?.20:.12),g.overflow);
  g.budget=Math.max(0,g.budget-base);g.overflow=Math.max(0,g.overflow-extra);
