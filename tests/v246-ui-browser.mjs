@@ -80,6 +80,12 @@ try{
       await page.evaluate(()=>menu());
     }
   }
+  // Freeze simulation only for reproducible visual evidence; cross via real update().
+  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;s.gates=[{z:.18,ids:[9,0,[...rareEvolutionGates.keys()][0]],born:0,reveal:1}];phase='pause';draw(0)})
+  await page.screenshot({path:resolve(out,width+'-energy-approach.png')})
+  const crossed=await page.evaluate(()=>{phase='play';const before=s.damage;s.gates[0].z=.06001;update(.01);phase='pause';s.t+=.18;draw(0);return {buff:s.damage>before,kind:portalFlashes.at(-1)?.kind,gates:s.gates.length}})
+  assert.deepEqual(crossed,{buff:true,kind:'normal',gates:0})
+  await page.screenshot({path:resolve(out,width+'-energy-cross.png')})
   assert.deepEqual(errors,[]);results.push({width,height,errors,mode:'Canvas fallback layout'});await page.close()
  }
  console.log('PASS: production browser, 3 viewport sizes, six UI screens, real portraits, no page errors or horizontal overflow')

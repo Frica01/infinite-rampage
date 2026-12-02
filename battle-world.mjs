@@ -10,8 +10,10 @@ const palettes = [
   ['#a6cabb', '#8fbbc4', '#fff0c8', '#465c62', '#789487', '#658c83', '#b0ddc8'],
 ]
 const repeat = 126
-const roadLength = 150
-const asphaltRepeat = 21
+const roadLength = 200
+const roadCenter = -50
+const asphaltRepeat = 28
+export function roadSpan(){return {near:roadCenter+roadLength/2,far:roadCenter-roadLength/2,width:laneWidth*3.19}}
 const tile = new T.Object3D()
 const noise = n => { const v = Math.sin(n * 127.1 + 13.7) * 43758.5453; return v - Math.floor(v) }
 const dusk = ['#71879c', '#51476e', '#956b65', '#5b8289'].map(color => new T.Color(color))
@@ -24,8 +26,8 @@ export function roadTextureOffset(distance) {
 
 export function buildRoadMarkings() {
   const laneDashes = []
-  for (let i = 0; i < 2 * repeat / 3; i++) {
-    const z = 18 - i * 3
+  for (let i = 0; i < 3 * repeat / 3; i++) {
+    const z = 42 - i * 3
     for (const boundary of [-.5, .5]) {
       const wear = .80 + noise(i % (repeat / 3) + boundary) * .16
       laneDashes.push([boundary * laneWidth, .012, z, .055, .012, 1.15, 0, new T.Color().setScalar(wear)])
@@ -187,12 +189,12 @@ export function createBattleWorld(scene, assets, roadDistance) {
   sky.frustumCulled = false
   scene.add(sky)
 
-  const ground = new T.Mesh(new T.BoxGeometry(440, 0.8, 290), concrete)
-  ground.position.set(0, -0.51, -125)
+  const ground = new T.Mesh(new T.BoxGeometry(440, 0.8, 340), concrete)
+  ground.position.set(0, -0.51, -100)
   ground.receiveShadow = true
   const road = new T.Mesh(new T.PlaneGeometry(laneWidth * 3.19, roadLength), roadMaterial)
   road.rotation.x = -Math.PI / 2
-  road.position.set(0, 0, -51)
+  road.position.set(0, 0, roadCenter)
   road.receiveShadow = true
   scene.add(ground, road)
   // Two fixed buffers, one visible draw batch at most. Depth testing preserves foreground objects.
@@ -240,10 +242,10 @@ export function createBattleWorld(scene, assets, roadDistance) {
   const postBodies = [], reflectors = []
   const postSpacing = 14
   for (const side of [-1, 1]) {
-    shoulders.push([side * 4.12, -0.04, -50, 1.2, 0.12, 148], [side * 3.48, 0.07, -50, 0.14, 0.15, 148])
-    fixedPaint.push([side * 3.08, 0.012, -53, 0.055, 0.012, 142], [side * 3.56, .151, -50, .095, .012, 148])
-    for (let i = 0; i < 2 * repeat / postSpacing; i++) {
-      const z = 6 - i * postSpacing
+    shoulders.push([side * 4.12, -0.04, roadCenter, 1.2, 0.12, roadLength], [side * 3.48, 0.07, roadCenter, 0.14, 0.15, roadLength])
+    fixedPaint.push([side * 3.08, 0.012, roadCenter, 0.055, 0.012, roadLength], [side * 3.56, .151, roadCenter, .095, .012, roadLength])
+    for (let i = 0; i < 3 * repeat / postSpacing; i++) {
+      const z = 48 - i * postSpacing
       postBodies.push([side * 3.86, .30, z, .19, .58, .22])
       reflectors.push([side * 3.86, .52, z, .20, .10, .23])
     }
