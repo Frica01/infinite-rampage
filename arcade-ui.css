@@ -122,3 +122,6 @@ button:disabled{cursor:not-allowed;opacity:.55}
 }
 @media(max-height:600px){#menu #previewPanel{min-height:120px}#heroPreview{height:100px}#overlay .resultCrest{width:35px;height:35px;margin:0 auto 3px}#overlay .resultCrest span{font-size:18px}}
 @media(prefers-reduced-motion:reduce){#menu:not([hidden]),#overlay:not([hidden]){animation:none!important}#menu button{transition:none!important}}
+
+/* V2.4.9 — variant trophies and a short portrait inspection, no perpetual animation. */
+.variantTrophy{display:inline-block;margin:3px 5px 3px 0;padding:6px 9px;border:1px solid #7293ad55;border-radius:9px;background:#192d40;color:#a9bdcd;font-size:11px}.variantTrophy.collected{border-color:#d9b4f29a;color:#e4c9f5;background:#3a2e50}.bestiaryCard.discovered:hover .livingPortrait{animation:portraitInspect .6s ease-in-out both}@keyframes portraitInspect{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-3px) rotate(-3deg)}70%{transform:translateY(0) rotate(2deg)}}@media(prefers-reduced-motion:reduce){.bestiaryCard.discovered:hover .livingPortrait{animation:none}}

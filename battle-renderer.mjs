@@ -139,7 +139,7 @@ export function createBattleRenderer(canvas, adapters) {
     }
     const phase=gait.phase*2
     const hover=[3,4,5].includes(enemy.kind) ? .26+Math.sin(time*4+gait.seed*6)*.14 : Math.sin(phase*Math.PI)*.018
-    let color=enemy.themeColor || '#ffffff'
+    let color=enemy.themeColor || variantTint(enemy)
     if(enemy.slow>0)color='#a0e2ff'
     if(time-(enemy.lastShieldHit??-100)<.12)color='#a9e8ff'
     if(time-(enemy.lastBodyHit??-100)<.16)color='#ffc7bd'
@@ -148,6 +148,7 @@ export function createBattleRenderer(canvas, adapters) {
     return ok
   }
 
+  function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':'#ffffff'}
   function drawEnemy(enemy, playerLane, time, timing, dead = false, quality='medium') {
     if(dead&&!enemy.boss&&!enemy.nest&&time-enemy.deathTime>=.58)return
     const { key, height: tall } = enemyAppearance(enemy)
@@ -191,7 +192,7 @@ export function createBattleRenderer(canvas, adapters) {
     }
     // 没有死亡骨骼动作的怪物向后仰倒（远离镜头），不要朝镜头正面扑倒。
     actor.root.rotation.set(dead && !actor.hasDeath ? chibiDeathTilt(age) : dead || attacking || dashing ? 0 : -reaction * (enemy.boss ? .035 : .10), actor.yaw, 0)
-    let color = enemy.themeColor || '#ffffff'
+    let color = enemy.themeColor || variantTint(enemy)
     if (enemy.combatPhase >= 3) color = enemy.variant === 1 ? '#87d9ff' : '#ff9578'
     if (enemy.slow > 0) color = '#a0e2ff'
     if (winding || dashing || meleeState==='armed') color = '#ff9578'
