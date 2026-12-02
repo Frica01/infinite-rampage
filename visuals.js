@@ -771,6 +771,24 @@ function drawHeroEpic(ctx,P,a,color,quality){
 
 
 // V2.6.3: shared crowd presentation, never modifies enemies or simulation.
+// Actual source and destination, projected by the same world camera as the hunter.
+function drawHunterBlinks(ctx,P,a){
+ const ring=(p,r,color,alpha)=>{ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.35,0,0,Math.PI*2);ctx.stroke()};
+ const valid=p=>p.visible!==false&&Number.isFinite(p.x+p.y+p.k);
+ ctx.save();
+ for(const e of a.enemies){if(e.dead||!e.blinkCast)continue;const c=e.blinkCast,p=P(c.to,e.z,.03),q=P(e.lane,e.z,.03);if(!valid(p)||!valid(q))continue;
+  const r=Math.max(10,30*p.k),progress=Math.max(0,Math.min(1,1-c.left/c.total));
+  ring(p,r,'#f3a1ff',.95);ring(p,r*(.5+progress*.5),'#ffdf9c',.8);
+  ctx.globalAlpha=.65;ctx.strokeStyle='#e4aaff';ctx.setLineDash?.([5,5]);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash?.([]);
+  ctx.globalAlpha=1;ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.strokeStyle='#17212a';ctx.lineWidth=3;ctx.strokeText('闪现落点',p.x,p.y-r*.5-5);ctx.fillStyle='#ffd6ff';ctx.fillText('闪现落点',p.x,p.y-r*.5-5);
+ }
+ for(const e of a.blinkEffects??[]){const age=(a.t-e.at)/e.duration;if(age<0||age>=1)continue;const p=P(e.from,e.z,.03),q=P(e.to,e.z,.03),top=P(e.to,e.z,1.8);if(!valid(p)||!valid(q)||!valid(top))continue;
+  const r=Math.max(10,30*q.k),alpha=1-age;ring(p,r*(1+age),'#b692ff',alpha*.85);ring(q,r*(.6+age),'#edb8ff',alpha);
+  ctx.globalAlpha=alpha*.8;ctx.strokeStyle='#e3b2ff';ctx.lineWidth=Math.max(2,5*q.k);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
+  ctx.globalAlpha=alpha*.9;ctx.strokeStyle='#fff1ff';ctx.lineWidth=Math.max(1.5,3*q.k);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(top.x,top.y);ctx.stroke();
+ }
+ ctx.restore();
+}
 function crowdAttack(e){return e.rangedCast??(e.melee&&['windup','armed','dash'].includes(e.melee.state)?e.melee:null)}
 function crowdRole(e){
  if(e.boss||e.nest)return 6;

@@ -129,7 +129,24 @@ try{
   });
   await page.screenshot({path:resolve(out,'four-lanes-'+width+'-first-frame.png')});
   assert.equal(result.first,4);assert.equal(result.ids,4);assert.equal(result.lanes,4);assert(result.inside.every(Boolean),JSON.stringify(result));
-  assert.deepEqual(errors,[]);results.push({width,height,mode:'four-lane WebGL',...result});await page.close();
+  // Genuine model displacement and visible projected telegraph/arrival overlay.
+  const warning=await page.evaluate(()=>{
+    start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=10;s.wave=3;s.x=s.lane=0;
+    enemy(false,1,-1,.6);const e=s.enemies.at(-1);e.hp=e.max=1e9;e.rareHunt=true;e.blinkReady=0;
+    updateHunterBlink(s,e,.01,false);phase='pause';draw(0);
+    return {lane:e.lane,to:e.blinkCast.to,x:renderer.projectEnemy(e).x};
+  });
+  assert.equal(warning.lane,-1);assert(warning.to>=1&&Number.isFinite(warning.x));
+  await page.screenshot({path:resolve(out,'four-lanes-'+width+'-blink-warning.png')});
+  const arrival=await page.evaluate(()=>{
+    const e=s.enemies[0];phase='play';for(let i=0;i<43;i++)update(1/60);phase='pause';draw(0);
+    const p=renderer.projectEnemy(e),fx=s.blinkEffects?.[0];
+    return {lane:e.lane,spent:e.blinkSpent,x:p.x,from:fx?.from,to:fx?.to,engine:window.__battleRenderStats.engine};
+  });
+  assert.equal(arrival.lane,warning.to);assert.equal(arrival.to,warning.to);assert.equal(arrival.from,-1);
+  assert(arrival.spent&&arrival.x>warning.x+10&&arrival.engine==='three-webgl2',JSON.stringify(arrival));
+  await page.screenshot({path:resolve(out,'four-lanes-'+width+'-blink-arrival.png')});
+  assert.deepEqual(errors,[]);results.push({width,height,mode:'four-lane WebGL',...result,warning,arrival});await page.close();
  }
  console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release; software results do not certify hardware')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}
