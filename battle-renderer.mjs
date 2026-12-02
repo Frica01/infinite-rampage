@@ -200,7 +200,7 @@ export function createBattleRenderer(canvas, adapters) {
       if (shieldFlash > .15) color = '#a9e8ff'
       if (reaction > .10) color = '#ffd2a0'
     }
-    actor.color(color, dead || enemy.nest ? 0 : (color==='#ffffff'?.14:.26))
+    actor.color(color, dead || enemy.nest ? 0 : (color==='#ffffff'?0:.16))
     actor.animationLag += timing.dt
     const interval = !enemy.boss && !dead ? (enemy.z > 1 ? (pressure < .83 ? .25 : .18) : enemy.z > .72 ? (pressure < .83 ? .15 : .10) : enemy.z > .40 ? .05 : pressure < .83 ? .033 : 0) : 0
     const distant = !enemy.boss && !dead && !enemy.rangedCast && !winding && !dashing && enemy.z > .72
@@ -418,7 +418,7 @@ export function createBattleRenderer(canvas, adapters) {
         battlePosition(box.root.position, item.lane, item.z)
         box.root.scale.setScalar(item.rescue ? 1.05 : .66)
         box.root.rotation.set(0, Math.PI, 0)
-        box.color(item.rescue ? '#bdf4e4' : '#ffdb9d')
+        box.color(item.trap ? '#ff4864' : item.rescue ? '#bdf4e4' : '#ffdb9d')
       }
     }
     for (const [id, actor] of actors) if (actor.seen !== generation) release(id)

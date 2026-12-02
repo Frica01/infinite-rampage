@@ -267,9 +267,9 @@ function pushElementalProc(items,record){
 }
 
 // Compact fallback drawings match the actual chibi GLB silhouettes. No extra gameplay effects.
-const chibiPalette=[['#9add57','#43765b','#f9c953'],['#f4a05b','#753c62','#ffe6a6'],['#f39a50','#784b76','#ffe0a1'],['#9f83f3','#4a478c','#73eeec'],['#7bdfb0','#438e80','#e7fa90'],['#cf83ec','#7454a6','#9bf1dd'],['#f6dcad','#8e73c7','#d4a9ff'],['#ff826b','#a34267','#ffe279'],['#f79b79','#79528d','#ffe1a5'],['#6db9f7','#4859a1','#a5f3ff'],['#56d4ab','#397e91','#f6db83']];
+const chibiPalette=[['#6bbd28','#43765b','#f9c953'],['#e8782c','#753c62','#ffe6a6'],['#d86d24','#784b76','#ffe0a1'],['#7650d9','#4a478c','#73eeec'],['#2fbe80','#438e80','#e7fa90'],['#aa43d6','#7454a6','#9bf1dd'],['#dfbb83','#8e73c7','#d4a9ff'],['#ed4b39','#a34267','#ffe279'],['#d95f46','#79528d','#ffe1a5'],['#308edc','#4859a1','#a5f3ff'],['#169f78','#397e91','#f6db83']];
 function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning){
- const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#a78bec':e.themeColor||colors[0],dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
+ const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#7950d3':e.themeColor||colors[0],dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
  const shape=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,Math.PI*2);ctx.fill()};
  ctx.save();ctx.translate(p.x,p.y);ctx.scale(r,r);shape(0,0,.95,.34,'#0005');
  const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;ctx.translate(0,bob);const fill=flash?feedback:base;

@@ -9,7 +9,7 @@ import trimesh
 from PIL import Image, ImageDraw
 ROOT=Path(__file__).resolve().parents[1]
 ART=ROOT/'assets/art'; PORTRAITS=ROOT/'assets/portraits'
-PALETTES=[('9add57','43765b','f9c953'),('f4a05b','753c62','ffe6a6'),('f39a50','784b76','ffe0a1'),('9f83f3','4a478c','73eeec'),('7bdfb0','438e80','e7fa90'),('cf83ec','7454a6','9bf1dd'),('f6dcad','8e73c7','d4a9ff'),('ff826b','a34267','ffe279'),('f79b79','79528d','ffe1a5'),('6db9f7','4859a1','a5f3ff'),('56d4ab','397e91','f6db83'),('a78bec','554a8d','8feeff')]
+PALETTES=[('6bbd28','43765b','f9c953'),('e8782c','753c62','ffe6a6'),('d86d24','784b76','ffe0a1'),('7650d9','4a478c','73eeec'),('2fbe80','438e80','e7fa90'),('aa43d6','7454a6','9bf1dd'),('dfbb83','8e73c7','d4a9ff'),('ed4b39','a34267','ffe279'),('d95f46','79528d','ffe1a5'),('308edc','4859a1','a5f3ff'),('169f78','397e91','f6db83'),('7950d3','554a8d','8feeff')]
 
 def lin(c):
  a=np.array([int(c[i:i+2],16)/255 for i in (0,2,4)]);return np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4)
@@ -97,7 +97,7 @@ def build(i):
   v[:,0]*=.55;n[:,0]/=.55;n/=np.linalg.norm(n,axis=1,keepdims=True);pivots=[(x*.55,y,z) for x,y,z in pivots]
  # Keep base at ground, including flying species; renderer owns hover height.
  ymin=v[:,1].min();v[:,1]-=ymin;pivots=np.array(pivots,float);pivots[:,1]-=ymin
- j={'asset':{'version':'2.0','generator':'Infinite Rampage chibi enemies Beta8'},'scene':0,'scenes':[{'nodes':[0,1]}],'nodes':[{'mesh':0,'skin':0,'name':'ChibiBody'},{'name':'Root','translation':pivots[0].tolist(),'children':list(range(2,7))}], 'meshes':[], 'skins':[], 'animations':[], 'materials':[{'name':'Candy matte','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0,'roughnessFactor':.76}}], 'accessors':[], 'bufferViews':[], 'buffers':[{}]};b=bytearray()
+ j={'asset':{'version':'2.0','generator':'Infinite Rampage chibi enemies RC2'},'scene':0,'scenes':[{'nodes':[0,1]}],'nodes':[{'mesh':0,'skin':0,'name':'ChibiBody'},{'name':'Root','translation':pivots[0].tolist(),'children':list(range(2,7))}], 'meshes':[], 'skins':[], 'animations':[], 'materials':[{'name':'Candy matte','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0,'roughnessFactor':.76}}], 'accessors':[], 'bufferViews':[], 'buffers':[{}]};b=bytearray()
  for k in range(1,6):j['nodes'].append({'name':['Root','Head','LeftArm','RightArm','LeftLeg','RightLeg'][k],'translation':(pivots[k]-pivots[0]).tolist()})
  def acc(a,typ,ctype=5126,bounds=False):
   a=np.ascontiguousarray(a,dtype={5126:'<f4',5123:'<u2'}[ctype]);b.extend(b'\0'*(-len(b)%4));off=len(b);b.extend(a.tobytes());vi=len(j['bufferViews']);j['bufferViews'].append({'buffer':0,'byteOffset':off,'byteLength':a.nbytes});d={'bufferView':vi,'componentType':ctype,'count':len(a),'type':typ}
