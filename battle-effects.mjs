@@ -106,27 +106,28 @@ export function createBattleEffects(scene, adapters) {
 
   function gate(gate, time, quality, playerLane) {
     const reveal = Math.max(0, Math.min(1, gate.reveal ?? 1))
-    if (reveal <= 0) return
-    const rise = reveal * reveal * (3 - 2 * reveal)
+    if (gate.used) return
+    // Full world-space aperture from the first frame. Reveal only animates the entry ripple.
+    const rise = 1
     gate.ids.forEach((id, i) => {
       const lane = i - 1, z = gate.z, color = adapters.gateColor(id)
       const widthFactor = .7 + .3 * rise
       const selected = z < .36 && Math.round(playerLane ?? 0) === lane
       const approach = Math.max(0, Math.min(1, (.36-z)/.30))
       stamp(portals, lane, z, gateHeight / 2 * rise, gateWidth * widthFactor, gateHeight * rise, 1, color,0,0,selected?1.2+approach*.45:1)
-      const rim=.055+(selected?.035*approach:0);
+      const rim=.065+(selected?.035*approach:0);
       for(const side of [-1,1])stamp(gateRims,lane+side*.44*widthFactor,z-.002,gateHeight/2*rise,rim,gateHeight*rise,.045,color,0,0,selected?1.55:1.15)
       stamp(gateRims,lane,z-.002,gateHeight*rise,gateWidth*widthFactor,rim,.045,color,0,0,selected?1.55:1.15)
       for (const side of [-1, 1]) {
-        stamp(frames, lane + side * .44 * widthFactor, z, gateHeight / 2 * rise, .085, gateHeight * rise, .19, '#56626c')
-        stamp(frames, lane + side * .44 * widthFactor, z, .055*rise, .29*rise, .11*rise, .54*rise, '#727d7c')
+        stamp(frames, lane + side * .44 * widthFactor, z, gateHeight / 2 * rise,  .105, gateHeight * rise, .30, '#56626c')
+        stamp(frames, lane + side * .44 * widthFactor, z, .055*rise,  .36*rise, .14*rise, .66*rise, '#727d7c')
       }
-      stamp(gateRipples, lane, z, .022, .86, .68, 1, color, -Math.PI / 2, 0, (.65 + (selected ? approach*.65 : 0)) * reveal)
+      stamp(gateRipples, lane, z, .022, .86, .68, 1, color, -Math.PI / 2, 0, (.65 + (selected ? approach*.65 : 0)))
       const count = quality === 'low' ? 2 : 4
       for (let j = 0; j < count; j++) {
         const progress = (time * (.25 + j * .009) + j * .193) % 1
         const u = Math.sin(time * 2.1 + j * 66.4 + i) * .34
-        stamp(sparks, lane + u*widthFactor, z + Math.sin(j + time) * .005, (.15 + progress * 2)*rise, .045, .085, .045, color, 0, 0, .95 * reveal)
+        stamp(sparks, lane + u*widthFactor, z + Math.sin(j + time) * .005, (.15 + progress * 2)*rise, .045, .085, .045, color, 0, 0, .95)
       }
       // Materializing ripple: the gate announces itself on the road before it is solid.
       if (reveal < 1) {

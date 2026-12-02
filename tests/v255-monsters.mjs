@@ -42,7 +42,7 @@ assert(effects.includes('horizontal*.53, h*.67, horizontal*.53'))
 assert(renderer.includes('actor.root.position.y+actor.root.scale.y*(actor.pose.scale.y+actor.pose.position.y)'))
 // Foreground labels follow bodies, then attack warnings retain top priority.
 assert(game.includes('false,o.g.reveal,s.x,false)'))
-assert(game.includes('drawGateLabels(P,worldEffects);drawRangedWarnings(P);updateHeroHealth'))
+assert(game.includes("drawGateLabels(P,worldEffects?'veil':false);drawRangedWarnings(P);updateHeroHealth"))
 assert(game.includes('drawGateLabels(P);drawRangedWarnings(P)}if(s)'))
 const labels=[],ctx=new Proxy({fillText(t){labels.push(t)},createLinearGradient(){return {addColorStop(){}}}},{get(o,k){return o[k]??(()=>{})}})
 c.ctx=ctx;c.g={z:.18,reveal:1};c.P=(l,z,y=0)=>({x:180+l*120,y:450-y*45,k:1})

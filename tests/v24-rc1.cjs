@@ -5,6 +5,7 @@ for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.read
 const run=x=>vm.runInContext(x,c);
 run(`drawLegacy=()=>{};let readiness='asset-loading',renderCalls=0;renderer={lost:false,readiness:()=>readiness,render(){renderCalls++;throw Error('injected GPU fault')},stats:()=>({engine:'three-webgl2',calls:99,triangles:1000})};draw(0)`);
 assert.equal(run('renderCalls'),0);assert.equal(run('__battleRenderStats.fallbackReason'),'asset-loading');assert.equal(els.scene3d.style.visibility,'hidden');
+run('launchWaitSince=null');assert.equal(run('syncLaunchReadiness("asset-loading",0)'),false);assert.equal(els.endless.disabled,true);assert.equal(run('syncLaunchReadiness("asset-loading",19999)'),false);assert.equal(run('syncLaunchReadiness("asset-loading",20000)'),true);assert.equal(els.campaign.disabled,false);assert.equal(run('syncLaunchReadiness(null,20001)'),true);assert.equal(run('launchWaitSince'),null);
 run(`readiness='asset-failed';draw(0)`);assert.equal(run('__battleRenderStats.fallbackReason'),'asset-failed');assert.equal(run('renderCalls'),0);
 run(`readiness='ready';renderer.lost=true;draw(0)`);assert.equal(run('__battleRenderStats.fallbackReason'),'context-lost');
 run(`renderer.lost=false;draw(0);draw(0)`);assert.equal(run('renderCalls'),1);assert.equal(run('__battleRenderStats.fallbackReason'),'render-error');

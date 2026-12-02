@@ -155,13 +155,13 @@ function drawBattleRoad2d(ctx,P,w,h,index,time){
 // Screen-space energy veil: a translucent cue on the actual projected aperture.
  // Kept independent of Three.js depth, bloom, optional bullets and particle budgets.
 function drawGateVeil(ctx,P,g,i,t,c,reveal,playerLane){
- const l=i-1,r=Math.max(0,Math.min(1,reveal??1)),rise=r*r*(3-2*r),half=.44*(.7+.3*rise),height=2.13*rise;
- if(g.used||rise<.01)return false;
+ const l=i-1,half=.44,height=2.13;
+ if(g.used)return false;
  const A=P(l-half,g.z,0),B=P(l+half,g.z,0),C=P(l+half,g.z,height),D=P(l-half,g.z,height);
  if([A,B,C,D].some(p=>p.visible===false||!Number.isFinite(p.x+p.y)))return false;
  const w=Math.abs(C.x-D.x),h=Math.abs(A.y-D.y);
  if(w<3||h<3)return false;
- const alpha=r*Math.min(1,Math.max(0,(1.34-g.z)/.32)),selected=g.z<.36&&Math.round(playerLane??0)===l;
+ const alpha=Math.min(1,Math.max(0,(1.34-g.z)/.32)),selected=g.z<.36&&Math.round(playerLane??0)===l;
  if(alpha<.01)return false;
  const at=(p,q,k)=>({x:p.x+(q.x-p.x)*k,y:p.y+(q.y-p.y)*k});
  const quad=(a,b,c,d)=>{ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath()};
@@ -182,12 +182,12 @@ function drawGateVeil(ctx,P,g,i,t,c,reveal,playerLane){
 }
 function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1,playerLane=null,showLabel=true){
  if(labelOnly==='veil')drawGateVeil(ctx,P,g,i,t,c,reveal,playerLane);
- const l=i-1, r=Math.max(0,Math.min(1,reveal)),rise=r*r*(3-2*r),half=.44*(.7+.3*rise),height=2.13*rise;
- if(rise<.01)return;
+ const l=i-1,half=.44,height=2.13;
+ if(g.used)return;
  const a=P(l-half,g.z,0),b=labelOnly?null:P(l+half,g.z,0),d=P(l-half,g.z,height),e=P(l+half,g.z,height);
  const x=d.x,y=d.y,w=e.x-d.x,h=a.y-d.y;if(w<(labelOnly?23:3)||h<3||a.visible===false)return;
  // Far gates fade in with distance so nothing pops into the scene at full strength.
- const alpha=Math.min(1,Math.max(0,reveal))*Math.min(1,Math.max(0,(1.34-g.z)/.32)),selected=playerLane!=null&&Math.round(playerLane)===l&&g.z<.36,approach=Math.max(0,Math.min(1,(.36-g.z)/.30));
+ const alpha=Math.min(1,Math.max(0,(1.34-g.z)/.32)),selected=playerLane!=null&&Math.round(playerLane)===l&&g.z<.36,approach=Math.max(0,Math.min(1,(.36-g.z)/.30));
  if(alpha<.01)return;
  ctx.save();ctx.globalAlpha=alpha;
  if(!labelOnly){
