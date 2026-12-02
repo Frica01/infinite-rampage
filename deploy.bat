@@ -10,7 +10,7 @@ set "CREATED=0"
 set "PORT=8088"
 set "URL=http://localhost:%PORT%"
 
-echo Infinite Rampage V2.5.4
+echo Infinite Rampage V2.5.5
 echo [1/5] Checking Docker Desktop...
 where docker >nul 2>&1
 if errorlevel 1 (

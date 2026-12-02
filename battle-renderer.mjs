@@ -120,7 +120,7 @@ export function createBattleRenderer(canvas, adapters) {
     return T.MathUtils.lerp(actor.separation ?? 0, T.MathUtils.clamp(separation, -.155, .155), actor.start ? 1 : 1 - Math.exp(-timing.dt * 5))
   }
 
-  function drawFar(enemy, key, tall, playerLane, time, quality, gait) {
+  function drawFar(enemy, key, tall, horizontal, playerLane, time, quality, gait) {
     // Only in low quality and genuinely far away. Hysteresis avoids repeated swaps at the threshold.
     if (quality !== 'low' || enemy.boss || enemy.nest || enemy.rangedCast || enemy.melee?.state==='windup' || enemy.melee?.state==='dash' || enemy.cast || enemy.impact || enemy.z < (farMembers.has(enemy) ? .99 : 1.08)) {
       farMembers.delete(enemy); return false
@@ -144,7 +144,7 @@ export function createBattleRenderer(canvas, adapters) {
     if(enemy.slow>0)color='#a0e2ff'
     if(time-(enemy.lastShieldHit??-100)<.12)color='#a9e8ff'
     if(time-(enemy.lastBodyHit??-100)<.16)color='#ffc7bd'
-    const ok=batch.add(Math.floor(phase),enemy.lane*laneWidth,hover,-enemy.z*depthScale,tall,enemyFacing(enemy.lane,playerLane,enemy.z),color)
+    const ok=batch.add(Math.floor(phase),enemy.lane*laneWidth,hover,-enemy.z*depthScale,tall,enemyFacing(enemy.lane,playerLane,enemy.z),color,horizontal)
     if(ok){farMembers.add(enemy);farCount++}
     return ok
   }
@@ -152,7 +152,7 @@ export function createBattleRenderer(canvas, adapters) {
   function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':'#ffffff'}
   function drawEnemy(enemy, playerLane, time, timing, dead = false, quality='medium') {
     if(dead&&!enemy.boss&&!enemy.nest&&time-enemy.deathTime>=.58)return
-    const { key, height: tall } = enemyAppearance(enemy)
+    const { key, height: tall, horizontal } = enemyAppearance(enemy)
     // Conservative culling on a bounding sphere, not the screen-space label position.
     battlePosition(actorBounds.center, enemy.lane, enemy.z, tall*.55)
     actorBounds.radius=tall*1.65+1
@@ -161,7 +161,7 @@ export function createBattleRenderer(canvas, adapters) {
     if(!gait){const seed=(++serial*.618)%1;gait={seed,phase:seed};farSeeds.set(enemy,gait)}
     const fast=[1,3,4,5].includes(enemy.kind)
     if(!dead)advanceEnemyGait(gait,enemy.walkSpeed,fast,timing.dt)
-    if (!dead && drawFar(enemy,key,tall,playerLane,time,quality,gait)) return
+    if (!dead && drawFar(enemy,key,tall,horizontal,playerLane,time,quality,gait)) return
     const actor = obtain(enemy, key)
     if (!actor) return
     actor.shadows?.(enemy.boss || enemy.z < .65)
@@ -186,7 +186,8 @@ export function createBattleRenderer(canvas, adapters) {
     battlePosition(actor.root.position, enemy.lane + actor.separation, visualDepth, hover)
     // 倒向远离镜头的方向：被击杀的怪物朝画面远端倒下，而不是朝镜头扑倒。
     if (dead) actor.root.position.y += Math.min(.09, age * .25) * tall * .12
-    actor.root.scale.setScalar(tall * (dead ? (adapters.elasticDeath?.(age,enemy.boss||enemy.nest)??Math.max(.01,1-T.MathUtils.smoothstep(age,1.30,1.64))) : 1))
+    const deathScale=dead?(adapters.elasticDeath?.(age,enemy.boss||enemy.nest)??Math.max(.01,1-T.MathUtils.smoothstep(age,1.30,1.64))):1;
+    actor.root.scale.set(horizontal*deathScale,tall*deathScale,horizontal*deathScale)
     if (!dead || actor.start) {
       const heading = enemy.nest ? 0 : enemyFacing(enemy.lane + actor.separation, winding || dashing ? enemy.melee.lane : playerLane, enemy.z)
       actor.yaw = actor.start ? heading : T.MathUtils.lerp(actor.yaw, heading, 1 - Math.exp(-timing.dt * 8))
@@ -461,7 +462,9 @@ export function createBattleRenderer(canvas, adapters) {
       return view.project(state.x+(actor?.offsetX??0)/laneWidth,actor?.offsetZ??.045,height)
     },
     projectEnemy(enemy) {
-      return view.project(enemy.lane + (actors.get(enemy)?.separation ?? 0), enemy.z, enemyAppearance(enemy).height + .25)
+      const actor=actors.get(enemy),shape=enemyAppearance(enemy);
+      const anchor=actor?view.project(actor.root.position.x/laneWidth,-actor.root.position.z/depthScale,actor.root.position.y+actor.root.scale.y*(actor.pose.scale.y+actor.pose.position.y)+.25):view.project(enemy.lane,enemy.z,shape.height+.25);
+      return {...anchor,bodyWidth:shape.horizontal,bodyHeight:shape.height,baseHeight:shape.baseHeight}
     },
     stats: () => report,
     get lost() { return lost },
