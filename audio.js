@@ -1,6 +1,13 @@
+// User mix is independent of progression and combat RNG.
+const audioPrefs=(()=>{
+ const key='rampage-audio-v1',values={master:1,music:1,sfx:1,musicOn:true,sfxOn:true};
+ try{const p=JSON.parse(localStorage.getItem(key)||'null');if(p&&typeof p==='object'){for(const k of ['master','music','sfx'])if(typeof p[k]==='number'&&Number.isFinite(p[k]))values[k]=Math.max(0,Math.min(1,p[k]));for(const k of ['musicOn','sfxOn'])if(typeof p[k]==='boolean')values[k]=p[k]}}catch{}
+ function set(k,v){if(!Object.hasOwn(values,k)||typeof v!==typeof values[k])return false;if(typeof v==='number'){if(!Number.isFinite(v))return false;v=Math.max(0,Math.min(1,v))}values[k]=v;try{localStorage.setItem(key,JSON.stringify(values))}catch{}return true}
+ return {values,set};
+})();
 /* V2.4.2 — original layered procedural audio, independent of combat RNG. */
 const battleAudio=(()=>{
- let a=null,bus=null,muted=false,noise=null,voices=0,shotVoices=0,active=false,lastHaptic=-Infinity,hapticPriority=0;
+ let a=null,bus=null,muted=!audioPrefs.values.sfxOn,noise=null,voices=0,shotVoices=0,active=false,lastHaptic=-Infinity,hapticPriority=0;
  const last=Object.create(null),key='rampage-haptics-v1';
  let vibration=false;
  try{vibration=localStorage.getItem(key)==='1'}catch{}
@@ -70,7 +77,7 @@ const battleAudio=(()=>{
  }
  function unlock(){try{
   a??=new(window.AudioContext||window.webkitAudioContext)();
-  if(!bus){bus=a.createGain();bus.gain.value=muted?0:.72;const c=a.createDynamicsCompressor?.();if(c){c.threshold.value=-18;c.knee.value=18;c.ratio.value=4;c.attack.value=.003;c.release.value=.15;bus.connect(c);c.connect(a.destination)}else bus.connect(a.destination)}
+  if(!bus){bus=a.createGain();bus.gain.value=muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx;const c=a.createDynamicsCompressor?.();if(c){c.threshold.value=-18;c.knee.value=18;c.ratio.value=4;c.attack.value=.003;c.release.value=.15;bus.connect(c);c.connect(a.destination)}else bus.connect(a.destination)}
   if(a.state!=='running')a.resume()?.catch?.(()=>{});
  }catch{}}
  function noiseBuffer(){if(!noise&&a.createBuffer){const n=Math.ceil(a.sampleRate*.25);noise=a.createBuffer(1,n,a.sampleRate);const data=noise.getChannelData(0);let seed=72341;for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1}}return noise}
@@ -102,7 +109,7 @@ const battleAudio=(()=>{
  }
  function play(type,lane=0,depth=.045){
   const spec=describe(type);if(!spec)return false;haptic(type);
-  if(!a||muted||a.state!=='running')return false;
+  if(!a||muted||!audioPrefs.values.master||!audioPrefs.values.sfx||a.state!=='running')return false;
   const [interval,priority,layers]=spec,t=a.currentTime,isShot=shots.has(type);
   const ceiling=priority===3?24:priority===2?21:priority===1?18:14;
   const count=Math.min(layers.length,ceiling-voices,isShot?10-shotVoices:24);
@@ -113,30 +120,31 @@ const battleAudio=(()=>{
  }
  function syncVibration(){const b=document.getElementById('vibration');if(!b)return;b.disabled=!supports();b.textContent=b.disabled?'震动不可用':'震动'+(vibration?'开':'关');b.setAttribute?.('aria-pressed',String(vibration&&!b.disabled))}
  function toggleVibration(){if(!supports())return false;vibration=!vibration;if(!vibration){try{navigator.vibrate(0)}catch{}}try{localStorage.setItem(key,vibration?'1':'0')}catch{}syncVibration();return vibration}
- return {unlock,play,begin(){if(!active){active=true;lastHaptic=-Infinity;hapticPriority=0}},stopHaptics,toggleVibration,syncVibration,stats(){return {voices,shotVoices}},toggle(){muted=!muted;if(bus)bus.gain.value=muted?0:.72;return muted}};
+ return {unlock,play,begin(){if(!active){active=true;lastHaptic=-Infinity;hapticPriority=0}},stopHaptics,toggleVibration,syncVibration,stats(){return {voices,shotVoices}},syncVolume(){if(bus){const p=bus.gain,t=a.currentTime;p.cancelScheduledValues?.(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx,t+.035)}},toggle(){muted=!muted;audioPrefs.set('sfxOn',!muted);this.syncVolume();return muted}};
 })();
 document.addEventListener('pointerdown',()=>battleAudio.unlock());document.addEventListener('keydown',()=>battleAudio.unlock());
-document.getElementById('sound').onclick=()=>{battleAudio.unlock();document.getElementById('sound').textContent=battleAudio.toggle()?'音效关':'音效开'};
+document.getElementById('sound').onclick=()=>{battleAudio.unlock();battleAudio.toggle();syncAudioControls()};
 const vibrationButton=document.getElementById('vibration');if(vibrationButton){vibrationButton.onclick=()=>battleAudio.toggleVibration();battleAudio.syncVibration()}
 // Original layered score: continuous battle clock, bounded voices and short fades.
 const battleMusic=(()=>{
- let a=null,bus=null,enabled=true,next=0,step=0,scene='',run=null,tension=0,lastTick=0,target=0,nextScan=0,duckUntil=0,ducked=false;
+ let a=null,bus=null,enabled=audioPrefs.values.musicOn,next=0,step=0,scene='',run=null,tension=0,lastTick=0,target=0,nextScan=0,duckUntil=0,ducked=false;
  const live=new Set(),patterns={menu:[0,4,7,11,7,4,2,7],battle:[0,0,7,3,5,0,10,7],boss:[0,0,1,7,0,6,3,1]};
- function fade(value){if(!bus)return;const t=a.currentTime,p=bus.gain;p.cancelScheduledValues?.(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(value,t+.12)}
+ function fade(value){if(!bus)return;const t=a.currentTime,p=bus.gain;p.cancelScheduledValues?.(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(value*audioPrefs.values.master*audioPrefs.values.music,t+.12)}
  function unlock(){try{a??=new(window.AudioContext||window.webkitAudioContext)();if(!bus){bus=a.createGain();bus.gain.value=0;bus.connect(a.destination)}if(a.state!=='running')a.resume()?.catch?.(()=>{})}catch{}}
  function clear(){if(!a)return;for(const v of live){try{const t=a.currentTime;v.g.gain.cancelScheduledValues?.(t);v.g.gain.setValueAtTime(v.g.gain.value,t);v.g.gain.linearRampToValueAtTime(.0001,t+.06);v.o.stop(t+.07)}catch{}}next=0;step=0}
  function note(freq,t,dur,volume,type){if(live.size>=16)return;const o=a.createOscillator(),g=a.createGain(),v={o,g};o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(volume,t+.014);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(bus);live.add(v);o.onended=()=>{live.delete(v);o.disconnect();g.disconnect()};o.start(t);o.stop(t+dur+.01)}
- function intensity(s){if(!s)return 0;const enemies=s.enemies||[];let near=0;for(const e of enemies)if(!e.dead&&e.z<.55)near++;return Math.min(1,near/12+(s.weatherActive?.12:0)+(s.hp/s.maxHp<.45?.28:0)+(s.defense<60?.20:0))}
+ function intensity(s){if(!s)return 0;const enemies=s.enemies||[];let near=0;for(const e of enemies)if(!e.dead&&e.z<.55)near++;return Math.min(1,near/12+Math.min(.20,Math.max(0,(s.wave||1)-1)*.035)+(s.weatherActive?.12:0)+(s.hp/s.maxHp<.45?.28:0)+(s.defense<60?.20:0))}
  function tick(phase,s){if(!a||a.state!=='running')return;const t=a.currentTime;
-  const mode=!enabled||phase==='pause'||phase==='end'?'silent':phase==='menu'?'menu':s?.enemies.some(e=>e.fixed&&!e.dead)?'boss':'battle';
+  const mode=!enabled||!audioPrefs.values.master||!audioPrefs.values.music||phase==='pause'||phase==='end'?'silent':phase==='menu'?'menu':s?.enemies.some(e=>e.fixed&&!e.dead)?'boss':'battle';
   if(mode!==scene||run!==s&&mode!=='silent'){clear();scene=mode;run=s;tension=mode==='boss'?1:0;lastTick=t;nextScan=0;target=tension;duckUntil=mode==='boss'?t+.72:0;ducked=mode==='boss';fade(mode==='silent'?0:ducked?.075:.22);if(mode!=='silent')next=t+.08}
   if(mode==='silent')return;
   if(ducked&&t>=duckUntil){ducked=false;fade(.22)}
   // A delayed callback skips elapsed beats rather than bursting old notes.
   if(next<t-.15)next=t+.03;
   const dt=Math.max(0,Math.min(.25,t-lastTick));lastTick=t;if(t>=nextScan){target=mode==='boss'?1:mode==='battle'?intensity(s):0;nextScan=t+.15}tension+=(target-tension)*(1-Math.exp(-dt*2.6));
-  const beat=mode==='menu'?.42:mode==='boss'?.22:.30,root=mode==='menu'?130.81:mode==='boss'?82.41:110;
-  let budget=2;while(next<t+.10&&budget-->0){const n=patterns[mode][step%8],freq=root*2**(n/12);
+  const beat=mode==='menu'?.42:mode==='boss'?.22:.34-.10*tension,baseRoot=mode==='menu'?130.81:mode==='boss'?82.41:110;
+  const progression=mode==='menu'?[0,-5,-3,-7]:mode==='boss'?[0,-2,1,-5]:[0,3,-2,5];
+  let budget=2;while(next<t+.10&&budget-->0){const root=baseRoot*2**(progression[Math.floor(step/8)%4]/12),n=patterns[mode][step%8],freq=root*2**(n/12);
    note(freq,next,beat*.82,.075,'triangle');if(step%2===0)note(root/2,next,beat*1.5,.09,'sine');
    if(mode==='menu'&&step%4===2)note(freq*2,next,beat*.45,.026,'sine');
    // Add percussion and high ostinato only as local danger grows.
@@ -145,6 +153,10 @@ const battleMusic=(()=>{
    step++;next+=beat;
   }
  }
- return {unlock,tick,duck(){if(a&&enabled&&scene==='boss'){duckUntil=a.currentTime+.72;ducked=true;fade(.075)}},toggle(){enabled=!enabled;clear();scene='';fade(0);return enabled}};
+ return {unlock,tick,duck(){if(a&&enabled&&scene==='boss'){duckUntil=a.currentTime+.72;ducked=true;fade(.075)}},syncVolume(){fade(!enabled||scene==='silent'||!scene?0:ducked?.075:.22)},toggle(){enabled=!enabled;audioPrefs.set('musicOn',enabled);clear();scene='';fade(0);return enabled}};
 })();
-document.addEventListener('pointerdown',()=>battleMusic.unlock());document.addEventListener('keydown',()=>battleMusic.unlock());document.getElementById('music').onclick=()=>{battleMusic.unlock();document.getElementById('music').textContent=battleMusic.toggle()?'音乐开':'音乐关'};
+document.addEventListener('pointerdown',()=>battleMusic.unlock());document.addEventListener('keydown',()=>battleMusic.unlock());document.getElementById('music').onclick=()=>{battleMusic.unlock();battleMusic.toggle();syncAudioControls()};
+const mixControls=[['master','Master'],['music','Music'],['sfx','Sfx']];
+function syncAudioControls(){for(const [k,name] of mixControls)for(const loc of ['Lobby','Pause']){const id='audio'+name+loc,e=document.getElementById(id),out=document.getElementById(id+'Value'),v=Math.round(audioPrefs.values[k]*100);if(e)e.value=String(v);if(out)out.textContent=v+'%'}for(const [id,k,label] of [['music','musicOn','音乐'],['sound','sfxOn','音效']]){const e=document.getElementById(id);if(e){e.textContent=label+(audioPrefs.values[k]?'开':'关');e.setAttribute?.('aria-pressed',String(audioPrefs.values[k]))}}}
+for(const [k,name] of mixControls)for(const loc of ['Lobby','Pause']){const e=document.getElementById('audio'+name+loc);if(e)e.oninput=()=>{audioPrefs.set(k,Number(e.value)/100);battleAudio.syncVolume();battleMusic.syncVolume();syncAudioControls()}}
+syncAudioControls();
