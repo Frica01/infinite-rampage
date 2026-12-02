@@ -20,7 +20,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
+      - name: Install locked dependencies and verify native build modules
+        run: sh scripts/install-build-deps.sh
       - run: npm test
       - run: npm run build
       - run: npm run test:ui
@@ -36,6 +37,10 @@ jobs:
           path: |
             tests/v251-webgl-evidence/
             tests/v251-balance.json
+            tests/v272-balance.json
+            tests/v277-comparison.json
+            tests/v280-playthrough.json
+            tests/v281-samples.json
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()

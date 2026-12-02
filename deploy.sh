@@ -42,7 +42,11 @@ until [ "$(docker inspect -f '{{.State.Health.Status}}' "$name")" = healthy ] &&
   if [ "$i" -ge 30 ]; then docker logs --tail 40 "$name"; exit 1; fi
   sleep 1
 done
-# Keep the old image for manual rollback; delete only the stopped backup container.
-if [ "$old" -eq 1 ]; then docker rm "$backup"; fi
+# The previous image ID may become untagged. Record it before removing the stopped backup.
+if [ "$old" -eq 1 ]; then
+  previous_image=$(docker inspect -f '{{.Image}}' "$backup")
+  echo "[deploy] previous image ID: $previous_image (keep it for manual rollback)"
+  docker rm "$backup"
+fi
 trap - EXIT
 echo "[deploy] healthy: http://localhost:8088"

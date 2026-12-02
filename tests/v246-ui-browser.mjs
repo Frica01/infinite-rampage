@@ -135,5 +135,112 @@ try{
   }
   assert.deepEqual(errors,[]);results.push({width,height,errors,mode:'Canvas fallback layout'});await page.close()
  }
+ // Four-lane fallback: four tap regions and full-height four-choice gate row.
+ const fourPage=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
+ await fourPage.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl2'||type==='webgl')return null;return get.call(this,type,...args)}});
+ await fourPage.goto('http://127.0.0.1:'+server.address().port+'/?lanes=4');
+ await fourPage.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas');
+ const four=await fourPage.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.gates=[{z:.42,ids:evolutionGateIds(s),born:s.t,reveal:0}];phase='pause';draw(0);return {count:laneCount,ids:s.gates[0].ids.length,regions:[.125,.375,.625,.875].map(x=>laneAtScreen(x*innerWidth,innerWidth))}});
+ assert.deepEqual(four,{count:4,ids:4,regions:[-1,0,1,2]});await fourPage.screenshot({path:resolve(out,'four-lanes-390-canvas.png')});
+ await fourPage.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=0;draw(0)});
+ await fourPage.keyboard.press('e');
+ const right=await fourPage.evaluate(()=>({x:s.x,lane:s.lane,ready:s.playerBlinkReady> s.t}));
+ assert.deepEqual(right,{x:2,lane:2,ready:true});
+ assert.equal(await fourPage.locator('#blinkRight,#blinkLeft').count(),0);assert.match(await fourPage.locator('#blinkStatus').textContent(),/闪现 [1-8]s/);
+ await fourPage.evaluate(()=>{s.playerBlinkReady=s.t;draw(0)});
+ await fourPage.keyboard.press('q');assert.equal(await fourPage.evaluate(()=>s.x),0);
+ await fourPage.evaluate(()=>{toggle();draw(0)});assert(await fourPage.locator('#blinkControls').isHidden());
+ await fourPage.keyboard.press('e');assert.equal(await fourPage.evaluate(()=>s.x),0);
+ await fourPage.close();
+ // Real touch taps, mode switching and shared save, portrait and landscape.
+ const touch=await browser.newPage({viewport:{width:320,height:568},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+ const touchErrors=[];touch.on('pageerror',e=>touchErrors.push(e.message));
+ await touch.goto('http://127.0.0.1:'+server.address().port+'/?qa=1');
+ await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas');
+ await touch.evaluate(()=>localStorage.setItem('rampage-v01',JSON.stringify({coins:123,kills:5,level:2})));
+ await touch.locator('#laneSwitch').tap();await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas'&&laneCount===4);
+ assert.equal(new URL(touch.url()).searchParams.get('qa'),'1');
+ assert.equal(await touch.evaluate(()=>JSON.parse(localStorage.getItem('rampage-v01')).coins),123);
+ for(const [width,height] of [[320,568],[844,390]]){
+   await touch.setViewportSize({width,height});
+   await touch.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=0;draw(0)});
+   assert.equal(await touch.locator('#blinkRight,#blinkLeft').count(),0);
+   const x=Math.round(width*.625),y=Math.round(height*.65);
+   await touch.touchscreen.tap(x,y);assert.equal(await touch.evaluate(()=>s.lane),1);
+   await touch.touchscreen.tap(x,y);assert.equal(await touch.evaluate(()=>s.x),2);
+   assert.match(await touch.locator('#blinkStatus').textContent(),/闪现 [1-8]s/);
+   await touch.locator('#pause').tap();assert(await touch.locator('#blinkControls').isHidden());
+   await touch.locator('#resume').tap();assert.match(await touch.locator('#blinkStatus').textContent(),/闪现 [1-8]s/);
+   await touch.evaluate(()=>{s.kills=8;finish(false)});
+   await touch.locator('#retry').tap();assert(await touch.evaluate(()=>s.x===0&&s.playerBlinkReady==null));
+   await touch.screenshot({path:resolve(out,'v277-touch-'+width+'.png')});
+   await touch.evaluate(()=>menu());
+ }
+ // A pointer started before rotation must not select a lane using stale coordinates.
+ await touch.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=0;draw(0);canvas.dispatchEvent(new PointerEvent('pointerdown',{pointerId:7,isPrimary:true,button:0,clientX:200,clientY:150,pointerType:'touch'}))});
+ await touch.setViewportSize({width:390,height:844});await touch.waitForFunction(()=>W===390&&H===844&&gesture===null);
+ await touch.evaluate(()=>canvas.dispatchEvent(new PointerEvent('pointerup',{pointerId:7,isPrimary:true,button:0,clientX:380,clientY:150,pointerType:'touch'})));
+ assert.equal(await touch.evaluate(()=>s.lane),0);await touch.evaluate(()=>menu());
+ await touch.locator('#laneSwitch').tap();await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas'&&laneCount===3);
+ assert.equal(new URL(touch.url()).searchParams.get('lanes'),null);assert(await touch.locator('#blinkControls').isHidden());assert.deepEqual(touchErrors,[]);
+ results.push({mode:'V2.7.7 actual touch / mode switching / shared progress',viewports:[[320,568],[844,390]],errors:touchErrors});await touch.close();
+ // RELEASE CHECK: native controls and real AudioContext (not an audible-device test).
+ for(const [four,width,height] of [[false,390,844],[true,844,390]]){
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:true});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+   if(!localStorage.getItem('rampage-v01'))localStorage.setItem('rampage-v01',JSON.stringify({coins:400,training:0,campaignUnlocked:7}));
+   const Native=window.AudioContext||window.webkitAudioContext;window.__qaAudio=[];
+   if(Native)window.AudioContext=class extends Native{
+    constructor(...args){super(...args);this.qa={context:this,gains:[],notes:0};window.__qaAudio.push(this.qa)}
+    createGain(){const node=super.createGain();this.qa.gains.push(node);return node}
+    createOscillator(){const node=super.createOscillator();this.qa.notes++;return node}
+   };
+  });
+  await page.goto('http://127.0.0.1:'+server.address().port+'/?qa=release'+(four?'&lanes=4':''));
+  await page.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas');
+  assert.equal(await page.locator('#blinkLeft,#blinkRight').count(),0);
+  assert.match(await page.locator('#trainingHint').textContent(),/400\/100/);
+  await page.locator('#menu .volumePanel summary').click();
+  await page.waitForFunction(()=>window.__qaAudio.length===2&&window.__qaAudio.every(a=>a.context.state==='running'&&a.gains.length>0));
+  const set=async(id,value)=>{await page.locator('#'+id).evaluate((e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}))},value)};
+  await set('audioMasterLobby',60);await set('audioMusicLobby',50);await set('audioSfxLobby',80);
+  await page.waitForFunction(()=>Math.abs(__qaAudio[0].gains[0].gain.value-.3456)<.003&&Math.abs(__qaAudio[1].gains[0].gain.value-.066)<.003&&__qaAudio[1].notes>0);
+  const checkSilent=async(label)=>{try{await page.waitForFunction(()=>__qaAudio.every(a=>Math.abs(a.gains[0].gain.value)<.001),null,{timeout:5000})}catch(error){console.error(label,await page.evaluate(()=>({prefs:JSON.parse(localStorage.getItem('rampage-audio-v1')),phase,audio:__qaAudio.map(a=>({gain:a.gains[0]?.gain.value,state:a.context.state,time:a.context.currentTime,notes:a.notes}))})));throw error}};
+  await set('audioMasterLobby',0);
+  assert.equal(await page.evaluate(()=>audioPrefs.values.master),0);
+  await checkSilent('master zero');
+  assert.equal(await page.locator('#audioMasterPause').inputValue(),'0');
+  await set('audioMasterLobby',60);
+  await page.locator('#campaignStage').selectOption('7');
+  await page.locator('#campaign').click();
+  await page.waitForFunction(()=>phase==='play'&&s.campaignStage===7);
+  await page.evaluate(()=>{s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.enemies=[]});
+  const damage=await page.evaluate(()=>s.damage);
+  await page.locator('#pause').click();await page.locator('#overlay .volumePanel summary').click();
+  assert.equal(await page.locator('#audioMasterPause').inputValue(),'60');
+  assert.equal(await page.locator('#audioMusicPause').inputValue(),'50');
+  await set('audioSfxPause',0);assert.equal(await page.locator('#audioSfxLobby').inputValue(),'0');
+  await checkSilent('pause and effects zero');
+  await set('audioSfxPause',80);await page.locator('#resume').click();
+  await page.waitForFunction(()=>phase==='play'&&Math.abs(__qaAudio[0].gains[0].gain.value-.3456)<.003&&Math.abs(__qaAudio[1].gains[0].gain.value-.066)<.003);
+  await page.evaluate(()=>{s.hp=0;finish(false)});
+  assert(await page.locator('#reportTrainPanel').isVisible());
+  assert.match(await page.locator('#reportTrainHint').textContent(),/400\/100/);
+  await page.locator('#reportTrain').click();
+  assert.match(await page.locator('#reportTrainHint').textContent(),/300\/150/);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('rampage-v01')).training),1);
+  await page.screenshot({path:resolve(out,'release-stage8-'+width+'x'+height+'.png')});
+  await page.locator('#retry').click();
+  assert(await page.evaluate(d=>phase==='play'&&s.campaignStage===7&&Math.abs(s.damage-d*1.05)<1e-8,damage));
+  await page.evaluate(()=>{best.coins=0;s.hp=0;finish(false)});
+  assert(await page.locator('#reportTrain').isDisabled());assert.match(await page.locator('#reportTrainHint').textContent(),/还差 150/);
+  await page.reload();await page.waitForFunction(()=>typeof start==='function'&&phase==='menu');
+  assert.equal(await page.locator('#audioMasterLobby').inputValue(),'60');assert.equal(await page.locator('#audioMusicLobby').inputValue(),'50');assert.equal(await page.locator('#audioSfxLobby').inputValue(),'80');
+  assert.match(await page.locator('#trainingHint').textContent(),/Lv\.1/);
+  assert.deepEqual(errors,[]);
+  results.push({mode:'RELEASE CHECK native WebAudio/range/controlled stage8 defeat-upgrade-retry/reload',four,width,height,errors});await page.close();
+ }
+ console.log('PASS: RELEASE CHECK native Chromium WebAudio, volume synchronization/persistence and stage 8 defeat-upgrade-retry on both lane modes');
  console.log('PASS: production browser, 3 full viewport checks plus landscape result/retry, six UI screens, real portraits, no page errors or horizontal overflow')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { battlePosition, createBattleView, depthScale, enemyFacing, laneWidth } from './battle-view.mjs'
+import { battlePosition, createBattleView, depthScale, enemyFacing, laneWidth, worldLaneCenter } from './battle-view.mjs'
 import { battleAssets, createFarModelBatch, createModelActor, enemyAppearance, heroModels, supportHumanModels, preloadBattleModels, battleModelReadiness, setWeapon, applyWeaponQuality } from './battle-models.mjs'
 import { createBattleWorld } from './battle-world.mjs'
 import { createSupportVisuals, supportTravel } from './support-visuals.mjs'
@@ -37,7 +37,7 @@ export function createBattleRenderer(canvas, adapters) {
   const slots = Array.from({ length: 24 }, () => ({}))
   const squadVisuals = createSupportVisuals(slots.length-1)
   const styles = { .75: 'low', 1: 'medium', 1.5: 'medium', 2: 'high' }
-  let previousGraphicsKey=''
+  let previousGraphicsKey='', cameraBlinkOffset=0
   let generation = 0, serial = 0, pooledActors = 0
   const maxPooledActors = 48
   let distantAnimationUpdates = 0
@@ -146,7 +146,7 @@ export function createBattleRenderer(canvas, adapters) {
     if(enemy.slow>0)color='#a0e2ff'
     if(time-(enemy.lastShieldHit??-100)<.12)color='#a9e8ff'
     if(time-(enemy.lastBodyHit??-100)<.16)color='#ffc7bd'
-    const ok=batch.add(Math.floor(phase),enemy.lane*laneWidth,hover,-enemy.z*depthScale,tall,enemyFacing(enemy.lane,playerLane,enemy.z),color,horizontal)
+    const ok=batch.add(Math.floor(phase),(enemy.lane-worldLaneCenter())*laneWidth,hover,-enemy.z*depthScale,tall,enemyFacing(enemy.lane,playerLane,enemy.z),color,horizontal)
     if(ok){farMembers.add(enemy);farCount++}
     return ok
   }
@@ -408,10 +408,11 @@ export function createBattleRenderer(canvas, adapters) {
     if (w !== width || h !== height || renderedSize !== scale) {
       width = w; height = h; renderedSize = scale; bufferResizes++
       gl.setDrawingBufferSize(w, h, scale)
-      composer?.setPixelRatio(scale)
-      composer?.setSize(w, h)
+      // EffectComposer.setPixelRatio itself calls setSize. Avoid duplicate target allocations.
+      if(composer){if(composer._pixelRatio!==scale)composer.setPixelRatio(scale);if(composer._width!==w||composer._height!==h)composer.setSize(w,h)}
     }
     const timing = view.update(state, time, w, h, state?adapters.combatShake?.(state,time)??0:0)
+    cameraBlinkOffset=state?timing.follow-(state.x-worldLaneCenter())*.16:0
     if (timing.fresh) resetRun()
     generation++
     viewProjection.multiplyMatrices(view.camera.projectionMatrix,view.camera.matrixWorldInverse)
@@ -457,9 +458,9 @@ export function createBattleRenderer(canvas, adapters) {
     renderCost += (performance.now() - started - renderCost) * .05
     report = { engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
       frame: generation, calls: gl.info.render.calls, triangles: gl.info.render.triangles,
-      playerTrailCount:effects.playerTrailCount,hostileCoreCount:effects.hostileCoreCount,gateCount:effects.gateCount,gateShardCount:effects.gateShardCount,deathFragmentCount:effects.deathFragmentCount,objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
+      playerTrailCount:effects.playerTrailCount,hostileCoreCount:effects.hostileCoreCount,gateCount:effects.gateCount,warningCount:effects.warningCount,gateShardCount:effects.gateShardCount,deathFragmentCount:effects.deathFragmentCount,objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
       frameCpuMs: renderCost, ...gpuTimer.stats(), bufferResizes, selectedQuality, scale, pressure, bufferWidth:canvas.width,bufferHeight:canvas.height, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
-      animated: animatedCount(), pooledActors, farInstanced:farCount,farTriangles,farOriginalTriangles,distantAnimationUpdates, ...battleAssets.stats() }
+      animated: animatedCount(), pooledActors, activeActors:actors.size,farBatchCount:farBatches.size,cameraBlinkOffset,farInstanced:farCount,farTriangles,farOriginalTriangles,distantAnimationUpdates, ...battleAssets.stats() }
   }
 
   canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); lost = true; gpuTimer.reset(true) })
@@ -476,7 +477,7 @@ export function createBattleRenderer(canvas, adapters) {
     },
     projectEnemy(enemy) {
       const actor=actors.get(enemy),shape=enemyAppearance(enemy);
-      const anchor=actor?view.project(actor.root.position.x/laneWidth,-actor.root.position.z/depthScale,actor.root.position.y+actor.root.scale.y*(actor.pose.scale.y+actor.pose.position.y)+.25):view.project(enemy.lane,enemy.z,shape.height+.25);
+      const anchor=actor?view.project(actor.root.position.x/laneWidth+worldLaneCenter(),-actor.root.position.z/depthScale,actor.root.position.y+actor.root.scale.y*(actor.pose.scale.y+actor.pose.position.y)+.25):view.project(enemy.lane,enemy.z,shape.height+.25);
       return {...anchor,bodyWidth:shape.horizontal,bodyHeight:shape.height,baseHeight:shape.baseHeight,modelKey:actor?.key??null}
     },
     stats: () => report,

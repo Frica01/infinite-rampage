@@ -56,13 +56,21 @@ function gateLabel(name){
 function gateLines(name){return name.split(' / ').flatMap(part=>gateLabel(part).split(' / '))}
 
 // 世界运动基准（单位/秒）：光幕、宝箱、路面使用同一速度，怪物另加自身行进速度。
+const battleLanes=Object.freeze(globalThis.__rampageFourLanes?[-1,0,1,2]:[-1,0,1]);
+const laneCount=battleLanes.length,laneMax=battleLanes.at(-1),laneCenter=(laneMax-1)/2;
+const laneClamp=x=>Math.max(-1,Math.min(laneMax,x));
+const laneIndex=x=>Math.round(laneClamp(x))+1;
+const laneNearest=x=>battleLanes[laneIndex(x)];
+const laneRandom=()=>battleLanes[Math.floor(Math.random()*laneCount)];
+const laneAtScreen=(x,w)=>battleLanes[Math.max(0,Math.min(laneCount-1,Math.floor(x/Math.max(1,w)*laneCount)))];
+const laneName=x=>(laneCount===4?['左外','左内','右内','右外']:['左','中','右'])[laneIndex(x)];
 const roadSpeed=2.4;
 function roadDistance(time){return time*roadSpeed}
 
 // Continuous projective road, including the foreground behind the hero.
 function canvasRoadPoint(l,z,w,h,shake=0){
- const depth=Math.max(-.11,Math.min(1.52,z)),p=.35/(depth+.35),width=Math.min(w*.89,h*.85);
- return {x:w/2+l*width/3*p,y:h*(.07+.78*p)+shake,k:1.2/(1+depth*4.5)+.13};
+ const depth=Math.max(-.11,Math.min(1.52,z)),p=.35/(depth+.35),width=Math.min(w*.89,h*.85*(laneCount/3));
+ return {x:w/2+(l-laneCenter)*width/laneCount*p,y:h*(.07+.78*p)+shake,k:1.2/(1+depth*4.5)+.13};
 }
 function drawRoadMarkings2d(ctx,P,time){
  const travel=roadDistance(time)/48;
@@ -71,7 +79,7 @@ function drawRoadMarkings2d(ctx,P,time){
  ctx.strokeStyle='#aeae9fa0';
  for(let i=-1;i<=24;i++){
   const z=i*dashSpacing-travel%dashSpacing;if(z<-.11)continue;
-  for(const lane of [-.5,.5]){
+  for(const lane of battleLanes.slice(0,-1).map(l=>l+.5)){
    const near=P(lane,z),far=P(lane,z+.026);
    ctx.lineWidth=Math.max(1,2.4*near.k);
    ctx.beginPath();ctx.moveTo(far.x,far.y);ctx.lineTo(near.x,near.y);ctx.stroke();
@@ -82,7 +90,7 @@ function drawRoadMarkings2d(ctx,P,time){
   const z=i*postSpacing-((6/48+travel)%postSpacing);
   if(z<0)continue;
   for(const side of [-1,1]){
-   const p=P(side*1.8,z),width=4.5*p.k,height=14*p.k;
+   const p=P(laneCenter+side*(laneCount/2+.3),z),width=4.5*p.k,height=14*p.k;
    ctx.fillStyle='#59656b';ctx.fillRect(p.x-width/2,p.y-height,width,height);
    ctx.fillStyle='#a6a794';ctx.fillRect(p.x-width/2,p.y-height,width,Math.max(1,2.5*p.k));
   }
@@ -128,7 +136,7 @@ function drawBattleRoad2d(ctx,P,w,h,index,time){
  for(let n=11;n>=0;n--){
   const z=1-(11-n+shift-first)/12, i=(11-n-first+24)%12;
   for(const side of [-1,1]){
-   const a=P(side*(2.15+(i%3)*.38),z),bw=(36+(i%3)*12)*a.k,bh=(53+(i*29)%105)*a.k;
+   const a=P(laneCenter+side*(laneCount/2+.65+(i%3)*.38),z),bw=(36+(i%3)*12)*a.k,bh=(53+(i*29)%105)*a.k;
    if(index<2){
     const x=a.x-bw/2,y=a.y-bh,depth=side*8*a.k;
     ctx.fillStyle=p.near;ctx.fillRect(x,y,bw,bh);
@@ -144,12 +152,12 @@ function drawBattleRoad2d(ctx,P,w,h,index,time){
    }
   }
  }
- const roadShape=half=>[P(-half,1.52),P(half,1.52),P(half,-.11),P(-half,-.11)];
- scenePolygon2d(ctx,roadShape(1.69),p.curb);scenePolygon2d(ctx,roadShape(1.57),p.near);
+ const roadShape=half=>[P(laneCenter-half,1.52),P(laneCenter+half,1.52),P(laneCenter+half,-.11),P(laneCenter-half,-.11)];
+ scenePolygon2d(ctx,roadShape(laneCount/2+.19),p.curb);scenePolygon2d(ctx,roadShape(laneCount/2+.07),p.near);
  const asphalt=ctx.createLinearGradient(0,h*.34,0,h);asphalt.addColorStop(0,p.far);asphalt.addColorStop(.45,p.road);asphalt.addColorStop(1,p.road);
- scenePolygon2d(ctx,roadShape(1.5),asphalt);
+ scenePolygon2d(ctx,roadShape(laneCount/2),asphalt);
  // Subtle tire lanes stay below battle objects and never suggest extra playable lanes.
- for(const lane of [-1,0,1])scenePolygon2d(ctx,[P(lane-.13,1.52),P(lane+.13,1.52),P(lane+.13,-.11),P(lane-.13,-.11)],'#1724310d');
+ for(const lane of battleLanes)scenePolygon2d(ctx,[P(lane-.13,1.52),P(lane+.13,1.52),P(lane+.13,-.11),P(lane-.13,-.11)],'#1724310d');
  drawRoadMarkings2d(ctx,P,time);
 }
 // Screen-space energy veil: a translucent cue on the actual projected aperture.
@@ -659,7 +667,7 @@ function drawWorldRoadside(ctx,P,index,roadTime,time,quality,locked=false,active
  const c=worldArtColors[index]||worldArtColors[0],n=worldArtBudget(quality,locked),pulse=.76+.16*Math.sin(time*[1.25,2.1,1.65,.78][index]);
  ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,entry))*.82;
  for(let i=n-1;i>=0;i--){
-  const side=i%2?1:-1,z=.13+((i*.137+roadTime*.05)%1.29),p=P(side*(2.65+(i%3)*.38),z),k=Math.max(.1,p.k),x=p.x,y=p.y;
+  const side=i%2?1:-1,z=.13+((i*.137+roadTime*.05)%1.29),p=P(laneCenter+side*(laneCount/2+1.15+(i%3)*.38),z),k=Math.max(.1,p.k),x=p.x,y=p.y;
   if(p.visible===false||!Number.isFinite(x+y+k))continue;
   if(index===0){ctx.fillStyle='#536b79';ctx.fillRect(x-17*k,y-11*k,34*k,11*k);ctx.fillStyle='#81949b';ctx.fillRect(x-9*k,y-17*k,18*k,7*k);ctx.fillStyle='#273742';for(const j of [-1,1]){ctx.beginPath();ctx.arc(x+j*11*k,y,4*k,0,Math.PI*2);ctx.fill()}ctx.fillStyle=c;ctx.fillRect(x-13*k,y-7*k,6*k,2*k);}
   else if(index===1){ctx.fillStyle='#43516d';ctx.fillRect(x-2*k,y-45*k,4*k,45*k);ctx.fillStyle='#463456';ctx.fillRect(x-18*k,y-49*k,36*k,18*k);ctx.strokeStyle=c;ctx.lineWidth=Math.max(.7,1.8*k);ctx.strokeRect(x-17*k,y-48*k,34*k,16*k);ctx.fillStyle=c;ctx.globalAlpha=entry*pulse*.68;ctx.fillRect(x-11*k,y-43*k,22*k,3*k);ctx.globalAlpha=entry*.82;}
@@ -763,6 +771,24 @@ function drawHeroEpic(ctx,P,a,color,quality){
 
 
 // V2.6.3: shared crowd presentation, never modifies enemies or simulation.
+// Actual source and destination, projected by the same world camera as the hunter.
+function drawHunterBlinks(ctx,P,a){
+ const ring=(p,r,color,alpha)=>{ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.35,0,0,Math.PI*2);ctx.stroke()};
+ const valid=p=>p.visible!==false&&Number.isFinite(p.x+p.y+p.k);
+ ctx.save();
+ for(const e of a.enemies){if(e.dead||!e.blinkCast)continue;const c=e.blinkCast,p=P(c.to,e.z,.03),q=P(e.lane,e.z,.03);if(!valid(p)||!valid(q))continue;
+  const r=Math.max(10,30*p.k),progress=Math.max(0,Math.min(1,1-c.left/c.total));
+  ring(p,r,'#f3a1ff',.95);ring(p,r*(.5+progress*.5),'#ffdf9c',.8);
+  ctx.globalAlpha=.65;ctx.strokeStyle='#e4aaff';ctx.setLineDash?.([5,5]);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash?.([]);
+  ctx.globalAlpha=1;ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.strokeStyle='#17212a';ctx.lineWidth=3;ctx.strokeText('闪现落点',p.x,p.y-r*.5-5);ctx.fillStyle='#ffd6ff';ctx.fillText('闪现落点',p.x,p.y-r*.5-5);
+ }
+ for(const e of [...(a.blinkEffects??[]),...(a.playerBlinkFX?[a.playerBlinkFX]:[])]){const age=(a.t-e.at)/e.duration;if(age<0||age>=1)continue;const p=P(e.from,e.z,.03),q=P(e.to,e.z,.03),top=P(e.to,e.z,1.8);if(!valid(p)||!valid(q)||!valid(top))continue;
+  const r=Math.max(10,30*q.k),alpha=1-age,c=e.color??'#edb8ff';ring(p,r*(1+age),e.player?c:'#b692ff',alpha*.85);ring(q,r*(.6+age),c,alpha);
+  ctx.globalAlpha=alpha*.8;ctx.strokeStyle=e.player?c:'#e3b2ff';ctx.lineWidth=Math.max(2,5*q.k);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
+  ctx.globalAlpha=alpha*.9;ctx.strokeStyle='#fff1ff';ctx.lineWidth=Math.max(1.5,3*q.k);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(top.x,top.y);ctx.stroke();
+ }
+ ctx.restore();
+}
 function crowdAttack(e){return e.rangedCast??(e.melee&&['windup','armed','dash'].includes(e.melee.state)?e.melee:null)}
 function crowdRole(e){
  if(e.boss||e.nest)return 6;
@@ -774,12 +800,12 @@ function crowdRole(e){
 function crowdHealthTargets(a,quality='medium'){
  const dense=a.enemies.length>=(quality==='low'?24:quality==='high'?56:40);
  if(!dense)return null;
- const picks=new Set(),regular=[[],[],[]],limit=quality==='low'?2:quality==='high'?5:3;
+ const picks=new Set(),regular=battleLanes.map(()=>[]),limit=quality==='low'?2:quality==='high'?5:3;
  for(const e of a.enemies){
   if(e.dead||e.z>1.5)continue;
   if(crowdRole(e)>=3){picks.add(e);continue}
   if(e.z>.85)continue;
-  const lane=Math.max(0,Math.min(2,Math.round(e.lane)+1)),list=regular[lane];
+  const lane=laneIndex(e.lane),list=regular[lane];
   let i=list.length;while(i>0&&e.z<list[i-1].z)i--;
   if(i<limit){list.splice(i,0,e);if(list.length>limit)list.pop()}
  }
@@ -796,9 +822,9 @@ function crowdGroups(enemies){
  return [...groups.values()].filter(g=>g.count>=2).sort((a,b)=>a.front.z-b.front.z).slice(0,2);
 }
 function crowdLaneWarnings(enemies){
- const lanes=[null,null,null];
+ const lanes=battleLanes.map(()=>null);
  for(const e of enemies){if(e.dead)continue;const cast=crowdAttack(e);if(!cast||!Number.isFinite(cast.lane))continue;
-  const lane=Math.max(0,Math.min(2,Math.round(cast.lane)+1)),left=Math.max(0,Number.isFinite(cast.left)?cast.left:0),old=lanes[lane];
+  const lane=laneIndex(cast.lane),left=Math.max(0,Number.isFinite(cast.left)?cast.left:0),old=lanes[lane];
   if(!old)lanes[lane]={lane:lane-1,count:1,left};
   else{old.count++;old.left=Math.min(old.left,left)}
  }

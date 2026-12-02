@@ -13,6 +13,8 @@ curl --fail --silent "$base/healthz" | grep -qx ok
 version=$(node -p "require('./package.json').version")
 html=$(curl --fail --silent "$base/")
 printf '%s\n' "$html" | grep -Fq "INFINITE RAMPAGE / V$version " || { echo "Expected release V$version in served HTML" >&2; exit 1; }
+curl -fsS "$base/?lanes=4" | grep -Fq "INFINITE RAMPAGE / V$version "
+curl -fsS "$base/?lanes=4&qa=1" | grep -Fq 'id="laneSwitch"'
 curl -fsSI "$base/" | tr -d '\r' | grep -qi '^cache-control: no-cache'
 asset=$(curl -fsS "$base/" | grep -oE '(\./|/)?assets/[^"]+\.js' | head -1 | sed 's#^\./##;s#^/##')
 test -n "$asset"

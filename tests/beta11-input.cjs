@@ -1,6 +1,6 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict'),{performance}=require('node:perf_hooks');
 const els={},globalEvents={};
-const el=()=>({style:{},children:[],value:'0',hidden:false,events:{},classList:{toggle(){}},append(x){this.children.push(x)},addEventListener(t,f){this.events[t]=f},click(){this.onclick?.({detail:0})},setPointerCapture(id){this.capture=id},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
+const el=()=>({style:{},children:[],value:'0',hidden:false,events:{},classList:{toggle(){}},append(x){this.children.push(x)},addEventListener(t,f){this.events[t]=f},click(){this.onclick?.({detail:0})},setPointerCapture(id){this.capture=id},hasPointerCapture(id){return this.capture===id},releasePointerCapture(id){if(this.capture===id){this.capture=null;this.released=id}},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
 const c=vm.createContext({document:{hidden:false,getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(t,f){globalEvents[t]=f},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},console,Math,performance});
 for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c);
 const run=code=>vm.runInContext(code,c),lane=()=>run('s.lane');
@@ -16,6 +16,7 @@ console.log('PASS: additional pointers, cancellation and lost capture cannot cau
 for(const reset of ['toggle();toggle()','start("endless")','finish(false);start("endless")','menu();start("endless")']){run('s.lane=0');emit('game','pointerdown');run(reset);emit('game','pointerup',260);assert.equal(lane(),0)}
 emit('game','pointerdown');globalEvents.blur();emit('game','pointerup',260);assert.equal(lane(),0);
 console.log('PASS: pause/resume, new round, finish, menu and blur invalidate stale gestures');
+run('s.lane=0');emit('game','pointerdown',200);c.innerWidth=844;c.innerHeight=390;globalEvents.resize();assert.equal(run('gesture'),null);assert.equal(els.game.released,1);emit('game','pointerup',700);assert.equal(lane(),0);emit('game','pointerdown',700);emit('game','pointerup',700);assert.equal(lane(),1);c.innerWidth=390;c.innerHeight=844;globalEvents.resize();console.log('PASS: rotation releases pointer capture and invalidates old taps; new gesture uses new width');
 const css=fs.readFileSync('style.css','utf8');assert(css.includes('body{touch-action:auto}'));assert(css.includes('env(safe-area-inset-bottom)'));assert(css.includes('main,#overlay,#codexPanel{touch-action:pan-y'));
 console.log('PASS: scrolling menus and safe-area HUD layout rules present (CSS source check)');
 

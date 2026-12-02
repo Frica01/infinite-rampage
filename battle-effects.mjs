@@ -8,6 +8,7 @@ export const gateWidth = laneWidth * .88
 
 export function createBattleEffects(scene, adapters) {
   const owned = []
+  const laneOffset=globalThis.__rampageFourLanes?.5:0
   const dummy = new T.Object3D(), tint = new T.Color()
   const timeUniform = { value: 0 }
   function mesh(geometry, material, max, dynamic = true) {
@@ -244,7 +245,7 @@ export function createBattleEffects(scene, adapters) {
     if(squadContacts.length) {
       for(const actor of squadContacts) {
         const p=actor.root.position, size=actor.root.scale.x, vehicle=actor.contactVehicle
-        stamp(contact,p.x/laneWidth,-p.z/depthScale,.012,size*(vehicle?1.2:.72),size*(vehicle?1.45:.66),1,'#ffffff',-Math.PI/2)
+        stamp(contact,p.x/laneWidth+laneOffset,-p.z/depthScale,.012,size*(vehicle?1.2:.72),size*(vehicle?1.45:.66),1,'#ffffff',-Math.PI/2)
       }
     } else stamp(contact, state.x, .045, .012, contactWidth*2.5, contactLength*2.5, 1, '#ffffff', -Math.PI / 2)
     if (state.weatherWarn && !state.enemies.some(enemy => enemy.fixed && !enemy.dead)) {
@@ -275,7 +276,7 @@ export function createBattleEffects(scene, adapters) {
     for (const bullet of state.hostile) if (!bullet.dead) projectile(bullet, true, time, quality)
     if (muzzleLight.intensity > 0) {
       const { x, y, z } = muzzleLight.position
-      stamp(sparks, x / laneWidth, -z / depthScale, y, .13, .14, .27, state.weapon===6?'#8ee5ff':state.weapon===7?'#bfadff':state.weapon===2?'#d4a2ff':(state.buildPoints?.[0]||0)>=2?'#ffd36a':'#ffd08a', 0, time * 18, muzzleLight.intensity * .40)
+      stamp(sparks, x / laneWidth+laneOffset, -z / depthScale, y, .13, .14, .27, state.weapon===6?'#8ee5ff':state.weapon===7?'#bfadff':state.weapon===2?'#d4a2ff':(state.buildPoints?.[0]||0)>=2?'#ffd36a':'#ffd08a', 0, time * 18, muzzleLight.intensity * .40)
     }
     const ultimate = state.ultimateFlash
     if (ultimate && ultimate.until > time) {
@@ -306,5 +307,5 @@ export function createBattleEffects(scene, adapters) {
       }
     }
   }
-  return { update, get playerTrailCount(){return bolts.count},get hostileCoreCount(){return hostileCores.count},get gateCount(){return portals.count},get gateShardCount(){return gateShards.count},get deathFragmentCount(){return deathPlates.count+deathRocks.count+deathDrops.count}, get count() { return owned.reduce((total, item) => total + item.count, 0) } }
+  return { update, get playerTrailCount(){return bolts.count},get hostileCoreCount(){return hostileCores.count},get gateCount(){return portals.count},get warningCount(){return warning.count},get gateShardCount(){return gateShards.count},get deathFragmentCount(){return deathPlates.count+deathRocks.count+deathDrops.count}, get count() { return owned.reduce((total, item) => total + item.count, 0) } }
 }

@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const src=['visuals.js','boss-skills.js','game.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
+for(const four of [false,true]){
+ const els={},el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
+ const c=vm.createContext({__rampageFourLanes:four,document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console});
+ vm.runInContext(src,c);const run=x=>vm.runInContext(x,c);
+ assert.equal(run('laneCount'),four?4:3);assert.equal(run('enemyBins.length'),four?4:3);
+ run('start("endless");s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.crit=0');
+ assert.equal(run('evolutionGateIds(s).length'),four?4:3);
+ for(let i=0;i<30;i++)assert(run('s.gateRows++;var ids=evolutionGateIds(s);ids.length===laneCount&&ids.every(id=>Number.isInteger(id)&&buffs[id])'));
+ run('move(99)');assert.equal(run('s.lane'),four?2:1);run('move(-99)');assert.equal(run('s.lane'),-1);
+ assert.equal(run('laneAtScreen(389,390)'),four?2:1);
+ run('s.lane=s.x=laneMax;s.gates=[{z:.06001,ids:battleLanes.map((l,i)=>i===laneCount-1?0:1),born:0,reveal:1}];var old=s.damage;update(.01)');
+ assert(run('s.damage>old&&s.gates.length===0'));
+ run('enemy(false,0,laneMax,.2);var e=s.enemies.at(-1);e.hp=e.max=1000;s.bullets=[{lane:laneMax,z:.19,speed:1,damage:100,pierce:1,weapon:0,hit:new Set()}];update(.03)');
+ assert(run('e.hp<1000'));
+ run('s.enemies=[];s.hostile=[];s.gates=[];var masks=[];for(const l of battleLanes){for(const theme of ["keyboard","ball","cat","ai"]){const cast=bossCastLanes({theme},4,l);if(!cast.lanes.every(x=>battleLanes.includes(x))||cast.lanes.length>=laneCount)throw Error("unsafe cast");masks.push(cast.lanes)}}');
+ assert(run('masks.length===laneCount*4'));
+ assert(run('Math.abs(canvasRoadPoint(laneCenter,.2,390,844).x-195)<1e-8'));
+}
+console.log('PASS: 3/4 lane geometry, real gate choice and hit on outermost lane, movement and boss safe lanes (CPU only)');
