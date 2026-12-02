@@ -6,8 +6,8 @@ for(const four of [false,true]){
  const c=vm.createContext({__rampageFourLanes:four,document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v},Math,console});vm.runInContext(src,c);
  const run=x=>vm.runInContext(x,c);
  run('best.coins=400;best.training=0;menu();start("campaign",7);s.hp=0;finish(false)');
- assert.equal(els.reportTrainPanel.hidden,false);assert.equal(els.reportTrain.disabled,false);const damage=run('s.damage');els.reportTrain.onclick();assert.equal(run('best.training'),1);assert.equal(run('best.coins'),300);assert.equal(run('s.damage'),damage);assert.equal(run('phase'),'end');assert.equal(JSON.parse(store['rampage-v01']).training,1);
- els.retry.onclick();assert.equal(run('s.campaignStage'),7);assert(Math.abs(run('s.damage')-damage*1.05)<1e-8);assert.equal(run('purchaseTraining()'),false);
+ assert.equal(els.reportMore.open,false);assert.equal(els.reportSettings.open,false);assert.equal(els.reportTrainPanel.hidden,false);assert.equal(els.reportTrain.disabled,false);const damage=run('s.damage');els.reportTrain.onclick();assert.equal(run('best.training'),1);assert.equal(run('best.coins'),300);assert.equal(run('s.damage'),damage);assert.equal(run('phase'),'end');assert.equal(JSON.parse(store['rampage-v01']).training,1);
+ els.reportMore.open=true;els.retry.onclick();assert.equal(els.reportMore.open,false);assert.equal(els.reportSettings.open,true);assert.equal(run('s.campaignStage'),7);assert(Math.abs(run('s.damage')-damage*1.05)<1e-8);assert.equal(run('purchaseTraining()'),false);
  run('s.hp=0;finish(false);best.coins=0;refreshTraining()');assert(els.reportTrain.disabled);els.reportTrain.onclick();assert.equal(run('best.training'),1);assert(els.reportTrainHint.textContent.includes('还差 150'));
  run('menu();start("campaign",7);finish(true)');assert(els.reportTrainPanel.hidden);
 }
