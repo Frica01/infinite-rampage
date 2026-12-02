@@ -181,3 +181,9 @@ main,#overlay,#codexPanel{touch-action:pan-y;overscroll-behavior:contain}
 
 /* Follow the actual HUD height, including wrapping and expanded Boss status. */
 @media(min-height:601px){.battleToast{position:relative;top:auto;left:auto;transform:none;margin:5px auto 0}}
+
+/* V2.6.6: concise, earned highlights; no modal or timed reward screen. */
+#reportMoments{margin:6px 0 8px;padding:8px 10px;background:#243b48;border:1px solid #c6a66c66;border-radius:10px;color:#ffe0a3;font-size:12px;line-height:1.5;text-align:center}
+#reportRecordTarget{color:#b5e3d3;font-size:11px;margin-top:5px}
+#overlay.roundResult .roundActions #retry:not([hidden]){flex:2 1 auto}
+#overlay.roundResult .roundActions #nextStage:not([hidden]){flex:2 1 auto}
