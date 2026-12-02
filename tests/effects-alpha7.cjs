@@ -39,10 +39,10 @@ fx.update({...state,enemies:[],defeated:[]},6,'low',light);assert.equal(cracks.c
 console.log('PASS: shield fracture, independent break/impact capacity, same-frame death effect, cleanup, hostile capacity preserved (mock only)');
 // Beta 6: per-instance reveal, aligned frame geometry and independent ripple capacity.
 const gateEnergy=batches.find(b=>b.name==='gate-energy'),gateRipples=batches.find(b=>b.name==='gate-ripples');
-const rows=[{z:.48,ids:[0,1,3],reveal:.5},{z:.2,ids:[0,1,3],reveal:1}];
+const rows=[{z:.48,ids:[0,1,3],reveal:0},{z:.2,ids:[0,1,3],reveal:1}];
 fx.update({...state,gates:rows},8,'medium',light);
-assert.equal(gateEnergy.count,6);assert.equal(gateEnergy.matrices[0].scale[1],1.065); // half-height at reveal .5
-assert.equal(gateEnergy.matrices[3].scale[1],2.13);assert(!('appear' in gateEnergy.material.uniforms));
+assert.equal(gateEnergy.count,6);assert.equal(gateEnergy.matrices[0].scale[1],2.13); // full geometry even at initial reveal
+assert.equal(gateEnergy.matrices[3].scale[1],2.13);assert.deepEqual(gateEnergy.matrices[0].scale,gateEnergy.matrices[3].scale);assert(!('appear' in gateEnergy.material.uniforms));
 assert.equal(gateRipples.count,9);
 const rims=batches.find(b=>b.name==='gate-rims');assert.equal(rims.count,18);assert(rims.matrices[12].scale[0]>rims.matrices[9].scale[0]);
 console.log('PASS: independent per-instance gate reveal, geometry rise, ripple count (mock only)');

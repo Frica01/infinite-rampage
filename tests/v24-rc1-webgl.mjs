@@ -36,6 +36,23 @@ try{
    await page.evaluate(role=>{selected=role;document.getElementById('world').value=String(role);start('endless');s.heroEpic=true;s.heroEpicAt=s.t;s.spawn=s.gate=s.lootTimer=s.nestTimer=999;for(let i=0;i<12;i++)enemy(false,i%11,i%3-1,.42+(i%4)*.17)},role)
    await page.waitForFunction(()=>s.t>1&&window.__battleRenderStats?.animated>0,undefined,{timeout:20000});await page.evaluate(()=>{s.hp=s.maxHp*.25;s.lane=s.x=-1});await page.waitForFunction(()=>{const e=document.getElementById('heroHealth'),r=e.getBoundingClientRect();return !e.hidden&&e.getAttribute('aria-valuenow')==='25'&&r.x>=0&&r.x+r.width<=innerWidth&&r.y>=0&&r.y+r.height<=innerHeight},undefined,{timeout:10000});await page.screenshot({path:resolve(out,`${width}-role${role}.png`)});const stats=await page.evaluate(()=>window.__battleRenderStats);assert.equal(stats.engine,'three-webgl2');assert(stats.worldAccents>0&&stats.calls>0&&stats.glbFailed===0);assert(stats.scale>=(width===390?1.275:.85)-1e-6&&stats.bufferWidth*stats.bufferHeight<=3110400)
   }
+  // First visible frame, not a late close-up: verify actual WebGL output before any rise animation.
+  const early=await page.evaluate(()=>{
+    start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=1;s.lane=s.x=0;
+    const row={z:.42,ids:[9,0,1],born:s.t,reveal:0};s.gates=[row];phase='pause';draw(0);
+    const count=window.__battleRenderStats.gateCount,gl=document.getElementById('scene3d').getContext('webgl2'),P=renderer.project;
+    const a=P(0,row.z,1.8),b=P(0,row.z,.2),sx=gl.drawingBufferWidth/innerWidth,sy=gl.drawingBufferHeight/innerHeight;
+    const x=Math.max(0,Math.floor((a.x-5)*sx)),y=Math.max(0,Math.floor((innerHeight-Math.max(a.y,b.y))*sy)),w=Math.min(gl.drawingBufferWidth-x,Math.max(1,Math.floor(10*sx))),h=Math.min(gl.drawingBufferHeight-y,Math.max(1,Math.floor(Math.abs(a.y-b.y)*sy)));
+    if(w<=0||h<=0)return {count,changed:0,total:0};
+    const withGate=new Uint8Array(w*h*4),without=new Uint8Array(w*h*4);
+    gl.readPixels(x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,withGate);
+    s.gates=[];draw(0);gl.readPixels(x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,without);
+    s.gates=[row];draw(0);
+    let changed=0;for(let i=0;i<withGate.length;i+=4)if(Math.abs(withGate[i]-without[i])+Math.abs(withGate[i+1]-without[i+1])+Math.abs(withGate[i+2]-without[i+2])>25)changed++;
+    return {count,changed,total:w*h};
+  });
+  assert(early.count===3&&early.total>0&&early.changed>early.total*.15,'First-frame 3D gate not visible '+JSON.stringify(early));
+  await page.screenshot({path:resolve(out,width+'-energy-first-frame.png')});
   // Freeze simulation only for reproducible visual evidence; cross via real update().
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;s.gates=[{z:.18,ids:[9,0,[...rareEvolutionGates.keys()][0]],born:0,reveal:1}];phase='pause';draw(0)})
   // Pixel-level check of the actual foreground gate, not merely instance counts.
