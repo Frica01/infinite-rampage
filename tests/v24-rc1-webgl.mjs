@@ -61,7 +61,7 @@ try{
   // First visible frame, not a late close-up: verify actual WebGL output before any rise animation.
   const early=await page.evaluate(()=>{
     start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=1;s.lane=s.x=0;
-    const row={z:.42,ids:[9,0,1],born:s.t,reveal:0};s.gates=[row];phase='pause';draw(0);
+    const row={z:.42,ids:[9,0,1,3],born:s.t,reveal:0};s.gates=[row];phase='pause';draw(0);
     const count=window.__battleRenderStats.gateCount,gl=document.getElementById('scene3d').getContext('webgl2'),P=renderer.project;
     const a=P(0,row.z,1.8),b=P(0,row.z,.2),sx=gl.drawingBufferWidth/innerWidth,sy=gl.drawingBufferHeight/innerHeight;
     const x=Math.max(0,Math.floor((a.x-5)*sx)),y=Math.max(0,Math.floor((innerHeight-Math.max(a.y,b.y))*sy)),w=Math.min(gl.drawingBufferWidth-x,Math.max(1,Math.floor(10*sx))),h=Math.min(gl.drawingBufferHeight-y,Math.max(1,Math.floor(Math.abs(a.y-b.y)*sy)));
@@ -73,10 +73,10 @@ try{
     let changed=0;for(let i=0;i<withGate.length;i+=4)if(Math.abs(withGate[i]-without[i])+Math.abs(withGate[i+1]-without[i+1])+Math.abs(withGate[i+2]-without[i+2])>25)changed++;
     return {count,changed,total:w*h};
   });
-  assert(early.count===3&&early.total>0&&early.changed>early.total*.15,'First-frame 3D gate not visible '+JSON.stringify(early));
+  assert(early.count===4&&early.total>0&&early.changed>early.total*.15,'First-frame 3D gate not visible '+JSON.stringify(early));
   await page.screenshot({path:resolve(out,width+'-energy-first-frame.png')});
   // Freeze simulation only for reproducible visual evidence; cross via real update().
-  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;s.gates=[{z:.18,ids:[9,0,[...rareEvolutionGates.keys()][0]],born:0,reveal:1}];phase='pause';draw(0)})
+  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;s.gates=[{z:.18,ids:[9,0,[...rareEvolutionGates.keys()][0],1],born:0,reveal:1}];phase='pause';draw(0)})
   // Pixel-level check of the actual foreground gate, not merely instance counts.
   const veilPixels=await page.evaluate(()=>{
     // Render and sample in the same browser task; avoid reading a previous canvas frame.
@@ -94,7 +94,7 @@ try{
   // Raw Canvas readback can disagree with compositor output. Require actual isolated foreground pixels.
   const foreground=await foregroundEvidence(page,width+'-near-gates');
   results.push({width,height,mode:'near gate diagnostic',veilPixels,foreground});
-  assert(foreground.drawn===3&&!foreground.contextLost&&foreground.changed.every(x=>x>.15),'Visible gate compositor pixels missing '+JSON.stringify({veilPixels,foreground}));
+  assert(foreground.drawn===4&&!foreground.contextLost&&foreground.changed.every(x=>x>.15),'Visible gate compositor pixels missing '+JSON.stringify({veilPixels,foreground}));
   // Near 3D geometry must independently contribute pixels, not just the foreground overlay.
   const near3d=await page.evaluate(()=>{
     const row=s.gates[0],gl=document.getElementById('scene3d').getContext('webgl2'),a=renderer.project(0,row.z,1.8),b=renderer.project(0,row.z,.2),sx=gl.drawingBufferWidth/innerWidth,sy=gl.drawingBufferHeight/innerHeight;
@@ -110,7 +110,7 @@ try{
   assert(await page.evaluate(()=>window.__battleRenderStats.gateShardCount>0&&!window.__battleRenderStats.bloom))
   // Dense mixed-sized lineup immediately behind a choice row, frozen for reproducible evidence.
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;
-    s.gates=[{z:.22,ids:[9,0,[...rareEvolutionGates.keys()][0]],born:0,reveal:1}];
+    s.gates=[{z:.22,ids:[9,0,[...rareEvolutionGates.keys()][0],1],born:0,reveal:1}];
     for(const [kind,lane,z] of [[2,-1,.17],[9,1,.17],[0,0,.32],[4,-1,.37],[1,1,.37],[10,0,.55],[3,1,.67]]){enemy(false,kind,lane,z);const e=s.enemies.at(-1);e.elite=false;e.hp=e.max}
     s.enemies.find(e=>e.kind===4).small=true;phase='pause';draw(0)})
   await page.screenshot({path:resolve(out,width+'-monster-lineup.png')})
@@ -145,7 +145,7 @@ try{
   await page.screenshot({path:resolve(out,`${width}-stress.png`)})
   results.push({width,height,gpu,software:/swiftshader|llvmpipe|software/i.test(gpu),...samples});await page.close()
  }
- // Four-lane opt-in acceptance on the real production renderer, isolated from three-lane tests.
+ // Four-lane outermost-edge acceptance on the real production renderer.
  for(const [width,height] of [[390,844],[1280,720]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
