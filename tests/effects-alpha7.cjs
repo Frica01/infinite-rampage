@@ -10,7 +10,8 @@ const T={Object3D,Color,InstancedMesh};for(const name of ['ShaderMaterial','Mesh
 const c=vm.createContext({T,depthScale:48,laneWidth:2.15,battlePosition:(p,l,z,y)=>p.set(l*2.15,y,-z*48),enemyAppearance:()=>({height:2})});
 vm.runInContext(fs.readFileSync('cartoon-style.mjs','utf8').replace(/\bexport /g,''),c);
 vm.runInContext(fs.readFileSync('battle-effects.mjs','utf8').replace(/^import .*$/gm,'').replace(/\bexport /g,'')+'\nthis.createBattleEffects=createBattleEffects;',c);
-const batches=[], fx=c.createBattleEffects({add:x=>batches.push(x)},{bulletColor:()=> '#afffff',portalFlashes:()=>[],gateColor:()=> '#fff'});
+vm.runInContext(fs.readFileSync('visuals.js','utf8')+'\nthis.projectileDetail=projectileDetail;',c);
+const batches=[], fx=c.createBattleEffects({add:x=>batches.push(x)},{projectileDetail:c.projectileDetail,bulletColor:()=> '#afffff',portalFlashes:()=>[],gateColor:()=> '#fff'});
 const bolts=Array.from({length:350},(_,i)=>({lane:i%3-1,z:.4,weapon:7}));
 const hostile=Array.from({length:150},(_,i)=>({lane:i%3-1,z:.4,kind:['drone','mage','boss'][i%3]}));
 const state={enemies:[],gates:[],bullets:bolts,hostile,x:0};
@@ -46,7 +47,7 @@ assert.equal(gateRipples.count,9);
 const rims=batches.find(b=>b.name==='gate-rims');assert.equal(rims.count,18);assert(rims.matrices[12].scale[0]>rims.matrices[9].scale[0]);
 console.log('PASS: independent per-instance gate reveal, geometry rise, ripple count (mock only)');
 const flashList=Array.from({length:24},(_,i)=>({lane:i%3-1,z:.06,t:10,color:'#66ddaa',purify:i%2===0}));
-const extraBatches=[];const fx6=c.createBattleEffects({add:x=>extraBatches.push(x)},{bulletColor:()=> '#afffff',portalFlashes:()=>flashList,gateColor:()=> '#fff'});
+const extraBatches=[];const fx6=c.createBattleEffects({add:x=>extraBatches.push(x)},{projectileDetail:c.projectileDetail,bulletColor:()=> '#afffff',portalFlashes:()=>flashList,gateColor:()=> '#fff'});
 const ripples=extraBatches.find(b=>b.name==='gate-ripples');
 fx6.update({...state,gates:[rows[0]]},10.1,'medium',light);
 assert.equal(ripples.count,54);assert.equal(extraBatches.find(b=>b.name==='gate-shards').count,288);assert.equal(extraBatches.find(b=>b.name==='hostile-cores').count,150);assert.equal(ripples.instanceMatrix.ranges[0][1],54*16);
@@ -65,13 +66,13 @@ console.log('PASS: 180 enemies + 24 rendered squad shadows fit original batch; a
 const playerBolts=batches.find(b=>b.name==='player-bolts');
 const mixed=Array.from({length:350},(_,i)=>({lane:i===349?1:-1,z:.3+i*.001,weapon:i===349?0:7}));
 fx.update({...state,bullets:mixed,ultimateFlash:{kind:'orbital',lane:0,z:.4,until:20.65}},20,'medium',light);
-assert.equal(playerBolts.count,850);
+assert(playerBolts.count>=351&&playerBolts.count<=351+64*3);
 assert.equal(playerBolts.matrices[349].position[0],2.15);
 assert.equal(playerBolts.matrices[350].position[1],12); // orbital beam before decorative trails
 assert.equal(cores.count,150);
 fx.update({...state,bullets:mixed},20,'low',light);
 assert.equal(playerBolts.count,350);assert.equal(playerBolts.matrices[349].position[0],2.15);
-console.log('PASS: all 350 primary player shots and orbital beam precede optional trail saturation; 150 hostile cores retained (mock)');
+console.log('PASS: all 350 primary player shots and orbital beam precede bounded optional trails; 150 hostile cores retained (mock)');
 // Beta 9: decoration stays behind the primary bolt and has bounded lateral sway.
 const lightning={lane:0,z:.4,weapon:7};
 for(let i=0;i<120;i++){
@@ -93,8 +94,8 @@ fx.update({...state,enemies:[pulseEnemy]},30.17,'medium',light);assert.equal(bit
 console.log('PASS: body hit spark scales with shared pulse, expires and preserves hostile cores (mock only)');
 
 // Real destruction routing in the CPU instance mock, independent of the projectile cap.
-vm.runInContext(fs.readFileSync('visuals.js','utf8')+'\nthis.deathVisualEvents=deathVisualEvents;this.deathFragment=deathFragment;this.recordCombatDeath=recordCombatDeath;',c);
-const destructionBatches=[],destruction=c.createBattleEffects({add:x=>destructionBatches.push(x)},{bulletColor:()=> '#afffff',portalFlashes:()=>[],gateColor:()=> '#fff',deathVisualEvents:c.deathVisualEvents,deathFragment:c.deathFragment});
+vm.runInContext('this.deathVisualEvents=deathVisualEvents;this.deathFragment=deathFragment;this.recordCombatDeath=recordCombatDeath;',c);
+const destructionBatches=[],destruction=c.createBattleEffects({add:x=>destructionBatches.push(x)},{projectileDetail:c.projectileDetail,bulletColor:()=> '#afffff',portalFlashes:()=>[],gateColor:()=> '#fff',deathVisualEvents:c.deathVisualEvents,deathFragment:c.deathFragment});
 const crowded={...state,t:5,enemies:Array.from({length:180},(_,i)=>({kind:i%15,lane:i%3-1,z:.4,dead:false}))};
 for(let i=0;i<180;i++)c.recordCombatDeath(crowded,{kind:[3,4,2][i%3],lane:i%3-1,z:.4});
 destruction.update(crowded,5.2,'high',light);

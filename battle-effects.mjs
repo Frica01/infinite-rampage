@@ -149,16 +149,16 @@ export function createBattleEffects(scene, adapters) {
     const heavy = bullet.weapon === 8 || bullet.unit >= 4 && bullet.unit <= 5
     const arrow = bullet.weapon === 1
     const magic = [2, 6, 7].includes(bullet.weapon)
-    const size = heavy ? .17 : arrow ? .065 : magic ? .20 : hostile ? .19 : .09
-    const length = heavy ? 2.8 : arrow ? .95 : magic ? .44 : hostile ? .55 : 1.10
+    const size = heavy ? .15 : arrow ? .065 : magic ? .18 : .085
+    const length = heavy ? 2.45 : arrow ? .95 : magic ? .44 : 1.10
     // 武器变化立刻反映在弹道上：1 弓弩=箭、2 魔杖=法球、6 冰霜/7 雷霆=法杖、8 激光炮=光束。
     const staff = bullet.weapon === 6 || bullet.weapon === 7
     const shotSize = bullet.overcharge ? .24 : hostile ? .24 : staff ? .20 : bullet.weapon === 8 ? .14 : hostile ? size : size
     const shotLength = bullet.overcharge ? 1.55 : hostile ? .80 : staff ? .44 : bullet.weapon === 8 ? 2.6 : length
     const y = hostile ? .63 : .80
     if (!decoration) {
-    stamp(bolts, bullet.lane, bullet.z - shotLength / depthScale * .42, y, shotSize * 1.35, shotLength, shotSize * 1.35,
-      color, hostile ? Math.PI / 2 : -Math.PI / 2, 0, heavy || bullet.weapon === 8 ? 1.95 : 1.2)
+    stamp(bolts, bullet.lane, bullet.z - shotLength / depthScale * .42, y, shotSize * 1.18, shotLength, shotSize * 1.18,
+      color, hostile ? Math.PI / 2 : -Math.PI / 2, 0, heavy || bullet.weapon === 8 ? 1.70 : 1.12)
     stamp(sparks, bullet.lane, bullet.z, y, size, size * 1.15, size, '#fffbeb')
     return
     }
@@ -228,7 +228,7 @@ export function createBattleEffects(scene, adapters) {
         }
       } else if (hitAge >= 0 && hitAge < .16 && (enemy.z < .85 || enemy.boss)) {
         const progress = hitAge/.16, pulse=hitPulse(hitAge,enemy.hitStrength ?? .5)
-        for (let i=0; i<(quality==='low'?2:4); i++) {
+        for (let i=0; i<(quality==='low'||state.enemies.length>100?2:4); i++) {
           const a=i*Math.PI*.5
           stamp(impactBits, enemy.lane+Math.cos(a)*(.15+progress*.3)/laneWidth, enemy.z-h*.3/depthScale,
             h*.56+Math.sin(a)*(.13+progress*.2), .035+.025*pulse, .10*pulse+.025, .035+.025*pulse, '#ffd2a0', 0, a, .45+1.1*pulse)
@@ -292,7 +292,13 @@ export function createBattleEffects(scene, adapters) {
       }
     }
     // Optional decoration may consume only the remaining capacity.
-    if (quality !== 'low') for (const bullet of state.bullets) if (!bullet.dead) projectile(bullet, false, time, quality, true)
+    if (quality !== 'low') {
+      const total=state.bullets.length
+      for(let i=0;i<total;i++){
+        const bullet=state.bullets[i]
+        if(!bullet.dead && adapters.projectileDetail(i,total,quality,state.enemies.length)) projectile(bullet,false,time,quality,true)
+      }
+    }
     for (const batch of owned) if (batch.count) {
       for (const attribute of [batch.instanceMatrix, batch.instanceColor]) {
         if (attribute.clearUpdateRanges && attribute.addUpdateRange) {
@@ -303,5 +309,5 @@ export function createBattleEffects(scene, adapters) {
       }
     }
   }
-  return { update, get gateCount(){return portals.count},get gateShardCount(){return gateShards.count},get deathFragmentCount(){return deathPlates.count+deathRocks.count+deathDrops.count}, get count() { return owned.reduce((total, item) => total + item.count, 0) } }
+  return { update, get playerTrailCount(){return bolts.count},get hostileCoreCount(){return hostileCores.count},get gateCount(){return portals.count},get gateShardCount(){return gateShards.count},get deathFragmentCount(){return deathPlates.count+deathRocks.count+deathDrops.count}, get count() { return owned.reduce((total, item) => total + item.count, 0) } }
 }
