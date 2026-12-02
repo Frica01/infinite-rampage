@@ -54,8 +54,7 @@ function preload(...keys) {
 
 export const supportHumanModels = ['Characters_Matt_SingleWeapon', 'Characters_Sam_SingleWeapon', 'Characters_Lis_SingleWeapon', 'Characters_Shaun_SingleWeapon']
 export const heroModels = ['HeroRole0', 'HeroRole1', 'HeroRole2', 'HeroRole3']
-const enemyModels = ['Zombie_Basic', 'Characters_GermanShepherd', 'Zombie_Chubby', 'Enemy_Flying', 'Enemy_ExtraSmall',
-  'Enemy_Small', 'Zombie_Ribcage', 'Zombie_Arm', 'Enemy_Large', 'Mech_FinnTheFrog', 'Zombie_Ribcage']
+const enemyModels = Array.from({length:12},(_,i)=>'ChibiEnemy'+i)
 const weaponModels = ['Pistol', 'weapon1', 'weapon2', 'Pistol', 'Shotgun', 'Rifle', 'weapon6', 'weapon7', 'weapon8']
 const firearmModels = new Set([0, 3, 4, 5, 8])
 const fireForward = new Quaternion(0, 1, 0, 0)
@@ -271,8 +270,8 @@ export function createFarModelBatch(key, scene, capacity = 180) {
 }
 
 export function enemyAppearance(enemy) {
-  const key = enemy.nest ? 'Chest' : enemy.worldBoss || (enemy.variant === 1 && enemy.fixed) ? 'Mech_FinnTheFrog'
-    : enemy.boss ? 'Enemy_Large' : enemyModels[enemy.kind] ?? 'Zombie_Basic'
+  const key = enemy.nest ? 'Chest' : enemy.hiddenBoss || enemy.worldBoss || (enemy.variant === 1 && enemy.fixed) ? 'ChibiEnemy11'
+    : enemy.boss ? 'ChibiEnemy8' : enemyModels[enemy.kind] ?? 'ChibiEnemy0'
   let height = enemy.worldBoss ? 7.4 : enemy.giant ? 5.5 : enemy.fixed ? 5.1 : enemy.boss ? 3.6 :
     [1.96, 1.62, 2.48, 1.55, 1.24, 1.85, 1.85, 1.92, 2.4, 2.48, 1.94][enemy.kind] ?? 1.9
   if (enemy.small) height *= 0.58

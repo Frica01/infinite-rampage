@@ -213,6 +213,13 @@ export function createBattleRenderer(canvas, adapters) {
     const charge = cast ? 1-Math.max(0,cast.left/cast.total) : 0
     const release = dead ? 0 : enemy.impact ? Math.max(0,Math.min(1,enemy.impact.left/.3)) : (enemy.kind===3||enemy.kind===6) ? Math.max(0,1-(time-(enemy.lastAttack??-100))/.25) : 0
     const target=bodyPoseTargets(motion,actor.phase,charge,release,dashing,dead,actor.poseTarget)
+    // Short rounded poses reinforce real attack states, without moving the gameplay hitbox.
+    if(!dead&&!enemy.boss&&!enemy.nest){
+      if(winding){target.squash*=.90;target.pitch-=.10*charge}
+      else if(enemy.rangedCast){target.squash*=1+.075*charge;target.pitch-=.06*charge}
+      else if(enemy.kind===4&&gait.moving){target.squash*=1+.065*Math.sin(gait.phase*2*Math.PI)}
+      else if(enemy.kind===10){target.lift+=.045*Math.sin(time*3+gait.seed*6)}
+    }
     // Tiny visual compression, never override attack anticipation or move collision bounds.
     if(!dead&&!attacking&&!dashing&&!enemy.nest){target.pitch+=reaction*(enemy.boss?.018:.055);target.squash-=reaction*(enemy.boss?.01:.035)}
     const { position, rotation, scale } = actor.pose

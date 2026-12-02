@@ -6,6 +6,7 @@ import { createBattleRenderer } from './battle-renderer.mjs'
 import { startHeroPreview } from './preview-three.mjs'
 
 globalThis.createBattleRenderer = createBattleRenderer
+globalThis.rampageEnemyPortraits = import.meta.glob('./assets/portraits/enemy*.png',{eager:true,import:'default',query:'?url'})
 
 function loadClassic(src) {
   return new Promise((resolve, reject) => {

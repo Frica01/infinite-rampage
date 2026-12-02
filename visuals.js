@@ -265,3 +265,20 @@ function pushElementalProc(items,record){
  if(items.length>=70){const old=items.findIndex(f=>!f.shield&&!f.heal&&!(f.ring&&f.style));items.splice(old<0?0:old,1);}
  items.push(record);
 }
+
+// Compact fallback drawings match the actual chibi GLB silhouettes. No extra gameplay effects.
+const chibiPalette=[['#9add57','#43765b','#f9c953'],['#f4a05b','#753c62','#ffe6a6'],['#f39a50','#784b76','#ffe0a1'],['#9f83f3','#4a478c','#73eeec'],['#7bdfb0','#438e80','#e7fa90'],['#cf83ec','#7454a6','#9bf1dd'],['#f6dcad','#8e73c7','#d4a9ff'],['#ff826b','#a34267','#ffe279'],['#f79b79','#79528d','#ffe1a5'],['#6db9f7','#4859a1','#a5f3ff'],['#56d4ab','#397e91','#f6db83']];
+function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning){
+ const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#a78bec':e.themeColor||colors[0],dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
+ const shape=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,Math.PI*2);ctx.fill()};
+ ctx.save();ctx.translate(p.x,p.y);ctx.scale(r,r);shape(0,0,.95,.34,'#0005');
+ const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;ctx.translate(0,bob);const fill=flash?feedback:base;
+ if(e.nest){shape(0,-.68,.92,.68,dark);shape(0,-.83,.72,.43,accent);shape(0,-.55,.22,.22,fill);ctx.restore();return}
+ const eyes=(y,w=.36)=>{for(const side of [-1,1]){shape(side*w,y,.20,.24,'#fff4db');shape(side*w,y+.015,.092,.13,'#26394c')}};
+ if(kind===4){shape(0,-.83,1.04,.94,fill);shape(0,-.47,.63,.32,accent);eyes(-1.08);shape(0,-.85,.16,.06,dark)}
+ else if(kind===3){shape(0,-1.12,.95,.71,fill);for(const side of [-1,1]){shape(side*.97,-1.1,.45,.25,dark);shape(side*.97,-1.28,.34,.095,accent)}shape(0,-1.15,.66,.32,dark);shape(0,-1.15,.27,.22,accent);shape(0,-.43,.30,.16,accent)}
+ else if(kind===1){for(const side of [-1,1])shape(side*.5,-.19,.22,.32,dark);shape(0,-.77,.99,.61,fill);shape(0,-1.35,.70,.62,fill);for(const side of [-1,1])shape(side*.53,-1.87,.22,.40,dark);eyes(-1.45,.29);shape(0,-1.11,.42,.22,accent);shape(0,-1.2,.16,.09,dark)}
+ else{const heavy=[2,8,9].includes(kind),width=heavy?.86:.64;for(const side of [-1,1]){shape(side*.34,-.22+side*bob,.23,.34,dark);shape(side*(width+.08),-.95,heavy?.38:.25,heavy?.48:.36,fill)}shape(0,-1,width,.80,kind===6||kind===10?dark:fill);shape(0,-1.76,heavy?.73:.79,.65,fill);eyes(-1.85);shape(0,-1.55,.18,.06,dark);shape(0,-.97,.34,.31,accent);
+ if(kind===0)shape(-.30,-2.27,.32,.12,dark);if(kind===5||kind===8){for(const side of [-1,1])shape(side*.54,-2.29,.20,.34,accent)}if(kind===6||kind===10){shape(.94,-1.1,.09,.88,dark);shape(.94,-1.95,.26,.26,accent)}if(kind===7){shape(0,-.93,.52,.51,dark);shape(0,-.93,.28,.28,accent);shape(0,-2.40,.10,.16,accent)}if(kind===9){shape(0,-.95,.91,.72,dark);shape(0,-.95,.73,.57,accent);shape(0,-.95,.33,.27,fill)}}
+ ctx.restore();
+}
