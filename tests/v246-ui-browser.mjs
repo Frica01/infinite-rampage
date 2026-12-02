@@ -67,7 +67,7 @@ try{
   await page.locator('#pause').click();assert(await page.locator('#heroHealth').isHidden());await fit('#overlay');assert(await page.locator('#overlay').evaluate(e=>e.classList.contains('panelPause')))
   await page.screenshot({path:resolve(out,width+'-pause.png')})
   await page.locator('#resume').click();await page.evaluate(()=>finish(false));await fit('#overlay');assert(await page.locator('#overlay').evaluate(e=>e.classList.contains('panelDefeat')))
-  assert(await page.locator('#reportTrainPanel').isVisible());assert(await page.locator('#reportBuild').isVisible());assert.equal(await page.locator('#reportMore').evaluate(e=>e.open),false);assert(await page.locator('#reportGrowthChart').isHidden());assert.equal(await page.locator('#reportSettings').evaluate(e=>e.open),false);
+  assert(await page.locator('#reportTrainPanel').isVisible());assert(await page.locator('#reportTrainPanel').evaluate(e=>Boolean(e.compareDocumentPosition(document.querySelector('.reportBuildSummary'))&Node.DOCUMENT_POSITION_FOLLOWING)));assert(await page.locator('#reportBuild').isVisible());assert.equal(await page.locator('#reportMore').evaluate(e=>e.open),false);assert(await page.locator('#reportGrowthChart').isHidden());assert.equal(await page.locator('#reportSettings').evaluate(e=>e.open),false);
   await page.screenshot({path:resolve(out,width+'-defeat.png')})
   await page.locator('#reportMore>summary').click();assert(await page.locator('#reportGrowthText').isVisible());await fit('#overlay');await page.screenshot({path:resolve(out,width+'-glory-report-details.png')});
   await page.locator('#reportMore>summary').click();
