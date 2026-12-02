@@ -1,50 +1,113 @@
-/* Original synthesized game effects. No external recordings. */
+/* V2.4.2 — original layered procedural audio, independent of combat RNG. */
 const battleAudio=(()=>{
- let a=null,muted=false,bus=null,voices=0,shotVoices=0;
- const last=Object.create(null);
+ let a=null,bus=null,muted=false,noise=null,voices=0,shotVoices=0,active=false,lastHaptic=-Infinity,hapticPriority=0;
+ const last=Object.create(null),key='rampage-haptics-v1';
+ let vibration=false;
+ try{vibration=localStorage.getItem(key)==='1'}catch{}
+ const supports=()=>typeof navigator!=='undefined'&&typeof navigator.vibrate==='function';
+ const shots=new Set(['shot','bow','magic','dual','scatter','gatling','frost','thunder','laser','tank','charged']);
+ // interval, priority, layers: start Hz, end Hz, seconds, amplitude, waveform, delay
  const specs={
-  shot:[160,70,.075,.025,'triangle',.10],bow:[430,155,.095,.022,'triangle',.13],
-  magic:[540,920,.16,.024,'sine',.12],dual:[240,95,.062,.020,'triangle',.085],
-  scatter:[125,42,.15,.036,'sawtooth',.15],gatling:[105,62,.055,.017,'square',.085],
-  frost:[950,380,.15,.025,'sine',.13],thunder:[660,95,.12,.025,'triangle',.12],
-  laser:[1250,620,.12,.023,'triangle',.105],tank:[85,35,.28,.085,'sawtooth',.20],
-  kill:[390,140,.13,.035,'triangle',.09],boss:[65,38,.75,.09,'sawtooth',.4],
-  gate:[540,880,.18,.045,'sine',.1],hurt:[180,55,.22,.06,'triangle',.12],
-  shieldBreak:[1250,180,.24,.055,'triangle',.14],
-  enemyDrone:[760,310,.19,.032,'triangle',.12],enemyMage:[360,680,.28,.035,'sine',.16],
-  enemyBoss:[110,45,.29,.055,'sawtooth',.22],intercept:[950,260,.10,.032,'triangle',.10]
+  shot:[.082,0,[[220,75,.065,.075,'triangle'],[1800,450,.025,.04,'noise']]],
+  bow:[.11,0,[[480,150,.10,.055,'triangle'],[2200,650,.045,.025,'noise']]],
+  magic:[.115,0,[[420,840,.15,.056,'sine'],[840,1260,.17,.025,'sine',.025]]],
+  dual:[.075,0,[[280,115,.045,.055,'triangle'],[235,90,.043,.045,'triangle',.032]]],
+  scatter:[.15,0,[[140,44,.13,.08,'triangle'],[1500,220,.09,.05,'noise']]],
+  gatling:[.065,0,[[110,65,.048,.048,'square'],[1150,340,.025,.023,'noise']]],
+  frost:[.13,0,[[1050,620,.12,.045,'sine'],[1600,1180,.16,.03,'triangle',.025]]],
+  thunder:[.12,0,[[880,90,.15,.065,'triangle'],[2400,300,.065,.035,'noise']]],
+  laser:[.10,0,[[1450,620,.12,.054,'triangle'],[480,190,.10,.045,'sine']]],
+  tank:[.21,0,[[105,35,.25,.11,'sine'],[1700,110,.15,.065,'noise'],[210,55,.13,.06,'triangle']]],
+  charged:[.22,1,[[155,38,.22,.10,'triangle'],[1800,220,.12,.055,'noise'],[720,280,.16,.04,'sine']]],
+  kill:[.052,0,[[360,115,.075,.06,'sine'],[740,240,.09,.035,'triangle']]],
+  killHeavy:[.13,1,[[180,48,.15,.083,'sine'],[1050,210,.09,.035,'noise'],[550,220,.12,.027,'triangle']]],
+  hitHeavy:[.10,0,[[115,42,.14,.072,'sine'],[1150,180,.07,.034,'noise']]],
+  hitMagic:[.085,0,[[740,1100,.10,.035,'sine'],[340,130,.08,.034,'triangle']]],
+  boss:[.28,3,[[105,35,.46,.12,'triangle'],[720,90,.19,.07,'noise'],[392,523,.22,.045,'triangle',.12],[523,784,.26,.045,'sine',.25]]],
+  bossIntro:[.4,3,[[48,36,.72,.12,'triangle'],[110,55,.56,.07,'sawtooth'],[220,165,.42,.06,'triangle',.06],[880,90,.22,.04,'noise']]],
+  bossRage:[.4,2,[[85,48,.32,.09,'triangle'],[155,100,.23,.05,'sawtooth',.07]]],
+  gate:[.12,1,[[540,880,.18,.045,'sine']]],
+  hurt:[.12,1,[[180,55,.22,.06,'triangle']]],
+  shieldBreak:[.14,1,[[1250,180,.24,.055,'triangle'],[1900,600,.11,.035,'noise']]],
+  enemyDrone:[.12,0,[[760,310,.19,.032,'triangle']]],
+  enemyMage:[.16,0,[[360,680,.28,.035,'sine']]],
+  enemyBoss:[.22,1,[[110,45,.29,.055,'sawtooth']]],
+  intercept:[.10,1,[[950,260,.10,.032,'triangle']]]
  };
- const shots=new Set(['shot','bow','magic','dual','scatter','gatling','frost','thunder','laser','tank']);
- function unlock(){try{a??=new(window.AudioContext||window.webkitAudioContext)();if(!bus){bus=a.createGain();bus.gain.value=muted?0:.8;bus.connect(a.destination)}a.resume()}catch{}}
- function play(type,lane=0,depth=.045){
-  if(!a||muted||a.state!=='running')return;
-  const spec=specs[type]??[220,110,.1,.03,'sine',.1],t=a.currentTime,isShot=shots.has(type);
-  if(t-(last[type]??-100)<spec[5]||voices>=12||(isShot&&shotVoices>=7))return;
-  last[type]=t;const o=a.createOscillator(),g=a.createGain();
-  const attenuation=1/(1+Math.max(0,(Number.isFinite(depth)?depth:.045)-.045)*2.6);
-  o.type=spec[4];o.frequency.setValueAtTime(spec[0],t);o.frequency.exponentialRampToValueAtTime(spec[1],t+spec[2]);
-  g.gain.setValueAtTime(spec[3]*attenuation,t);g.gain.exponentialRampToValueAtTime(.001,t+spec[2]);o.connect(g);
-  const pan=a.createStereoPanner?.();if(pan){pan.pan.value=Math.max(-.85,Math.min(.85,(Number.isFinite(lane)?lane:0)*.55));g.connect(pan);pan.connect(bus)}else g.connect(bus);
-  voices++;if(isShot)shotVoices++;
-  o.onended=()=>{voices--;if(isShot)shotVoices--;o.disconnect();g.disconnect();pan?.disconnect()};
-  o.start(t);o.stop(t+spec[2]);
+ const roots=[330,494,659,392,196,262],motifs=[[262,311,392,523],[440,659,880,1175],[196,294,392,587],[392,523,784,1047],[220,330,660,1109],[330,440,587,880]],combos=[10,25,50,100,200,500,1000];
+ function describe(type){
+  if(Object.hasOwn(specs,type))return specs[type];
+  const m=/^(awaken|evolve|fusion|combo)(\d+)$/.exec(type);if(!m)return null;
+  const [,kind,raw]=m,i=Number(raw);
+  if(kind==='combo'){if(!combos.includes(i))return null;const rank=combos.indexOf(i),root=350+rank*65;return [.1,2,Array.from({length:rank>=3?4:3},(_,j)=>[root*2**(j/4),root*2**((j+1)/4),.13+rank*.012,.045,'triangle',j*.064])]}
+  if(kind==='fusion'&&motifs[i])return [.1,3,motifs[i].map((f,j)=>[f,f*1.5,.26,.05,j%2?'triangle':'sine',j*.083])];
+  if((kind==='awaken'||kind==='evolve')&&roots[i]){const f=roots[i];return [.1,2,(kind==='evolve'?[1,1.25,1.5,2]:[1,1.5,2]).map((n,j)=>[f*n,f*n*1.06,.19,.046,j===0?'triangle':'sine',j*.08])]}
+  return null;
  }
- return {unlock,play,toggle(){muted=!muted;if(bus)bus.gain.value=muted?0:.8;return muted}};
+ function unlock(){try{
+  a??=new(window.AudioContext||window.webkitAudioContext)();
+  if(!bus){bus=a.createGain();bus.gain.value=muted?0:.72;const c=a.createDynamicsCompressor?.();if(c){c.threshold.value=-18;c.knee.value=18;c.ratio.value=4;c.attack.value=.003;c.release.value=.15;bus.connect(c);c.connect(a.destination)}else bus.connect(a.destination)}
+  if(a.state!=='running')a.resume()?.catch?.(()=>{});
+ }catch{}}
+ function noiseBuffer(){if(!noise&&a.createBuffer){const n=Math.ceil(a.sampleRate*.25);noise=a.createBuffer(1,n,a.sampleRate);const data=noise.getChannelData(0);let seed=72341;for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1}}return noise}
+ function layer(spec,t,attenuation,lane,isShot){
+  const [from,to,dur,volume,type,delay=0]=spec;t+=delay;
+  const buffer=type==='noise'?noiseBuffer():null,o=buffer?a.createBufferSource():a.createOscillator(),g=a.createGain();
+  let filter=null;
+  if(buffer){o.buffer=buffer;filter=a.createBiquadFilter?.();if(filter){filter.type='lowpass';filter.frequency.setValueAtTime(from,t);filter.frequency.exponentialRampToValueAtTime(to,t+dur);o.connect(filter);filter.connect(g)}else o.connect(g)}
+  else{o.type=type==='noise'?'triangle':type;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+dur);o.connect(g)}
+  g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(volume*attenuation,t+.005);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  const pan=a.createStereoPanner?.();if(pan){pan.pan.value=Math.max(-.85,Math.min(.85,lane*.55));g.connect(pan);pan.connect(bus)}else g.connect(bus);
+  voices++;if(isShot)shotVoices++;let released=false;
+  o.onended=()=>{if(released)return;released=true;voices--;if(isShot)shotVoices--;o.disconnect();filter?.disconnect();g.disconnect();pan?.disconnect()};
+  o.start(t);o.stop(t+dur);
+ }
+ function stopHaptics(){if(active&&supports()&&vibration){try{navigator.vibrate(0)}catch{}}active=false;lastHaptic=-Infinity;hapticPriority=0}
+ function haptic(type){
+  if(!active||!vibration||!supports()||document.hidden)return;
+  let pattern=null,priority=1;
+  if(type==='tank'||type==='charged')pattern=12;
+  else if(type==='hitHeavy'||type==='shieldBreak')pattern=18;
+  else if(type==='bossIntro'||type==='boss'){pattern=[45,35,65];priority=3}
+  else if(type.startsWith('fusion')||type.startsWith('evolve')){pattern=[25,30,40];priority=3}
+  else if(type.startsWith('combo')||type.startsWith('awaken')){pattern=[15,25,24];priority=2}
+  if(!pattern)return;
+  const now=typeof performance!=='undefined'?performance.now():Date.now();
+  if(now-lastHaptic<180&&priority<=hapticPriority)return;
+  try{navigator.vibrate(pattern);lastHaptic=now;hapticPriority=priority}catch{}
+ }
+ function play(type,lane=0,depth=.045){
+  const spec=describe(type);if(!spec)return false;haptic(type);
+  if(!a||muted||a.state!=='running')return false;
+  const [interval,priority,layers]=spec,t=a.currentTime,isShot=shots.has(type);
+  const ceiling=priority===3?24:priority===2?21:priority===1?18:14;
+  const count=Math.min(layers.length,ceiling-voices,isShot?10-shotVoices:24);
+  if(t-(last[type]??-100)<interval||count<=0)return false;
+  last[type]=t;const attenuation=1/(1+Math.max(0,(Number.isFinite(depth)?depth:.045)-.045)*2.6);
+  for(let i=0;i<count;i++)layer(layers[i],t,attenuation,Number.isFinite(lane)?lane:0,isShot);
+  return true;
+ }
+ function syncVibration(){const b=document.getElementById('vibration');if(!b)return;b.disabled=!supports();b.textContent=b.disabled?'震动不可用':'震动'+(vibration?'开':'关');b.setAttribute?.('aria-pressed',String(vibration&&!b.disabled))}
+ function toggleVibration(){if(!supports())return false;vibration=!vibration;if(!vibration){try{navigator.vibrate(0)}catch{}}try{localStorage.setItem(key,vibration?'1':'0')}catch{}syncVibration();return vibration}
+ return {unlock,play,begin(){if(!active){active=true;lastHaptic=-Infinity;hapticPriority=0}},stopHaptics,toggleVibration,syncVibration,stats(){return {voices,shotVoices}},toggle(){muted=!muted;if(bus)bus.gain.value=muted?0:.72;return muted}};
 })();
-document.addEventListener('pointerdown',()=>battleAudio.unlock(),{once:true});document.getElementById('sound').onclick=()=>{document.getElementById('sound').textContent=battleAudio.toggle()?'音效关':'音效开'};
+document.addEventListener('pointerdown',()=>battleAudio.unlock());document.addEventListener('keydown',()=>battleAudio.unlock());
+document.getElementById('sound').onclick=()=>{battleAudio.unlock();document.getElementById('sound').textContent=battleAudio.toggle()?'音效关':'音效开'};
+const vibrationButton=document.getElementById('vibration');if(vibrationButton){vibrationButton.onclick=()=>battleAudio.toggleVibration();battleAudio.syncVibration()}
 // Original layered score: continuous battle clock, bounded voices and short fades.
 const battleMusic=(()=>{
- let a=null,bus=null,enabled=true,next=0,step=0,scene='',run=null,tension=0,lastTick=0,target=0,nextScan=0;
+ let a=null,bus=null,enabled=true,next=0,step=0,scene='',run=null,tension=0,lastTick=0,target=0,nextScan=0,duckUntil=0,ducked=false;
  const live=new Set(),patterns={menu:[0,4,7,11,7,4,2,7],battle:[0,0,7,3,5,0,10,7],boss:[0,0,1,7,0,6,3,1]};
  function fade(value){if(!bus)return;const t=a.currentTime,p=bus.gain;p.cancelScheduledValues?.(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(value,t+.12)}
- function unlock(){try{a??=new(window.AudioContext||window.webkitAudioContext)();if(!bus){bus=a.createGain();bus.gain.value=0;bus.connect(a.destination)}a.resume()}catch{}}
+ function unlock(){try{a??=new(window.AudioContext||window.webkitAudioContext)();if(!bus){bus=a.createGain();bus.gain.value=0;bus.connect(a.destination)}if(a.state!=='running')a.resume()?.catch?.(()=>{})}catch{}}
  function clear(){if(!a)return;for(const v of live){try{const t=a.currentTime;v.g.gain.cancelScheduledValues?.(t);v.g.gain.setValueAtTime(v.g.gain.value,t);v.g.gain.linearRampToValueAtTime(.0001,t+.06);v.o.stop(t+.07)}catch{}}next=0;step=0}
  function note(freq,t,dur,volume,type){if(live.size>=16)return;const o=a.createOscillator(),g=a.createGain(),v={o,g};o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(volume,t+.014);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(bus);live.add(v);o.onended=()=>{live.delete(v);o.disconnect();g.disconnect()};o.start(t);o.stop(t+dur+.01)}
  function intensity(s){if(!s)return 0;const enemies=s.enemies||[];let near=0;for(const e of enemies)if(!e.dead&&e.z<.55)near++;return Math.min(1,near/12+(s.weatherActive?.12:0)+(s.hp/s.maxHp<.45?.28:0)+(s.defense<60?.20:0))}
  function tick(phase,s){if(!a||a.state!=='running')return;const t=a.currentTime;
   const mode=!enabled||phase==='pause'||phase==='end'?'silent':phase==='menu'?'menu':s?.enemies.some(e=>e.fixed&&!e.dead)?'boss':'battle';
-  if(mode!==scene||run!==s&&mode!=='silent'){clear();scene=mode;run=s;tension=mode==='boss'?1:0;lastTick=t;nextScan=0;target=tension;fade(mode==='silent'?0:.22);if(mode!=='silent')next=t+.08}
+  if(mode!==scene||run!==s&&mode!=='silent'){clear();scene=mode;run=s;tension=mode==='boss'?1:0;lastTick=t;nextScan=0;target=tension;duckUntil=mode==='boss'?t+.72:0;ducked=mode==='boss';fade(mode==='silent'?0:ducked?.075:.22);if(mode!=='silent')next=t+.08}
   if(mode==='silent')return;
+  if(ducked&&t>=duckUntil){ducked=false;fade(.22)}
   // A delayed callback skips elapsed beats rather than bursting old notes.
   if(next<t-.15)next=t+.03;
   const dt=Math.max(0,Math.min(.25,t-lastTick));lastTick=t;if(t>=nextScan){target=mode==='boss'?1:mode==='battle'?intensity(s):0;nextScan=t+.15}tension+=(target-tension)*(1-Math.exp(-dt*2.6));
@@ -58,6 +121,6 @@ const battleMusic=(()=>{
    step++;next+=beat;
   }
  }
- return {unlock,tick,toggle(){enabled=!enabled;clear();scene='';fade(0);return enabled}};
+ return {unlock,tick,duck(){if(a&&enabled&&scene==='boss'){duckUntil=a.currentTime+.72;ducked=true;fade(.075)}},toggle(){enabled=!enabled;clear();scene='';fade(0);return enabled}};
 })();
-document.addEventListener('pointerdown',()=>battleMusic.unlock(),{once:true});document.getElementById('music').onclick=()=>{battleMusic.unlock();document.getElementById('music').textContent=battleMusic.toggle()?'音乐开':'音乐关'};
+document.addEventListener('pointerdown',()=>battleMusic.unlock());document.addEventListener('keydown',()=>battleMusic.unlock());document.getElementById('music').onclick=()=>{battleMusic.unlock();document.getElementById('music').textContent=battleMusic.toggle()?'音乐开':'音乐关'};
