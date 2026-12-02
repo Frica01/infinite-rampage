@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import {createSupportVisuals,supportTravel} from '../support-visuals.mjs'
+import vm from 'node:vm'
+import fs from 'node:fs'
+const elements={};const element=()=>({style:{},children:[],value:'0',hidden:false,classList:{toggle(){}},append(x){this.children.push(x)},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}})
+const c=vm.createContext({document:{getElementById(id){return elements[id]??=element()},createElement:element},innerWidth:800,innerHeight:900,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console})
+for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c)
+const run=code=>vm.runInContext(code,c)
+run(`start('endless');grantSupport(s,2,0);grantSupport(s,1,2);`)
+const state=run('s'), roster=createSupportVisuals()
+let first=roster.update(state,0)
+assert.equal(first.active.length,0);assert.equal(first.pending.length,3);assert.equal(state.team,1)
+const mage=first.pending.find(e=>e.type===2), gun=first.pending.find(e=>e.type===0)
+run('s.t=.24;updateSupport(s)')
+let second=roster.update(state,.24)
+assert(second.active.includes(gun)&&second.active.includes(mage));assert.equal(state.team,3)
+assert.equal(mage.batch.until,20.24);assert.equal(state.support[0].at,.24)
+run('s.t=.48;updateSupport(s)');assert.equal(roster.update(state,.48).active.length,3)
+run('s.t=20.239;updateSupport(s)');assert.equal(roster.update(state,20.239).active.length,3)
+run('s.t=20.24;updateSupport(s)');let after=roster.update(state,20.24)
+assert.equal(state.team,2);assert.equal(after.active.length,1);assert.equal(after.exits.length,2);assert(after.exits.some(e=>e.id===mage))
+assert.equal(roster.update(state,21.3).exits.length,0)
+console.log('PASS: pending batch keeps identity on activation, exact 20s support, expiration-only exit and cleanup')
+run('start("endless");grantSupport(s,1,2);s.t=.24;updateSupport(s)')
+const state2=run('s');roster.reset();roster.update(state2,.24);run('removeSupport(s,2,1)');assert.equal(roster.update(state2,.25).exits.length,0)
+console.log('PASS: loss/penalty does not produce voluntary withdrawal')
+const big={army:[1000000,0,1,1,1,1,1,1],support:[{type:0,count:999999,until:99}],supportIncoming:[{type:0,count:999999,at:1.3}]}
+roster.reset();let capped=roster.update(big,1);assert.equal(capped.active.length,23);assert.equal(capped.pending.length,0);assert(capped.active.some(e=>e.type===7));assert.equal(new Set(capped.active).size,23)
+roster.reset();assert.equal(roster.update({army:[1,0,0,0,0,0,0,0]},0).exits.length,0)
+assert.equal(supportTravel('arriving',1,1).x,0);assert.equal(supportTravel('leaving',0,1).x,0);assert(supportTravel('leaving',1,-1).x< -3)
+console.log('PASS: bounded model capacity, representative types, reset and travel endpoints')

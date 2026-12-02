@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const src=fs.readFileSync('game.js','utf8');const rects=[],texts=[];let saves=0,restores=0;
+const c=vm.createContext({phase:'play',s:{t:1},W:390,H:844,ctx:{save(){saves++},restore(){restores++},fillText(...args){texts.push(args)}},rect(...args){rects.push(args)},Math});
+vm.runInContext(src.slice(src.indexOf('function bossBanner'),src.indexOf('function formation(a)')),c);
+vm.runInContext('bossBanner(s,"首领","首领降临 · 战场封锁");s.t+=1.1;drawBanner()',c);
+assert.equal(rects[0][2],314);assert.equal(rects[0][3],46);assert(Math.abs(rects[2][2]-155.5)<1e-8);assert.equal(texts[0][0],'首领');assert.equal(saves,restores);
+vm.runInContext('s.t+=3;drawBanner()',c);assert.equal(rects.length,3);
+vm.runInContext('bossBanner(s,"连杀","火力全开");s.t+=.5;drawBanner()',c);assert.equal(rects[3][2],248);
+vm.runInContext('phase="end";drawBanner()',c);assert.equal(rects.length,6);
+console.log('PASS: compact boss/combo banner, countdown accent, expiry and end-state hiding (mock Canvas)');

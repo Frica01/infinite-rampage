@@ -1,0 +1,321 @@
+import * as T from 'three'
+import { chamferedFacade, facadeTint } from './cartoon-style.mjs'
+import { laneWidth, roadsideCenter } from './battle-view.mjs'
+import { weatherProfiles, weatherCapacity, weatherBudget, sampleWeather } from './weather-visuals.mjs'
+
+const palettes = [
+  ['#90b1b8', '#83acc2', '#ffe0ac', '#414e58', '#596168', '#3e5867', '#d0a66c'],
+  ['#75638f', '#8778bf', '#ffc0df', '#39364c', '#4c405d', '#4b426c', '#ef8cd3'],
+  ['#b17b60', '#c28c70', '#ffca86', '#484047', '#6b4b40', '#784d42', '#ff995e'],
+  ['#83afa2', '#9bcbb8', '#ffebb6', '#3c5053', '#506755', '#426b60', '#a6ebc2'],
+]
+const repeat = 126
+const roadLength = 150
+const asphaltRepeat = 21
+const tile = new T.Object3D()
+const noise = n => { const v = Math.sin(n * 127.1 + 13.7) * 43758.5453; return v - Math.floor(v) }
+const dusk = ['#43556c', '#301f56', '#5a302e', '#2f565c'].map(color => new T.Color(color))
+const horizons = palettes.map(palette => new T.Color(palette[0]))
+const skies = palettes.map(palette => new T.Color(palette[1]))
+
+export function roadTextureOffset(distance) {
+  return distance * asphaltRepeat / roadLength
+}
+
+export function buildRoadMarkings() {
+  const laneDashes = []
+  for (let i = 0; i < 2 * repeat / 3; i++) {
+    const z = 18 - i * 3
+    for (const boundary of [-.5, .5]) {
+      const wear = .80 + noise(i % (repeat / 3) + boundary) * .16
+      laneDashes.push([boundary * laneWidth, .012, z, .055, .012, 1.15, 0, new T.Color().setScalar(wear)])
+    }
+  }
+  return laneDashes
+}
+
+export function battleAtmosphere(index, time, output = { fog: new T.Color(), sky: new T.Color() }) {
+  const profile = palettes[index] ? index : 0
+  const twilight = (1 - Math.cos(time / 64 * Math.PI * 2)) * .5
+  output.profile = profile
+  output.twilight = twilight
+  output.fog.copy(horizons[profile]).lerp(dusk[profile], twilight * .72)
+  output.sky.copy(skies[profile]).lerp(dusk[profile], twilight * .70).multiplyScalar(.43 - twilight * .10)
+  return output
+}
+
+function asphalt() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 512
+  const ctx = canvas.getContext('2d')
+  const pixels = ctx.createImageData(512, 512)
+  for (let i = 0; i < 512 * 512; i++) {
+    const x = i % 512
+    const y = i >> 9
+    const shade = 170 + 15 * noise(i) + 8 * Math.sin(x * 0.12) * Math.sin(y * 0.05)
+      + 11 * Math.cos(x * Math.PI / 64) + 12 * Math.sin(y * Math.PI / 256) * Math.cos(x * Math.PI / 256)
+    pixels.data.set([shade, shade, shade, 255], i * 4)
+  }
+  ctx.putImageData(pixels, 0, 0)
+  // Texture-only road wear: no new meshes, draw calls or downloaded assets.
+  for (let i = 0; i < 21; i++) {
+    const x=20+noise(i*31+5)*460, y=18+noise(i*37+3)*460
+    const w=12+noise(i*13+8)*34, h=6+noise(i*19+6)*20
+    ctx.fillStyle=i%3===0?'rgba(67,72,74,.20)':'rgba(210,207,194,.11)'
+    ctx.beginPath();ctx.ellipse(x,y,w,h,noise(i+8)*Math.PI,0,Math.PI*2);ctx.fill()
+  }
+  for(const x of [9,503]) {ctx.fillStyle='rgba(205,194,166,.10)';ctx.fillRect(x-5,0,10,512)}
+  ctx.lineWidth = 1
+  for (let i = 0; i < 9; i++) {
+    const x = 38 + noise(i * 21) * 410
+    const y = 40 + noise(i * 88) * 410
+    ctx.strokeStyle = '#55585a'
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    for (let j = 1; j <= 5; j++) ctx.lineTo(x + j * 5, y + j * 7 + noise(i * 11 + j) * 9)
+    ctx.stroke()
+    if(i%2===0){ctx.beginPath();ctx.moveTo(x+10,y+14);ctx.lineTo(x+2,y+22);ctx.lineTo(x-5,y+31);ctx.stroke()}
+  }
+  const texture = new T.CanvasTexture(canvas)
+  texture.colorSpace = T.SRGBColorSpace
+  texture.wrapT = T.RepeatWrapping
+  texture.repeat.set(1, asphaltRepeat)
+  texture.anisotropy = 4
+  return texture
+}
+
+export function createBattleWorld(scene, assets, roadDistance) {
+  const geometry = new T.BoxGeometry()
+  const facadeGeometry = new T.BufferGeometry()
+  facadeGeometry.setAttribute('position',new T.BufferAttribute(chamferedFacade(),3))
+  facadeGeometry.computeVertexNormals()
+  const map = asphalt()
+  const concrete = new T.MeshStandardMaterial({ roughness: 0.93 })
+  const structures = new T.MeshStandardMaterial({ roughness: 0.85 })
+  const roadMaterial = new T.MeshStandardMaterial({ map, roughness: 0.83 })
+  const lines = new T.MeshStandardMaterial({ color: '#8c8b79', roughness: 0.92 })
+  const signal = new T.MeshBasicMaterial({ color: '#edba79' })
+  const sun = new T.DirectionalLight('#ffe1b5', 2.05)
+  sun.position.set(-15, 28, -18)
+  sun.target.position.set(0, 0, -15)
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 15, bottom: -14, near: 1, far: 65 })
+  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.bias = -0.00035
+  sun.shadow.normalBias = 0.06
+  const fill = new T.HemisphereLight('#b5cddb', '#38404b', 2.0)
+  scene.fog = new T.FogExp2('#809298', 0.016)
+  scene.background = new T.Color('#809298')
+  scene.add(sun, sun.target, fill)
+
+  const sky = new T.Mesh(new T.SphereGeometry(230, 24, 12), new T.ShaderMaterial({
+    side: T.BackSide, depthWrite: false,
+    uniforms: {
+      horizon: { value: new T.Color() }, zenith: { value: new T.Color() }, light: { value: new T.Color() },
+      profile: { value: 0 }, twilight: { value: 0 }, time: { value: 0 },
+    },
+    vertexShader: `varying vec3 direction; void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `
+      varying vec3 direction;
+      uniform vec3 horizon,zenith,light;
+      uniform float profile,twilight,time;
+      float hash(float n){return fract(sin(n*127.1+17.)*43758.5453);}
+      void main(){
+        vec3 d=normalize(direction);
+        float h=smoothstep(-0.08,0.52,d.y);
+        float azimuth=atan(d.x,-d.z);
+        vec3 lamp=normalize(vec3(profile==3.? .48:-.43, .28-twilight*.13,-1.));
+        float directionToLight=max(0.,dot(d,lamp));
+        float glow=pow(directionToLight,24.);
+        float disc=smoothstep(profile==3.? .987:.998,profile==3.? .990:.999,directionToLight);
+        float band=sin(d.y*39.+azimuth*4.+sin(azimuth*5.)+time*.067);
+        vec3 skyColor=mix(horizon,zenith,h)+light*(glow*.14+disc*.62+(band*.5+.5)*h*.045);
+        float skyline=0.;
+        if(profile<.5){
+          skyline=.016+.10*hash(floor(azimuth*37.))*smoothstep(.06,.30,abs(azimuth));
+        }else if(profile<1.5){
+          float column=hash(floor(azimuth*31.));
+          skyline=.031+.21*column*column*smoothstep(.08,.35,abs(azimuth));
+          float edge=step(.87,fract(azimuth*31.))*step(.75,column);
+          skyColor+=vec3(.25,.05,.29)*edge*smoothstep(skyline-.045,skyline,d.y)*(1.-smoothstep(skyline,skyline+.12,d.y));
+        }else if(profile<2.5){
+          skyline=.013+abs(sin(azimuth*8.4))*abs(sin(azimuth*2.2+.4))*.26;
+          skyColor+=vec3(.26,.07,.024)*exp(-abs(d.y-skyline-.025)*20.)*.55;
+        }else{
+          skyline=.025+pow(abs(sin(azimuth*5.8)),4.)*.21;
+          float ring=exp(-abs((d.y-lamp.y)+(d.x-lamp.x)*.32)*115.)*(1.-smoothstep(.125,.36,abs(d.x-lamp.x)));
+          skyColor+=light*ring*.22;
+        }
+        float terrain=(1.-smoothstep(skyline-.009,skyline+.009,d.y))*smoothstep(-.13,.008,d.y);
+        gl_FragColor=vec4(mix(skyColor,horizon*(.64-twilight*.10),terrain*.8),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }))
+  sky.frustumCulled = false
+  scene.add(sky)
+
+  const ground = new T.Mesh(new T.BoxGeometry(440, 0.8, 290), concrete)
+  ground.position.set(0, -0.51, -125)
+  ground.receiveShadow = true
+  const road = new T.Mesh(new T.PlaneGeometry(laneWidth * 3.19, roadLength), roadMaterial)
+  road.rotation.x = -Math.PI / 2
+  road.position.set(0, 0, -51)
+  road.receiveShadow = true
+  scene.add(ground, road)
+  // Two fixed buffers, one visible draw batch at most. Depth testing preserves foreground objects.
+  const weatherPositions=new Float32Array(weatherCapacity*3), weatherSegments=new Float32Array(weatherCapacity*6)
+  const pointGeometry=new T.BufferGeometry(), rainGeometry=new T.BufferGeometry()
+  const pointAttr=new T.BufferAttribute(weatherPositions,3).setUsage(T.DynamicDrawUsage)
+  const rainAttr=new T.BufferAttribute(weatherSegments,3).setUsage(T.DynamicDrawUsage)
+  pointGeometry.setAttribute('position',pointAttr);rainGeometry.setAttribute('position',rainAttr)
+  const dust=new T.Points(pointGeometry,new T.PointsMaterial({size:.075,transparent:true,opacity:.35,depthWrite:false,fog:true}))
+  const rain=new T.LineSegments(rainGeometry,new T.LineBasicMaterial({transparent:true,opacity:.28,depthWrite:false,fog:true}))
+  dust.name='ambient-weather-points';rain.name='ambient-weather-rain'
+  dust.frustumCulled=rain.frustumCulled=false;dust.visible=rain.visible=false
+  scene.add(dust,rain)
+  function updateWeather(index,time,distance,quality,active,locked) {
+    const p=weatherProfiles[index]??weatherProfiles[0],count=weatherBudget(quality,active,locked)
+    const isRain=p.mode==='rain';rain.visible=Boolean(count&&isRain);dust.visible=Boolean(count&&!isRain)
+    if(!count)return 0
+    const obj=isRain?rain:dust,attr=isRain?rainAttr:pointAttr,n=count*(isRain?2:1)
+    sampleWeather(index,time,distance,count,weatherPositions,weatherSegments)
+    obj.material.color.set(p.color);obj.material.opacity=p.opacity*(active?1:.65)
+    if(!isRain)obj.material.size=p.mode==='embers'?.068:.10
+    obj.geometry.setDrawRange(0,n);attr.clearUpdateRanges();attr.addUpdateRange(0,n*3);attr.needsUpdate=true
+    return count
+  }
+  const outskirts = new T.Group(), traffic = new T.Group()
+  scene.add(outskirts, traffic)
+
+  function batch(parent, material, transforms, shadows = false, shape = geometry) {
+    const mesh = new T.InstancedMesh(shape, material, transforms.length)
+    transforms.forEach(([x, y, z, w, h, d, yaw = 0, tileColor], i) => {
+      tile.position.set(x, y, z)
+      tile.rotation.set(0, yaw, 0)
+      tile.scale.set(w, h, d)
+      tile.updateMatrix()
+      mesh.setMatrixAt(i, tile.matrix)
+      if (tileColor) mesh.setColorAt(i, new T.Color(tileColor))
+    })
+    mesh.receiveShadow = shadows
+    mesh.castShadow = shadows
+    parent.add(mesh)
+    return mesh
+  }
+
+  const skyline = [], windows = [], shoulders = [], fixedPaint = []
+  const postBodies = [], reflectors = []
+  const postSpacing = 14
+  for (const side of [-1, 1]) {
+    shoulders.push([side * 4.12, -0.04, -50, 1.2, 0.12, 148], [side * 3.48, 0.07, -50, 0.14, 0.15, 148])
+    fixedPaint.push([side * 3.08, 0.012, -53, 0.075, 0.012, 142])
+    for (let i = 0; i < 2 * repeat / postSpacing; i++) {
+      const z = 6 - i * postSpacing
+      postBodies.push([side * 3.86, .30, z, .19, .58, .22])
+      reflectors.push([side * 3.86, .52, z, .20, .10, .23])
+    }
+    for (let i = 0; i < 26; i++) {
+      const n = i * 11 + side * 111
+      const z = 9 - i * repeat / 26
+      const x = side * (11.5 + noise(n) * 15)
+      const width = 2.8 + noise(n + 4) * 5.4
+      const height = 2.4 + noise(n + 1) * 8
+      const shadeValue = 0.58 + noise(n + 7) * 0.42
+      const shade = new T.Color().setRGB(...facadeTint(shadeValue,false))
+      const depth = 3.1 + noise(n) * 6
+      skyline.push([x, height / 2, z, width, height, depth, 0, shade])
+      if (height > 8) skyline.push([x + width * 0.19, height + .37, z, width * .36, .75, 1.6, 0, shade])
+      for (let j = 0; j < Math.floor(height / 2.1); j++) {
+        windows.push([x - side * width / 2, 1.5 + j * 1.7, z, .05, .24, Math.min(depth*.80,1.7 + noise(n + j) * 1.4), 0,
+          new T.Color().setScalar(.18 + noise(n + j * 9) * .5)])
+      }
+      if (i < 24) {
+        const farHeight = 9 + noise(n * 3) * 36
+        skyline.push([side * (24 + noise(n + 2) * 48), farHeight / 2, z - 76, 4 + noise(n + 6) * 15, farHeight, 12, 0, new T.Color().setRGB(...facadeTint(shadeValue,true))])
+      }
+    }
+  }
+  // 两个连续区块共享相同布局，循环接缝保持一致。
+  for (const entries of [skyline, windows]) entries.push(...entries.map(item => {const copy=item.slice();copy[2]-=repeat;return copy}))
+  batch(traffic, new T.MeshStandardMaterial({ color: '#aeae9f', roughness: .9 }), buildRoadMarkings())
+  const shoulderPosts = batch(traffic, new T.MeshStandardMaterial({ color: '#59656b', roughness: .85 }), postBodies)
+  batch(traffic, new T.MeshBasicMaterial({ color: '#a6a794' }), reflectors)
+  const city = batch(outskirts, structures, skyline, true, facadeGeometry)
+  const cityLights = batch(outskirts, signal, windows)
+  batch(scene, concrete, shoulders, true)
+  batch(scene, lines, fixedPaint)
+
+  const props = []
+  const propSets = [
+    [['StreetLights',3.65],['TrafficBarrier_1',1.13],['Container_Green',2.65],['WaterTower',4.6]],
+    [['StreetLights',3.65],['SolarPanel_Structure',1.13],['Building_L',2.65],['Container_Green',3.1]],
+    [['Rock_Large_1',3.65],['Tree_Lava_1',1.13],['Rock_Large_2',2.65],['TrafficBarrier_1',.9]],
+    [['Tree_Floating_1',2.8],['Rock_Large_2',1.13],['GeodesicDome',1.8],['SolarPanel_Structure',1.45]],
+  ]
+  let palette = -1
+  const lightState = battleAtmosphere(0, 0)
+  function setWorld(index) {
+    const [, ambient, key, paving, groundColor, facade, glow] = palettes[index]
+    fill.color.set(ambient)
+    sun.color.set(key)
+    sky.material.uniforms.light.value.set(key)
+    scene.fog.density = [.009,.009,.008,.007][index]
+    roadMaterial.color.set(paving)
+    concrete.color.set(groundColor)
+    structures.color.set(facade)
+    signal.color.set(glow)
+    city.visible = cityLights.visible = index === 0
+    for (const item of props) item.model?.removeFromParent()
+    props.length = 0
+    for (let i = 0; i < 32; i++) {
+      const [name,height] = propSets[index][i % 4]
+      const side = i % 8 < 4 ? -1 : 1
+      props.push({ name, side, offset: -10 + i * 3.94, height, seed: i })
+    }
+  }
+
+  function update(index, travelTime, quality, weather={}) {
+    if (index !== palette) { palette = index; setWorld(index) }
+    const distance = roadDistance(travelTime)
+    const lighting = battleAtmosphere(index, travelTime, lightState)
+    const uniforms = sky.material.uniforms
+    uniforms.horizon.value.copy(lighting.fog)
+    uniforms.zenith.value.copy(lighting.sky)
+    uniforms.profile.value = lighting.profile
+    uniforms.twilight.value = lighting.twilight
+    uniforms.time.value = travelTime
+    scene.background.copy(lighting.fog)
+    scene.fog.color.copy(lighting.fog)
+    sun.intensity = 2.10 - lighting.twilight * .58
+    // Maintain enemy contrast at dusk; no full-screen lightning flash or extra light source.
+    fill.intensity = 2.55 - lighting.twilight * .15
+    lighting.weatherCount=updateWeather(index,weather.time??travelTime,distance,quality,weather.active,weather.locked)
+    lighting.weatherName=weatherProfiles[index].name
+    sun.castShadow = quality === 'high'
+    map.offset.y = roadTextureOffset(distance)
+    traffic.position.z = outskirts.position.z = distance % repeat
+    let visibleProps=0;
+    for (const item of props) {
+      // Decorative roadside assets only: keep a balanced subset on low quality.
+      const visible=quality!=='low'||(Math.floor(item.seed/4)+item.seed)%2===0;
+      if(!visible){if(item.model)item.model.visible=false;continue}
+      if (!item.model) {
+        const model = assets.staticModel(item.name)
+        if (!model) continue
+        model.scale.setScalar(item.height)
+        model.rotation.y = item.side * 0.52 + noise(item.seed) * 0.35
+        const bounds = new T.Box3().setFromObject(model)
+        item.x = roadsideCenter(item.side, 6.3 + noise(item.seed) * (item.height > 3 ? 6 : 0.8), bounds)
+        scene.add(model)
+        item.model = model
+      }
+      item.model.visible=true;visibleProps++;
+      const depth = ((item.offset + distance + repeat) % repeat) - 106
+      item.model.position.set(item.x, 0, depth)
+    }
+    lighting.visibleProps=visibleProps;
+    return lighting
+  }
+
+  return { update, shoulderPosts }
+}

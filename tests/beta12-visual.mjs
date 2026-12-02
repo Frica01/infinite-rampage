@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {hitPulse} from '../cartoon-style.mjs';
+assert.equal(hitPulse(-.01),0);assert.equal(hitPulse(0,1),1);assert.equal(hitPulse(.08,1),.5);assert.equal(hitPulse(.16,1),0);assert.equal(hitPulse(.1,0),0);assert.equal(hitPulse(Infinity),0);
+for(let i=1;i<=160;i++)assert(hitPulse(i/1000,.75)<=hitPulse((i-1)/1000,.75));
+console.log('PASS: shared hit pulse bounded, monotone, smoothly fades over 160ms with damage-strength scaling');
+const src=fs.readFileSync('battle-models.mjs','utf8');const ctx=vm.createContext({enemyModels:Array(11).fill('normal')});vm.runInContext(src.slice(src.indexOf('export function enemyAppearance'),src.indexOf('export function setWeapon')).replace('export ',''),ctx);
+const a=ctx.enemyAppearance;assert.equal(a({kind:0}).height,1.96);assert.equal(a({kind:2}).height,2.48);assert.equal(a({kind:9}).height,2.48);assert.equal(a({kind:10}).height,1.94);assert.equal(a({kind:4,small:true}).height,1.24*.58);assert.equal(a({boss:true,fixed:true}).height,5.1);assert.equal(a({boss:true,worldBoss:true}).height,7.4);assert.equal(a({nest:true}).height,1.35);assert.equal(a({kind:0,elite:true}).height,1.96*1.15);
+console.log('PASS: common model proportions, small/elite scaling, boss and nest sizes preserved');

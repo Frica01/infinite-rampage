@@ -1,0 +1,20 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict'),{performance}=require('node:perf_hooks');
+const els={},globalEvents={};
+const el=()=>({style:{},children:[],value:'0',hidden:false,events:{},classList:{toggle(){}},append(x){this.children.push(x)},addEventListener(t,f){this.events[t]=f},click(){this.onclick?.({detail:0})},setPointerCapture(id){this.capture=id},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
+const c=vm.createContext({document:{hidden:false,getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(t,f){globalEvents[t]=f},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},console,Math,performance});
+for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c);
+const run=code=>vm.runInContext(code,c),lane=()=>run('s.lane');
+const emit=(id,t,x=200,y=400,more={})=>els[id].events[t]({pointerId:1,isPrimary:true,button:0,clientX:x,clientY:y,...more});
+run('start("endless")');emit('right','pointerdown');assert.equal(lane(),1);els.right.onclick({detail:1});assert.equal(lane(),1);emit('left','pointerdown');assert.equal(lane(),0);els.left.onclick({detail:1});assert.equal(lane(),0);els.left.click();assert.equal(lane(),-1);
+console.log('PASS: lane buttons respond at pointerdown, no duplicate pointer click, accessible keyboard click retained');
+run('s.lane=0');emit('game','pointerdown');assert.equal(els.game.capture,1);emit('game','pointermove',224);assert.equal(lane(),1);emit('game','pointermove',100);assert.equal(lane(),1);emit('game','pointerup',100);assert.equal(lane(),1);assert.equal(run('gesture'),null);
+console.log('PASS: swipe commits at horizontal threshold without waiting for release, once per captured gesture');
+run('s.lane=0');emit('game','pointerdown');emit('game','pointermove',206,460);emit('game','pointerup',206,460);assert.equal(lane(),0);emit('game','pointerdown');emit('game','pointerup',201,400);assert.equal(lane(),1);
+console.log('PASS: vertical drag ignored, short tap retains left/right half-screen input');
+run('s.lane=0');emit('game','pointerdown');emit('game','pointermove',250,400,{pointerId:2,isPrimary:false});emit('game','pointerup',250,400,{pointerId:2,isPrimary:false});assert.equal(lane(),0);emit('game','pointercancel');emit('game','pointerup',260);assert.equal(lane(),0);emit('game','pointerdown');emit('game','lostpointercapture');emit('game','pointerup',260);assert.equal(lane(),0);
+console.log('PASS: additional pointers, cancellation and lost capture cannot cause stray movement');
+for(const reset of ['toggle();toggle()','start("endless")','finish(false);start("endless")','menu();start("endless")']){run('s.lane=0');emit('game','pointerdown');run(reset);emit('game','pointerup',260);assert.equal(lane(),0)}
+emit('game','pointerdown');globalEvents.blur();emit('game','pointerup',260);assert.equal(lane(),0);
+console.log('PASS: pause/resume, new round, finish, menu and blur invalidate stale gestures');
+const css=fs.readFileSync('style.css','utf8');assert(css.includes('body{touch-action:auto}'));assert(css.includes('env(safe-area-inset-bottom)'));assert(css.includes('main,#overlay,#codexPanel{touch-action:pan-y'));
+console.log('PASS: scrolling menus and safe-area control layout rules present (CSS source check)');

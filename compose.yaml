@@ -1,0 +1,10 @@
+name: infinite-rampage
+
+services:
+  game:
+    build: .
+    image: infinite-rampage:local
+    container_name: infinite-rampage
+    ports:
+      - "8088:80"
+    restart: unless-stopped

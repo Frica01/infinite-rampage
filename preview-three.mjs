@@ -1,0 +1,116 @@
+import * as T from 'three'
+import { portraitFraming } from './cartoon-style.mjs'
+import { battleAssets, createModelActor, heroModels } from './battle-models.mjs'
+
+const portraits = import.meta.glob('./assets/portraits/*.png', { eager: true, import: 'default', query: '?url&no-inline' })
+
+export function startHeroPreview() {
+  const canvas = document.getElementById('heroPreview')
+  const menu = document.getElementById('menu')
+  const status = document.getElementById('previewStatus')
+  const button = document.getElementById('rotatePreview')
+  const characters = document.getElementById('characters')
+  const skin = document.getElementById('skin')
+  const context = canvas.getContext('webgl2', { antialias: true, alpha: false })
+  const selected = () => Math.max(0, Array.from(characters.children).findIndex(item => item.classList.contains('active')))
+  if (!context) {
+    const image = document.createElement('img')
+    image.className = 'portraitFallback'
+    image.alt = '角色预览'
+    canvas.style.display = 'none'
+    button.hidden = true
+    canvas.after(image)
+    const choose = () => { image.src = portraits[`./assets/portraits/hero${selected()}.png`] }
+    choose()
+    characters.addEventListener('click', choose)
+    status.textContent = '静态角色预览'
+    return
+  }
+  const renderer = new T.WebGLRenderer({ canvas, context, antialias: true })
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  const scene = new T.Scene()
+  scene.background = new T.Color('#233c49')
+  const camera = new T.PerspectiveCamera(32, 1, .1, 25)
+  function framePortrait(aspect) {
+    const f=portraitFraming(aspect)
+    camera.position.set(f.x,f.y,f.z)
+    camera.lookAt(0,f.targetY,0)
+    camera.aspect=aspect
+    camera.updateProjectionMatrix()
+  }
+  framePortrait(1)
+  scene.add(new T.HemisphereLight('#c6e1e8', '#526272', 2.4))
+  for (const [color, intensity, x, y, z] of [['#ffe8cf', 2.2, -2, 4, 3], ['#9dd9e8', 2.3, 2, 2, -3]]) {
+    const light = new T.DirectionalLight(color, intensity)
+    light.position.set(x, y, z)
+    scene.add(light)
+  }
+  const stage = new T.Mesh(new T.CylinderGeometry(.62, .68, .09, 40),
+    new T.MeshStandardMaterial({ color: '#5b7b86', roughness: .85, metalness: .12 }))
+  stage.position.y = -.058
+  scene.add(stage)
+  let actor, role = -1, rotating = true, angle = -.42, targetAngle = -.42, pointer, last, lastTick
+  button.onclick = () => { rotating = !rotating; button.textContent = '旋转预览：' + (rotating ? '开' : '关') }
+  canvas.addEventListener('pointerdown', event => { pointer = event.clientX; canvas.setPointerCapture(event.pointerId) })
+  canvas.addEventListener('pointermove', event => {
+    if (pointer === undefined) return
+    targetAngle += (event.clientX - pointer) * .012
+    pointer = event.clientX
+  })
+  for (const event of ['pointerup', 'lostpointercapture']) canvas.addEventListener(event, () => { pointer = undefined })
+  let nextFrame
+  function frame(now) {
+    nextFrame = undefined
+    if (menu.hidden) return
+    // Preview simulation and drawing share the same 30 Hz budget; no hidden extra mixer updates.
+    if (document.hidden || (last !== undefined && now-last<28)) {
+      if(document.hidden)lastTick=undefined
+      nextFrame=requestAnimationFrame(frame)
+      return
+    }
+    const dt = Math.min(.05, (now - (lastTick ?? now)) / 1000)
+    lastTick = now
+    const i = selected()
+    if (i !== role || !actor) {
+      if (i !== role) {
+        actor?.dispose()
+        actor = null
+        role = i
+        battleAssets.preload(heroModels[role])
+        status.textContent = '正在加载角色模型'
+      }
+      actor = createModelActor(heroModels[role])
+      if (actor) {
+        scene.add(actor.root)
+        status.textContent = '角色模型 · 骨骼动画'
+      }
+    }
+    if (actor) {
+      if (rotating && pointer === undefined) targetAngle += dt * .48
+      angle += (targetAngle-angle)*(1-Math.exp(-dt*16))
+      actor.root.rotation.y = angle
+      actor.color(['#ffffff', '#f4adef', '#ffdc9e'][+skin.value])
+      actor.animate('idle', dt, 1)
+    }
+    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight)
+    if (canvas.width !== w || canvas.height !== h || camera.aspect !== w/h) {
+      renderer.setSize(w, h, false)
+      framePortrait(w/h)
+    }
+    renderer.render(scene, camera)
+    last = now
+    nextFrame = requestAnimationFrame(frame)
+  }
+  const observeMenu = new MutationObserver(() => {
+    if (menu.hidden) {
+      if (nextFrame !== undefined) cancelAnimationFrame(nextFrame)
+      nextFrame = undefined
+      actor?.dispose()
+      actor = null
+      last = lastTick = undefined
+      angle=targetAngle=-.42;pointer=undefined
+    } else if (nextFrame === undefined) nextFrame = requestAnimationFrame(frame)
+  })
+  observeMenu.observe(menu, { attributes: true, attributeFilter: ['hidden'] })
+  nextFrame = requestAnimationFrame(frame)
+}

@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const els={}, writes=[];
+const el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(k,v){this[k]=v},addEventListener(){},click(){this.onclick?.()},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
+const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:800,innerHeight:900,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(k,v){writes.push([k,v])}},Math,console});
+for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c);
+const run=x=>vm.runInContext(x,c);
+run('start("campaign");s.t=125.8;s.wave=3;s.kills=123;s.coins=42;s.peakTeam=17;s.peakDps=530;s.peakCombo=22;s.intercepts=7;s.casualties=3;s.hp=-2;s.defense=0;finish(false,"breach")');
+assert.equal(els.result.textContent,'防线失守');assert.equal(els.reportTime.textContent,'2:05');assert.equal(els.reportKills.textContent,'123');assert.equal(els.reportWave.textContent,'3/5');assert.equal(els.reportCoins.textContent,'+42');assert.equal(els.reportHealthBar.style.width,'0%');assert.equal(els.reportDefenseBar.style.width,'0%');assert.equal(els.reportIntercepts.textContent,'7');assert.equal(els.nextStage.hidden,true);assert.equal(els.resultReport.hidden,false);assert.equal(els.hud.hidden,true);assert.equal(els.perfInfo.hidden,true);
+run('$("reportDiagnostics").click()');assert.equal(els.perfInfo.hidden,false);assert.equal(els.reportDiagnostics['aria-expanded'],'true');run('$("reportDiagnostics").click()');assert.equal(els.perfInfo.hidden,true);
+const count=writes.length;run('finish(true)');assert.equal(writes.length,count);assert.equal(els.reportStatus.textContent,'防线完整度耗尽');
+console.log('PASS: actual report metrics, breach cause, clamped bars, accessible diagnostic toggle and idempotent finish');
+run('$("retry").click()');assert.equal(run('phase'), 'play');assert.equal(run('s.mode'), 'campaign');assert.equal(run('s.campaignStage'),0);assert.equal(run('s.coins'),0);assert.equal(writes.length,count);assert(els.resultReport.hidden&&els.retry.hidden&&els.nextStage.hidden&&!els.hud.hidden);
+run('toggle()');assert(els.resultReport.hidden&&els.retry.hidden&&!els.perfInfo.hidden&&!els.resume.hidden);run('$("resume").click()');assert.equal(run('phase'),'play');
+run('s.wave=5;finish(true)');assert.equal(els.nextStage.hidden,false);assert.equal(els.reportStatus.textContent,'任务完成');run('$("nextStage").click()');assert.equal(run('s.campaignStage'),1);assert(els.resultReport.hidden&&els.retry.hidden);
+run('finish(false);$("retry").click()');assert.equal(run('s.campaignStage'),1);run('menu();start("endless");s.wave=17;finish(false)');assert.equal(els.reportWave.textContent,'第 17 波');run('$("retry").click()');assert.equal(run('s.mode'),'endless');
+console.log('PASS: retry retains mode and unlocked stage, no extra save, pause is separate, next-stage and endless flow preserved');

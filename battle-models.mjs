@@ -1,0 +1,330 @@
+import { softenActorMaterial } from './cartoon-style.mjs'
+import { simplifyFarIndices } from './far-lod.mjs'
+import { AnimationMixer, Box3, Color, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedMesh, LoopOnce, LoopRepeat, Object3D, Quaternion, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
+
+const urls = import.meta.glob(['./assets/art/*.glb', './assets/glb/weapon{1,2,6,7,8}.glb'], { eager: true, import: 'default', query: '?url&no-inline' })
+const loader = new GLTFLoader()
+const models = new Map()
+const queued = new Set()
+const queue = []
+let pending = 0, failed = 0
+
+function pump() {
+  while (pending < 4 && queue.length) {
+    const key = queue.shift()
+    pending++
+    const url = urls[`./assets/art/${key}.glb`] ?? urls[`./assets/glb/${key}.glb`]
+    loader.loadAsync(url).then(gltf => {
+      const { scene, animations } = gltf
+      const cartoonActor = heroModels.includes(key) || enemyModels.includes(key)
+      scene.traverse(node => {
+        if (node.isMesh) {
+          node.castShadow = node.receiveShadow = true
+          if (node.isSkinnedMesh) node.frustumCulled = false
+          if (cartoonActor) for (const material of Array.isArray(node.material)?node.material:[node.material]) softenActorMaterial(material)
+        }
+      })
+      if (key.startsWith('Characters_') && key.endsWith('_SingleWeapon')) {
+        for (const name of ['Knife', 'WoodenBat_Saw', 'Guitar', 'Pistol', 'SMG']) scene.getObjectByName(name)?.removeFromParent()
+      }
+      const bounds = new Box3().setFromObject(scene)
+      const size = bounds.getSize(new Vector3())
+      const center = bounds.getCenter(new Vector3())
+      const normalizingScale = Math.max(size.y, 0.001)
+      scene.position.x -= center.x
+      scene.position.y -= bounds.min.y
+      scene.position.z -= center.z
+      const frame = new Group()
+      frame.scale.setScalar(1 / normalizingScale)
+      frame.add(scene)
+      models.set(key, { frame, animations })
+    }).catch(error => {
+      failed++
+      console.warn('GLB 加载失败', key, error)
+    }).finally(() => { pending--; pump() })
+  }
+}
+
+function preload(...keys) {
+  for (const key of keys) if (!queued.has(key)) { queued.add(key); queue.push(key) }
+  pump()
+}
+
+export const heroModels = ['Characters_Matt_SingleWeapon', 'Characters_Sam_SingleWeapon', 'Characters_Lis_SingleWeapon', 'Characters_Shaun_SingleWeapon']
+const enemyModels = ['Zombie_Basic', 'Characters_GermanShepherd', 'Zombie_Chubby', 'Enemy_Flying', 'Enemy_ExtraSmall',
+  'Enemy_Small', 'Zombie_Ribcage', 'Zombie_Arm', 'Enemy_Large', 'Mech_FinnTheFrog', 'Zombie_Ribcage']
+const weaponModels = ['Pistol', 'weapon1', 'weapon2', 'Pistol', 'Shotgun', 'Rifle', 'weapon6', 'weapon7', 'weapon8']
+const firearmModels = new Set([0, 3, 4, 5, 8])
+const fireForward = new Quaternion(0, 1, 0, 0)
+const barrelPitchAxis = new Vector3(1, 0, 0)
+const aimWorld = new Quaternion(), aimLocal = new Quaternion()
+const clipNames = {
+  idle: ['Idle', 'Flying_Idle'],
+  run: ['Run', 'Fast_Flying', 'Walk'],
+  armed: ['Run_Gun', 'Run', 'Walk'],
+  armedWalk: ['Walk_Gun', 'Walk'],
+  armedStrafe: ['Strafe_Gun', 'Walk_Gun', 'Run_Gun', 'Run'],
+  armedIdle: ['Idle_Gun', 'Idle'],
+  walk: ['Walk', 'Crawl', 'Flying_Idle', 'Run'],
+  crawl: ['Crawl', 'Walk'],
+  attack: ['Shoot_Big', 'Attack', 'Run_Attack', 'Idle_Attack', 'Headbutt', 'Punch'],
+  hit: ['HitReact', 'HitReact_Left', 'HitRecieve_1'],
+  death: ['Death'],
+}
+
+export const battleAssets = {
+  preload,
+  ready(key) { return models.has(key) },
+  staticModel(key) {
+    preload(key)
+    return models.get(key)?.frame.clone()
+  },
+  stats: () => ({ glbLoaded: models.size, glbFailed: failed, glbPending: pending + queue.length }),
+}
+
+export function createModelActor(key, animated = true) {
+  preload(key)
+  const asset = models.get(key)
+  if (!asset) return null
+  const root = new Group()
+  const pose = new Group()
+  const model = clone(asset.frame)
+  root.add(pose)
+  pose.add(model)
+  const materials = new Map()
+  model.traverse(node => {
+    if (!node.isMesh) return
+    const copy = source => {
+      if (!materials.has(source)) {
+        const material=source.clone()
+        // Keep shader variants stable across living/dead and player skin transitions.
+        if(material.emissive && !source.emissiveMap && source.map && source.emissive.getHex()===0) material.emissiveMap=source.map
+        materials.set(source,material)
+      }
+      return materials.get(source)
+    }
+    node.material=Array.isArray(node.material)?node.material.map(copy):copy(node.material)
+  })
+  const mixer = animated && asset.animations.length ? new AnimationMixer(model) : null
+  let active, activeName, transition
+  const blending=new Set()
+  const tint = new Color()
+  let previousTint, previousIllumination = 0
+  function color(value, illumination = 0) {
+    if (previousTint === value && previousIllumination === illumination) return
+    previousTint = value
+    previousIllumination = illumination
+    tint.set(value)
+    for (const [source, material] of materials) {
+      material.color.copy(source.color).multiply(tint)
+      if (!material.emissive) continue
+      if (illumination) material.emissive.set('#d5e2f2')
+      else material.emissive.copy(source.emissive)
+      material.emissiveIntensity = illumination || source.emissiveIntensity
+    }
+  }
+  function animate(name, dt, speed, phase = 0) {
+    if (!mixer) return
+    if (activeName !== name) {
+      const clip = clipNames[name].map(candidate => asset.animations.find(item => item.name === candidate)).find(Boolean)
+        ?? (name === 'attack' ? clipNames.idle.map(candidate => asset.animations.find(item => item.name === candidate)).find(Boolean) : undefined)
+      if (clip) {
+        const next = mixer.clipAction(clip)
+        if (next !== active) {
+          const locomotion = /^(armed|armedWalk|armedStrafe|walk|run|crawl)$/
+          const inheritedPhase = active && locomotion.test(activeName) && locomotion.test(name)
+            ? (active.time / Math.max(.001,active.getClip().duration)) % 1 : phase
+          const rejoining=blending.has(next) && next.getEffectiveWeight()>.001 && locomotion.test(name)
+          if(!rejoining) {next.reset();next.time=inheritedPhase*clip.duration}
+          next.enabled=true
+          next.setEffectiveWeight(rejoining?next.getEffectiveWeight():active?0:1)
+          if (name === 'death' || name === 'hit' || (name === 'attack' && clipNames.attack.includes(clip.name))) {
+            next.setLoop(LoopOnce, 1)
+            next.clampWhenFinished = true
+          } else {
+            next.setLoop(LoopRepeat, Infinity)
+            next.clampWhenFinished = false
+          }
+          next.play()
+          blending.add(next)
+          if (active) transition={elapsed:0,duration:name==='death'?.18:.16,weights:[...blending].map(action=>[action,action.getEffectiveWeight()])}
+          active = next
+        }
+      }
+      activeName = name
+    }
+    active?.setEffectiveTimeScale(speed)
+    if(transition) {
+      transition.elapsed+=Math.max(0,dt)
+      const t=Math.min(1,transition.elapsed/transition.duration),ease=t*t*(3-2*t)
+      for(const [action,weight] of transition.weights) action.setEffectiveWeight(weight+((action===active?1:0)-weight)*ease)
+      if(t===1) {
+        for(const action of blending) if(action!==active){action.stop();blending.delete(action)}
+        transition=undefined
+      }
+    }
+    mixer.update(dt)
+  }
+  let shadowState = true
+  function shadows(enabled) {
+    if (shadowState === enabled) return
+    shadowState = enabled
+    model.traverse(node => { if (node.isMesh) node.castShadow = enabled })
+  }
+  function reset() {
+    shadows(true)
+    mixer?.stopAllAction()
+    active = activeName = transition = undefined
+    blending.clear()
+    root.visible = true
+    pose.position.set(0, 0, 0)
+    pose.rotation.set(0, 0, 0)
+    pose.scale.setScalar(1)
+  }
+  function dispose() {
+    reset()
+    mixer?.uncacheRoot(model)
+    for (const material of materials.values()) material.dispose()
+    model.traverse(node => { if (node.isSkinnedMesh) node.skeleton.dispose() })
+    root.removeFromParent()
+  }
+  return { root, pose, model, key, color, animate, shadows, reset, dispose, animated: Boolean(mixer), weapon: null, weaponIndex: -1 }
+}
+
+// Low-quality far-field fallback: bake two poses of the ORIGINAL asset, then instance them.
+// This reduces skeleton and draw-call work, not the original triangle count. Never used for bosses.
+export function createFarModelBatch(key, scene, capacity = 180) {
+  const asset = models.get(key)
+  if (!asset) return null
+  const model = clone(asset.frame), dummy = new Object3D(), tint = new Color(), point = new Vector3()
+  const mixer = asset.animations.length ? new AnimationMixer(model) : null
+  const clip = ['Walk', 'Run', 'Fast_Flying', 'Flying_Idle', 'Crawl', 'Idle'].map(name => asset.animations.find(a => a.name === name)).find(Boolean)
+  if (mixer && clip) mixer.clipAction(clip).play()
+  const poses = [[], []]
+  try {
+    for (let phase=0; phase<2; phase++) {
+      if (mixer && clip) mixer.setTime(clip.duration*(.20+phase*.50))
+      model.updateMatrixWorld(true)
+      model.traverse(node => {
+        if (!node.isMesh || !node.geometry?.attributes?.position) return
+        const geometry = node.geometry.clone(), positions = new Float32BufferAttribute(new Float32Array(node.geometry.attributes.position.count*3),3)
+        for (let i=0; i<positions.count; i++) {
+          node.getVertexPosition(i, point).applyMatrix4(node.matrixWorld)
+          positions.setXYZ(i, point.x, point.y, point.z)
+        }
+        geometry.setAttribute('position',positions);
+        // Only the distant pose batch is simplified; retain original texture coordinates and near model.
+        const originalTriangles=(geometry.index?.count??positions.count)/3;
+        if (geometry.index && !Array.isArray(node.material) && (geometry.groups?.length??0)<=1) {
+          const reduced=simplifyFarIndices(positions,geometry.index,geometry.attributes.uv,geometry.attributes.normal);
+          if(reduced){geometry.setIndex(reduced);geometry.clearGroups();geometry.setDrawRange(0,reduced.length);}
+        }
+        geometry.deleteAttribute('normal'); geometry.deleteAttribute('tangent')
+        geometry.deleteAttribute('skinIndex'); geometry.deleteAttribute('skinWeight'); geometry.morphAttributes = {}
+        geometry.computeVertexNormals(); geometry.computeBoundingSphere()
+        const batch = new InstancedMesh(geometry, node.material, capacity)
+        batch.instanceMatrix.setUsage(DynamicDrawUsage)
+        batch.setColorAt(0, tint.set('#ffffff'))
+        batch.count=0; batch.frustumCulled=false; batch.castShadow=false; batch.receiveShadow=false
+        batch.name='far-enemy-'+key+'-'+phase
+        batch.originalTriangles=originalTriangles
+        poses[phase].push(batch)
+      })
+    }
+    if (!poses[0].length || !poses[1].length) throw new Error('Empty far model')
+    for (const group of poses) for (const batch of group) scene.add(batch)
+  } catch (error) {
+    for (const group of poses) for (const batch of group) { batch.removeFromParent(); batch.geometry.dispose(); batch.dispose() }
+    throw error
+  } finally {
+    mixer?.stopAllAction(); mixer?.uncacheRoot(model)
+    const skeletons = new Set()
+    model.traverse(node => { if (node.isSkinnedMesh) skeletons.add(node.skeleton) })
+    for (const skeleton of skeletons) skeleton.dispose()
+  }
+  return {
+    clear() { for (const group of poses) for (const batch of group) batch.count=0 },
+    add(phase, x, y, z, height, heading, color) {
+      const group=poses[phase&1]
+      if (group[0].count>=capacity) return false
+      dummy.position.set(x,y,z); dummy.scale.setScalar(height); dummy.rotation.set(0,heading,0); dummy.updateMatrix()
+      tint.set(color)
+      for (const batch of group) { const i=batch.count++; batch.setMatrixAt(i,dummy.matrix); batch.setColorAt(i,tint) }
+      return true
+    },
+    triangleCounts() {
+      let original=0,actual=0;
+      for(const group of poses)for(const batch of group){original+=batch.count*batch.originalTriangles;actual+=batch.count*(batch.geometry.index?.count??batch.geometry.attributes.position.count)/3;}
+      return {original,actual};
+    },
+    flush() {
+      for (const group of poses) for (const batch of group) if (batch.count) {
+        for (const attribute of [batch.instanceMatrix,batch.instanceColor]) {
+          attribute.clearUpdateRanges?.(); attribute.addUpdateRange?.(0,batch.count*attribute.itemSize); attribute.needsUpdate=true
+        }
+      }
+    }
+  }
+}
+
+export function enemyAppearance(enemy) {
+  const key = enemy.nest ? 'Chest' : enemy.worldBoss || (enemy.variant === 1 && enemy.fixed) ? 'Mech_FinnTheFrog'
+    : enemy.boss ? 'Enemy_Large' : enemyModels[enemy.kind] ?? 'Zombie_Basic'
+  let height = enemy.worldBoss ? 7.4 : enemy.giant ? 5.5 : enemy.fixed ? 5.1 : enemy.boss ? 3.6 :
+    [1.96, 1.62, 2.48, 1.55, 1.24, 1.85, 1.85, 1.92, 2.4, 2.48, 1.94][enemy.kind] ?? 1.9
+  if (enemy.small) height *= 0.58
+  if (enemy.elite && !enemy.boss) height *= 1.15
+  if (enemy.mutation === '巨型') height *= 1.45
+  return { key, height: enemy.nest ? 1.35 : height }
+}
+
+export function setWeapon(actor, index, recoil, alternate) {
+  if (actor.weaponIndex !== index) {
+    const primary = battleAssets.staticModel(weaponModels[index] ?? weaponModels[0])
+    const left = actor.model.getObjectByName('Middle1L')
+    const right = actor.model.getObjectByName('Middle1R') ?? actor.model.getObjectByName('Middle1r')
+    const hand = right ?? left
+    if (!primary || !hand) return
+    actor.weapon?.removeFromParent()
+    actor.secondWeapon?.removeFromParent()
+    actor.weapon = primary
+    actor.weaponIndex = index
+    const bounds = new Box3().setFromObject(primary)
+    actor.muzzleLocal = bounds.getCenter(new Vector3())
+    if ([2, 6, 7].includes(index)) actor.muzzleLocal.y = bounds.max.y
+    else {
+      actor.muzzleLocal.z = bounds.max.z
+      if (firearmModels.has(index)) actor.muzzleLocal.y = bounds.min.y + (bounds.max.y - bounds.min.y) * .78
+    }
+    primary.worldToLocal(actor.muzzleLocal)
+    primary.quaternion.set(.43332, .55689, .43981, .55559)
+    primary.scale.multiplyScalar([0.10, 0.24, 0.44, 0.13, 0.14, 0.13, 0.44, 0.44, 0.30][index] ?? 0.23)
+    if ([2, 6, 7].includes(index)) primary.rotateX(-Math.PI * .42)
+    hand.add(primary)
+    if (index === 3 && left && right) {
+      actor.secondWeapon = primary.clone()
+      left.add(actor.secondWeapon)
+    } else actor.secondWeapon = null
+  }
+  if (actor.weapon) actor.weapon.position.set(.046, .078, -.045 + (alternate ? 0 : recoil * .035))
+  if (actor.secondWeapon) actor.secondWeapon.position.set(-.046, .078, -.045 + (alternate ? recoil * .035 : 0))
+  if (firearmModels.has(actor.weaponIndex)) {
+    // 手部动作会带着枪移动，枪管朝向由射击方向决定。
+    aimWorld.setFromAxisAngle(barrelPitchAxis, .23 * (1 - recoil)).premultiply(fireForward)
+    const weapon = actor.weapon
+    weapon.parent.getWorldQuaternion(aimLocal).invert()
+    weapon.quaternion.multiplyQuaternions(aimLocal, aimWorld)
+    if (actor.secondWeapon) {
+      actor.secondWeapon.parent.getWorldQuaternion(aimLocal).invert()
+      actor.secondWeapon.quaternion.multiplyQuaternions(aimLocal, aimWorld)
+    }
+  }
+}
+
+export function preloadBattleModels() {
+  preload(heroModels[0], 'Zombie_Basic', 'Characters_GermanShepherd', 'Pistol', 'Vehicle_Pickup_Armored', 'StreetLights', 'TrafficBarrier_1',
+    'Container_Green', 'WaterTower', ...heroModels.slice(1), ...enemyModels, 'Chest',
+    'Vehicle_Truck_Armored', ...weaponModels)
+}

@@ -1,0 +1,27 @@
+import audio from './audio.js?url&no-inline'
+import visuals from './visuals.js?url&no-inline'
+import bossSkills from './boss-skills.js?url&no-inline'
+import game from './game.js?url&no-inline'
+import { createBattleRenderer } from './battle-renderer.mjs'
+import { startHeroPreview } from './preview-three.mjs'
+
+globalThis.createBattleRenderer = createBattleRenderer
+
+function loadClassic(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.async = false
+    script.src = src
+    script.onload = resolve
+    script.onerror = () => reject(new Error(`游戏脚本加载失败 ${src}`))
+    document.head.append(script)
+  })
+}
+
+try {
+  await Promise.all([audio, visuals, bossSkills, game].map(loadClassic))
+  startHeroPreview()
+} catch (error) {
+  document.getElementById('previewStatus').textContent = '启动失败，请重新加载页面'
+  console.error(error)
+}

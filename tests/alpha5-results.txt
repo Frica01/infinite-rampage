@@ -1,0 +1,205 @@
+V2.2 Alpha 5 validation
+PASS: 移动、模拟绘制、融合、升级、击杀、闯关首领胜利与 60 秒模拟
+PASS: 普通和减速怪物相对路面都向前走
+PASS: 难度成长、怪潮/休整、九种怪物、史莱姆分裂、首领二阶段、等级压制补偿与数量上限
+PASS: 人数增益、兵器与属性、全负面光幕、第三波精英
+PASS: 净化光幕、宝箱品质、救援支援、首领停留与子弹净化
+PASS: 常驻主角始终 1 人，增员全部按批次到场并在 20 秒后撤离
+PASS: 混合军团射击、支援合并、支援撤退、巢穴奖励与永久训练
+PASS: 固定首领封锁、光幕冻结、击杀解锁、精英与诅咒光幕、后期全负面分布
+PASS: 护盾吸收、祭司治疗、双首领封锁、狂暴成长与诅咒叠加
+PASS: 坦克范围伤害、阵亡表现生命周期与光幕/弹道绘制
+PASS: 光幕从远处淡入、持续接近并在穿过后关闭
+PASS: 穿过光幕时按主角所在车道结算
+PASS: 防线分级扣减、归零失败、同帧击杀优先与首领停驻
+PASS: 车道锁定射击：只打主角所在车道，换道决定输出目标
+PASS: 多道同时出怪，首领占用的车道不再刷小兵
+PASS: 预警躲避/命中、冰霜安全道、施法者死亡取消与模拟绘制
+PASS: 光幕冲击波生命周期、数量上限与重开清理
+PASS: 画质设置与峰值战斗指标
+PASS: 中文光幕短标签、诅咒持续时间与颜色
+PASS: 不可净化不显示净化条，可净化显示进度，支援标签分行
+PASS: 武器弹速、魔法溅射、雷电链与四阶段首领安全道
+PASS: 双首领施法互斥与解除
+PASS: 单效果光幕、同屏一组、穿越后冷却与生命上限处理
+PASS: 增援分批到场、20 秒后撤离、阵亡不重复扣除与紧凑 HUD
+PASS: 兵种增援到场、受伤减员与到期清理
+PASS: 基础生命 540、关卡解锁、继续下一关、失败与最终关
+PASS: 怪潮随进度和火力增长且不超过上限
+PASS: 破甲
+PASS: 异形寄生吞噬
+PASS: 96 秒双首领预警压力模拟
+PASS: 双道巨兽跨道碰撞与外侧排除
+PASS: 世界首领排程、安全道与世界切换
+PASS: 军团协同
+PASS: 减员降低实际火力
+PASS: 重装兵承伤
+PASS: 防御兵拦截、治疗兵与主角自愈
+PASS: 独身主角承受全部伤害
+PASS: 异形接触寄生
+PASS: 支援射击与阵容归一
+PASS: 阵型火力、防御减伤与切换冷却
+PASS: 天气危险、安全道、首领暂停与环境重置
+PASS: 主题首领排程、入场与击破横幅
+PASS: 阵型偏移与主题轮换
+PASS: 六种主题技能与安全道
+PASS: 加班减速与到期
+PASS: 鸡群召唤
+PASS: 猫吞噬成长
+PASS: 随机事件暂停、到期与射速
+PASS: 连杀里程碑与重置
+PASS: 轨道歼灭炮条件、范围伤害、冷却与模拟绘制
+PASS: 虚空黑洞进化、减速与装备丢失
+PASS: 载具进化阈值与损失
+PASS: 三种变异
+PASS: 远景生成、缓慢接近、首领入场与技能延迟、连续换道、远景透视
+PASS: 光幕宝箱与道路共享速度、敌人相对路面前进、Boss 停路、错峰生成
+PASS: 无人机远程攻击和护盾吸收、击破溢出伤害、法师攻击
+PASS: 敌弹耐久、多发拦截、同帧拦截优先于受伤、跨道不拦截、最近目标优先
+PASS: 基础血量、首领倍率、后续关卡及波次成长
+PASS: Alpha 4 独立血量曲线、普通怪成长封顶、弹道耐久不变、双祭司首领治疗限频
+PASS: Alpha 5 重复攻击/攻速强化边际递减、动态光幕文字、保留成长下限
+PASS: 晶盾守卫范围、单次3目标、不保护Boss、不重复刷新已破盾的目标
+PASS: 激光破盾溢出只计算原始伤害、雷霆破盾与加特林拦截实际结算
+PASS: Boss补给18秒周期、援军20秒到期、虚弱35%与终局15%不叠加
+PASS: Boss技能躲避开启虚弱，命中不触发
+PASS: Boss第六次拦截开启3秒反击窗口
+PASS: 状态光幕不抽无效减员、三选项去重、全负面约束、八关配置与帧时间统计
+PASS: 第五/七关协同编队复用既有刷怪名额
+PASS abyss 13392 triangles
+PASS alien 4320 triangles
+PASS bomb 4320 triangles
+PASS boot 1296 triangles
+PASS crystal 1728 triangles
+PASS drone 3024 triangles
+PASS elite 13392 triangles
+PASS frost 13392 triangles
+PASS golem 13392 triangles
+PASS guardian 5616 triangles
+PASS hero0 15120 triangles
+PASS hero1 15120 triangles
+PASS hero2 15120 triangles
+PASS hero3 15552 triangles
+PASS priest 4752 triangles
+PASS skeleton 3456 triangles
+PASS slime 3024 triangles
+PASS tree 2160 triangles
+PASS weapon0 1728 triangles
+PASS weapon1 1728 triangles
+PASS weapon2 1296 triangles
+PASS weapon3 1728 triangles
+PASS weapon4 1728 triangles
+PASS weapon5 3456 triangles
+PASS weapon6 1296 triangles
+PASS weapon7 1296 triangles
+PASS weapon8 2592 triangles
+PASS wolf 6048 triangles
+PASS zombie 5184 triangles
+PASS wolfTorso 5184 triangles
+PASS wolfLeg0 432 triangles
+PASS wolfLeg1 432 triangles
+PASS zombieTorso 4320 triangles
+PASS zombieLeg0 432 triangles
+PASS zombieLeg1 432 triangles
+PASS malformed header rejected
+PASS packaged armed run/walk/idle clips Matt
+PASS packaged armed run/walk/idle clips Sam
+PASS packaged armed run/walk/idle clips Lis
+PASS packaged armed run/walk/idle clips Shaun
+PASS mock renderer {
+  instanced: true,
+  complete: true,
+  menu: {
+    calls: 3,
+    objects: 808,
+    instanced: true,
+    bloom: true,
+    glbLoaded: 0,
+    glbFailed: 0,
+    surfaceLighting: true,
+    cameraX: 0,
+    cameraY: 0,
+    zoom: 1.75
+  },
+  battle: {
+    calls: 3,
+    objects: 893,
+    instanced: true,
+    bloom: true,
+    glbLoaded: 0,
+    glbFailed: 0,
+    surfaceLighting: true,
+    cameraX: 0,
+    cameraY: 0,
+    zoom: 1.75
+  }
+}
+PASS camera smoothing, matching projection and new-run reset
+PASS mock renderer {
+  instanced: false,
+  complete: true,
+  menu: {
+    calls: 809,
+    objects: 808,
+    instanced: false,
+    bloom: true,
+    glbLoaded: 0,
+    glbFailed: 0,
+    surfaceLighting: false,
+    cameraX: 0,
+    cameraY: 0,
+    zoom: 1.75
+  },
+  battle: {
+    calls: 894,
+    objects: 893,
+    instanced: false,
+    bloom: true,
+    glbLoaded: 0,
+    glbFailed: 0,
+    surfaceLighting: false,
+    cameraX: 0,
+    cameraY: 0,
+    zoom: 1.75
+  }
+}
+PASS camera smoothing, matching projection and new-run reset
+PASS mock renderer {
+  instanced: true,
+  complete: false,
+  menu: {
+    calls: 2,
+    objects: 808,
+    instanced: true,
+    bloom: false,
+    glbLoaded: 0,
+    glbFailed: 0,
+    surfaceLighting: true,
+    cameraX: 0,
+    cameraY: 0,
+    zoom: 1.75
+  },
+  battle: {
+    calls: 2,
+    objects: 893,
+    instanced: true,
+    bloom: false,
+    glbLoaded: 0,
+    glbFailed: 0,
+    surfaceLighting: true,
+    cameraX: 0,
+    cameraY: 0,
+    zoom: 1.75
+  }
+}
+PASS camera smoothing, matching projection and new-run reset
+PASS fall pose progression, hold and cleanup scale
+PASS: JavaScript syntax checks
+CPU synthetic benchmark (legacy script label Alpha 3 means current Alpha 5):
+Baseline median ms/120 ticks: 58.94
+Alpha 3 median ms/120 ticks: 56.24
+BLOCKED: npm ci --offline
+npm error code ENOTCACHED
+npm error request to https://registry.npmjs.org/vite/-/vite-8.4.0.tgz failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error A complete log of this run can be found in: /home/oai/.npm/_logs/2026-12-01T16_08_04_865Z-debug-0.log
+NOT VERIFIED: Vite build, real Three.js GPU FPS, complete campaign playthrough, Windows Docker execution.
