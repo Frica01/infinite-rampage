@@ -53,6 +53,8 @@ function bossCastLanes(e,tier,x){
  if(tier>=3||e.worldBoss||e.theme==='keyboard'||e.theme==='ai')lanes=pair;
  if(e.theme==='ball')lanes=[all[0],last];
  if(['chicken','office','cat'].includes(e.theme))lanes=tier>=3?pair:[lane];
+ // World boss final phase locks three lanes, leaving the nearest adjacent escape.
+ if(e.worldBoss&&tier===4){const safe=lane===last?last-1:lane+1;lanes=all.filter(l=>l!==safe)}
  return {lane,ice,lanes};
 }
 function updateBossSkills(state,dt){
@@ -61,7 +63,7 @@ function updateBossSkills(state,dt){
   if(next>(e.combatPhase||1)){e.combatPhase=next;if(recordBossDuel(state,e,next))sound(next===2?'bossPhase':next===3?'bossRage':'bossFinal',e.lane,e.z);announce(['','', '首领 · 召唤援军','首领 · 狂暴领域','首领 · 终极攻势'][next]);if(next===2){for(const l of bossLanes().slice(0,3))enemy(false,0,l,Math.min(1.1,e.z+.22));}}
   const tier=e.combatPhase||1;
   if(e.cast){e.cast.left-=dt;if(e.cast.left<=0){const c=e.cast;const hit=c.lanes.some(l=>Math.abs(state.x-l)<.47);themedImpact(e,c,state,hit);if(hit){hurtArmy(state,state.maxHp*c.power*(1-state.armor)*(1+.08*(state.vulnerability||0)));burst(state.x,.05,c.color,15);sound('hurt')}else if(typeof bossWindow==='function'){bossWindow(state,e);if(typeof heroCounter==='function')heroCounter(state);announce('闪避成功 · 首领虚弱 2.5秒')}e.impact={...c,left:.3};e.cast=null;e.skillTimer=Math.min(e.stage===2?2.8:4.2,[4.2,3.5,2.8,2.1][tier-1]);}}
-  else{e.skillTimer=(e.skillTimer??(e.siegeGuard?1.2:2.5))-dt;if(e.skillTimer<=0){const {lane,ice,lanes}=bossCastLanes(e,tier,state.x);const occupied=new Set(state.enemies.filter(o=>o!==e&&o.fixed&&!o.dead&&o.cast).flatMap(o=>o.cast.lanes)); if(new Set([...occupied,...lanes]).size>=bossLanes().length){e.skillTimer=.25;continue;} e.cast=themedCast(e,{lane:ice?99:lane,lanes,left:ice?1.5:1.25,total:ice?1.5:1.25,color:ice?'#75dcff':'#ff704e',name:e.worldBoss?'世界震荡':tier===4?'终极冲击':ice?'冰晶封锁':'深渊烈焰',power:(e.worldBoss?.32:ice?.18:.25)*[1,1.1,1.2,1.35][tier-1]*Math.min(3,1+Math.floor(e.bossAge/15)*.25)},state);}}
+  else{e.skillTimer=(e.skillTimer??(e.siegeGuard?1.2:2.5))-dt;if(e.skillTimer<=0){const {lane,ice,lanes}=bossCastLanes(e,tier,state.x);const occupied=new Set(state.enemies.filter(o=>o!==e&&o.fixed&&!o.dead&&o.cast).flatMap(o=>o.cast.lanes)); if(new Set([...occupied,...lanes]).size>=bossLanes().length){e.skillTimer=.25;continue;} e.cast=themedCast(e,{lane:ice?99:lane,lanes,left:lanes.length===3?1.8:ice?1.5:1.25,total:lanes.length===3?1.8:ice?1.5:1.25,color:ice?'#75dcff':'#ff704e',name:e.worldBoss?'世界震荡':tier===4?'终极冲击':ice?'冰晶封锁':'深渊烈焰',power:(e.worldBoss?.32:ice?.18:.25)*[1,1.1,1.2,1.35][tier-1]*Math.min(3,1+Math.floor(e.bossAge/15)*.25)},state);}}
   if(e.impact){e.impact.left-=dt;if(e.impact.left<=0)e.impact=null}
  }
 }
