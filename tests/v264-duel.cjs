@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const c=vm.createContext({Math,console});vm.runInContext(fs.readFileSync('boss-skills.js','utf8'),c);
+const run=x=>vm.runInContext(x,c);
+run('var a={t:1,enemies:[]},e={fixed:true,z:.52,hp:600,max:1000,theme:"keyboard"},b={t:1,enemies:[]};var events=[],spawns=0;function sound(x){events.push(x)}function announce(){}function enemy(){spawns++}a.enemies=[e];e.skillTimer=999;updateBossSkills(a,.01)');
+assert.equal(run('e.combatPhase'),2);assert.equal(run('spawns'),3);assert.equal(run('events[0]'),'bossPhase');
+run('updateBossSkills(a,.01)');assert.equal(run('events.length'),1);
+run('a.t=1.2');assert(run('bossDuelPulse(a,e)>0&&bossDuelPulse(b,e)===0'));
+run('e.hp=300;updateBossSkills(a,.01)');assert.equal(run('events[1]'),'bossRage');
+run('e.hp=80;updateBossSkills(a,.01)');assert.equal(run('events[2]'),'bossFinal');assert.equal(run('bossDuelStatus(e,a.t)'),'终极攻势');
+run('e.hp=800;updateBossSkills(a,.01)');assert.equal(run('events.length'),3);assert.equal(run('e.combatPhase'),4);
+run('a.t=3;e.exposedUntil=4');assert.equal(run('bossDuelPulse(a,e)'),0);assert.equal(run('bossDuelStatus(e,a.t)'),'虚弱 1.0s');
+assert.equal(run('new Set(Object.values(bossDuelThemes).map(JSON.stringify)).size'),8);
+assert.equal(run('bossDuelStatus({z:1},0)'),'入场');
+const calls=[];c.ctx=new Proxy({}, {get:(o,k)=>o[k]??((...args)=>{calls.push(k)})});
+run('a.enemies=[e,{...e,theme:"cat"},{...e,theme:"ai"}];var before=JSON.stringify(a)');
+assert.equal(run('drawBossDuel(ctx,()=>({x:100,y:100,k:1}),a)'),2);assert.equal(run('JSON.stringify(a)'),run('before'));assert(calls.includes('stroke'));
+console.log('PASS: actual phase/audio transitions once, unchanged summon count, pulse/run isolation, eight theme signatures, exposed status and bounded draw (CPU only)');

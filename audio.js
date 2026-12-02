@@ -36,6 +36,10 @@ const battleAudio=(()=>{
   boss:[.28,3,[[105,35,.46,.12,'triangle'],[720,90,.19,.07,'noise'],[392,523,.22,.045,'triangle',.12],[523,784,.26,.045,'sine',.25]]],
   bossIntro:[.4,3,[[48,36,.72,.12,'triangle'],[110,55,.56,.07,'sawtooth'],[220,165,.42,.06,'triangle',.06],[880,90,.22,.04,'noise']]],
   bossRage:[.4,2,[[85,48,.32,.09,'triangle'],[155,100,.23,.05,'sawtooth',.07]]],
+  bossPhase:[.4,2,[[147,220,.24,.06,'triangle'],[294,440,.22,.045,'sine',.10]]],
+  bossFinal:[.4,3,[[65,38,.42,.085,'triangle'],[196,98,.26,.045,'sawtooth',.08],[392,196,.21,.035,'triangle',.17]]],
+  bossWeaponBreak:[.2,2,[[940,130,.15,.055,'noise'],[220,80,.17,.06,'triangle']]],
+  bossArmorBreak:[.2,2,[[1600,320,.19,.045,'triangle'],[620,120,.20,.045,'noise'],[392,660,.16,.03,'sine',.07]]],
   gate:[.12,1,[[420,680,.15,.047,'triangle'],[720,1080,.19,.04,'sine',.065]]],
   gateRare:[.2,2,[[330,660,.2,.055,'triangle'],[494,988,.24,.045,'sine',.07],[740,1480,.28,.04,'sine',.16]]],
   reward0:[.15,1,[[440,660,.12,.045,'triangle'],[660,880,.13,.035,'sine',.07]]],
@@ -85,7 +89,7 @@ const battleAudio=(()=>{
   if(!active||!vibration||!supports()||document.hidden)return;
   let pattern=null,priority=1;
   if(type==='tank'||type==='charged')pattern=12;
-  else if(type==='hitHeavy'||type==='shieldBreak')pattern=18;
+  else if(type==='hitHeavy'||type==='shieldBreak'||type==='bossWeaponBreak'||type==='bossArmorBreak')pattern=18;
   else if(type==='bossIntro'||type==='boss'){pattern=[45,35,65];priority=3}
   else if(type.startsWith('heroEpic')||type.startsWith('fusion')||type.startsWith('evolve')){pattern=[25,30,40];priority=3}
   else if(type.startsWith('combo')||type.startsWith('awaken')){pattern=[15,25,24];priority=2}
