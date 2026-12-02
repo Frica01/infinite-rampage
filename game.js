@@ -8,16 +8,40 @@ const heroTalents=[
  {name:'元素宗师',desc:'雷霆爆破只需闪电和爆炸各至少1层、合计3层（其他角色各2层）'},
  {name:'战争机器',desc:'枪械兵组每12次实际齐射，首颗弹道伤害×2.8、穿透+1'}
 ];
+// V2.5.0: one terminal awakening per run, gated by actual build choices.
+const heroEpics=[
+ {name:'命运编译者',routes:[0,5],color:'#25f1bd',perk:'虚空脉冲冷却−15%'},
+ {name:'不屈战神',routes:[3,4],color:'#ffad40',perk:'反击期间全军新弹伤害+28%（原20%）'},
+ {name:'九天雷尊',routes:[1,2],color:'#b67aff',perk:'冰雷天劫扩散伤害42%（原35%）'},
+ {name:'终焉机神',routes:[0,4],color:'#30caff',perk:'强化重炮每10次齐射触发（原12次）'}
+];
+function heroEpicReady(a){const d=heroEpics[a.role];return Boolean(d&&!a.heroEpic&&(a.buildPoints?.[d.routes[0]]||0)>=4&&(a.buildPoints?.[d.routes[1]]||0)>=2)}
+function heroEpicCount(role){const n=best.heroMastery?.[role];return Number.isSafeInteger(n)&&n>=0?Math.min(n,1e9):0}
+function settleHeroEpic(a){if(!a.heroEpic||a.heroEpicSettled)return;a.heroEpicSettled=true;best.heroMastery=roles.map((_,i)=>Math.min(1e9,heroEpicCount(i)+(i===a.role?1:0)))}
+function tryHeroEpic(a){
+ if(!heroEpicReady(a))return false;
+ const d=heroEpics[a.role];a.heroEpic=true;a.heroEpicAt=a.t;
+ sound('heroEpic'+a.role);recordCombatMilestone(a,'fusion',d.color);
+ if(!a.banner||!['boss','victory'].includes(a.banner.kind)||a.t>=a.banner.until)a.banner={title:a.banner?.started===a.t&&a.banner.title.startsWith('融合觉醒 · ')?a.banner.title.slice(7)+' · '+d.name:'终阶觉醒 · '+d.name,subtitle:d.perk,kind:'evolution',color:d.color,started:a.t,until:a.t+2.2};
+ a.notice='终阶觉醒 · '+d.name;a.noticeTime=2.2;return true;
+}
+function epicProgress(a){const d=heroEpics[a.role];return a.heroEpic?'终阶 · '+d.name:'终阶 · '+buildRoutes[d.routes[0]].short+' '+(a.buildPoints?.[d.routes[0]]||0)+'/4 · '+buildRoutes[d.routes[1]].short+' '+Math.min(2,a.buildPoints?.[d.routes[1]]||0)+'/2'}
+function refreshEpicLobby(){
+ const d=heroEpics[selected],n=heroEpicCount(selected),b=$('heroEpicPreview');
+ $('heroEpicInfo').textContent=d.name+' · '+buildRoutes[d.routes[0]].short+'4 + '+buildRoutes[d.routes[1]].short+'2 · '+d.perk+' · 觉醒 '+n+' 次';
+ b.hidden=n===0;globalThis.rampageEpicPreview=false;b.textContent='预览觉醒';b.setAttribute?.('aria-pressed','false');
+ $('previewPanel').classList.toggle('epicPreview',false);
+}
 function heroCounter(a){if(a.role!==1||a.t<(a.counterReady||0))return false;a.counterUntil=a.t+3;a.counterReady=a.t+5;a.talentCount=(a.talentCount||0)+1;return true}
-function heroFirePower(a){return a.role===1&&a.t<(a.counterUntil||0)?1.2:1}
+function heroFirePower(a){return a.role===1&&a.t<(a.counterUntil||0)?(a.heroEpic?1.28:1.2):1}
 function heroFusionReady(a){return a.role===2?a.chain>=1&&a.blast>=1&&a.chain+a.blast>=3:a.chain>=2&&a.blast>=2}
-function heroCharge(a,unit){if(a.role!==3||unit!==0||a.bullets.length>=350)return false;a.talentCharge=(a.talentCharge||0)+1;if(a.talentCharge<12)return false;a.talentCharge=0;a.talentCount=(a.talentCount||0)+1;return true}
+function heroCharge(a,unit){if(a.role!==3||unit!==0||a.bullets.length>=350)return false;a.talentCharge=(a.talentCharge||0)+1;if(a.talentCharge<(a.heroEpic?10:12))return false;a.talentCharge=0;a.talentCount=(a.talentCount||0)+1;return true}
 function heroTalentText(a,full=false){const t=heroTalents[a.role];if(!t)return '';const count=a.talentCount||0;let status;
  if(a.role===0)status='稀有进化已选 '+count+' 次';
  else if(a.role===1)status=a.t<(a.counterUntil||0)?'反击 '+Math.max(1,Math.ceil(a.counterUntil-a.t))+'秒':a.t<(a.counterReady||0)?'冷却 '+Math.ceil(a.counterReady-a.t)+'秒':'反击就绪';
  else if(a.role===2)status=a.fusion?'雷霆爆破已融合':'融合 '+Math.min(3,a.chain+a.blast)+'/3 · 闪电 '+a.chain+' / 爆炸 '+a.blast;
- else status='重炮蓄能 '+(a.talentCharge||0)+'/12';
- return '天赋 · '+t.name+' · '+status+(full?' / '+t.desc+(a.role===1||a.role===3?' · 本局触发 '+count+' 次':''):'');
+ else status='重炮蓄能 '+(a.talentCharge||0)+'/'+(a.heroEpic?10:12);
+ return '天赋 · '+t.name+' · '+status+(a.heroEpic?' · '+heroEpics[a.role].name:'')+(full?' / '+t.desc+(a.role===1||a.role===3?' · 本局触发 '+count+' 次':''):'');
 }
 const worlds=[['失控都市','#263d4d','#657e88','#293b48'],['霓虹禁区','#201939','#ad49cb','#293050'],['深渊炼狱','#3e201e','#ff7845','#4c2929'],['异星荒原','#243c38','#83e6a1','#364b45']];
 const buffs=[['攻击 +35%',s=>applyGrowth(s,'damage')],['攻速 +25%',s=>applyGrowth(s,'rate')],['弹道 +1',s=>s.shots++],['回复 35%',s=>s.hp=Math.min(s.maxHp,s.hp+s.maxHp*.35)],['生命上限 +25%',s=>{const gain=s.maxHp*.25;s.maxHp+=gain;s.hp=Math.min(s.maxHp,s.hp+gain)}],['闪电链',s=>s.chain++],['爆炸强化',s=>s.blast++],['吸血 +3%',s=>s.leech+=.03],['净化诅咒',s=>{if(s.curse){s.damage/=.92;s.curse--}else if(s.vulnerability)s.vulnerability--}],['攻击 -20%',s=>s.damage*=.8],['生命 -20%',s=>s.hp*=.8],['暴击 +15%',s=>s.crit+=.15],['护甲 +15%',s=>s.armor=Math.min(.75,s.armor+.15)],['冰冻弹',s=>s.frost++],['稀有：弹道 +3',s=>s.shots+=3]];
@@ -345,7 +369,7 @@ function fusionIceStorm(a,target,b,wasSlowed){
  let count=0;const limit=a.enemies.length;
  for(let i=0;i<limit;i++){const e=a.enemies[i];if(e===target||e.dead||Math.abs(e.z-target.z)>.16||Math.abs(e.lane-target.lane)>1.05)continue;
   if(!count){a.iceStormReady=a.t+3;pushElementalProc(effects,{a:target.lane,z:target.z,life:.3,ring:true,style:'iceStorm',color:'#8ee5ff'});burst(target.lane,target.z,'#8ee5ff',8);}
-  count++;damage(e,b.damage*.35);if(!e.dead)e.slow=Math.max(e.slow||0,1.5);if(count>=3||phase!=='play')break;
+  count++;damage(e,b.damage*(a.role===2&&a.heroEpic?.42:.35));if(!e.dead)e.slow=Math.max(e.slow||0,1.5);if(count>=3||phase!=='play')break;
  }
  return count;
 }
@@ -355,7 +379,7 @@ function buildVoidPulse(a,target,b){
  const fused=fusionActive(a,0),secret=a.secretFusion&&a.t<(a.overclockUntil||0),radius=secret?.24:fused?.20:.16,power=(rank===2?.6:.4)+(fused?.2:0)+(secret?.25:0);
  let remaining=rank===2?6:4,count=0;
  for(const e of a.enemies){if(e.dead||Math.abs(e.z-target.z)>radius||Math.abs(e.lane-target.lane)>1.05)continue;
-  if(!count){a.voidReady=a.t+(rank===2?3:4);pushElementalProc(effects,{a:target.lane,z:target.z,life:.3,ring:true,style:secret?'voidSecret':fused?'voidFusion':'void',color:secret?'#f0c5ff':'#d4a2ff'});burst(target.lane,target.z,secret?'#f0c5ff':'#d4a2ff',12);}
+  if(!count){a.voidReady=a.t+(rank===2?3:4)*(a.role===0&&a.heroEpic?.85:1);pushElementalProc(effects,{a:target.lane,z:target.z,life:.3,ring:true,style:secret?'voidSecret':fused?'voidFusion':'void',color:secret?'#f0c5ff':'#d4a2ff'});burst(target.lane,target.z,secret?'#f0c5ff':'#d4a2ff',12);}
   count++;damage(e,b.damage*power);if(--remaining===0||phase!=='play')break;
  }
  return count;
@@ -490,7 +514,7 @@ function growthHint(a){
  const i=p.indexOf(3),j=p.indexOf(1);
  return i>=0?buildRoutes[i].short+' · 再选1次进化':j>=0?buildRoutes[j].short+' · 再选1次觉醒':'';
 }
-function refreshTacticalStrip(a){const active=buildRoutes.map((r,i)=>({r,p:a.buildPoints?.[i]||0})).filter(x=>x.p>0).sort((x,y)=>y.p-x.p);const primary=active[0],el=$('tacticalStrip');el.textContent=primary?primary.r.short+' '+primary.p+'/4'+(active.length>1?' · '+active[1].r.short+' '+active[1].p+'/4':''):'尚未构筑';el.style.color=primary?.r.color||'#b9cbd7';$('tacticalFusion').textContent=fusionRecipes.filter((_,i)=>fusionActive(a,i)).length?'融合 '+fusionRecipes.filter((_,i)=>fusionActive(a,i)).length:'自由构筑';$('tacticalAlert').textContent=a.trapUntil>a.t?'攻速−20% · '+Math.ceil(a.trapUntil-a.t)+'秒':mysteryText(a)||'';$('tacticalAlert').hidden=!$('tacticalAlert').textContent;}
+function refreshTacticalStrip(a){const active=buildRoutes.map((r,i)=>({r,p:a.buildPoints?.[i]||0})).filter(x=>x.p>0).sort((x,y)=>y.p-x.p);const primary=active[0],el=$('tacticalStrip');el.textContent=primary?primary.r.short+' '+primary.p+'/4'+(active.length>1?' · '+active[1].r.short+' '+active[1].p+'/4':''):'尚未构筑';el.style.color=primary?.r.color||'#b9cbd7';$('heroEpicHUD').textContent=epicProgress(a);$('heroEpicHUD').style.color=a.heroEpic?heroEpics[a.role].color:'#a9c4d1';$('tacticalFusion').textContent=fusionRecipes.filter((_,i)=>fusionActive(a,i)).length?'融合 '+fusionRecipes.filter((_,i)=>fusionActive(a,i)).length:'自由构筑';$('tacticalAlert').textContent=a.trapUntil>a.t?'攻速−20% · '+Math.ceil(a.trapUntil-a.t)+'秒':mysteryText(a)||'';$('tacticalAlert').hidden=!$('tacticalAlert').textContent;}
 function refreshGrowthHUD(a){
  const hint=phase==='play'?growthHint(a):'',h=$('growthHint'),el=$('growthReward'),r=growthState(a).reward,visible=phase==='play'&&r&&a.t<r.until;
  h.hidden=!hint;h.textContent=hint;
@@ -502,7 +526,7 @@ function drawGrowthFX(P,quality){
  if(!s||phase!=='play')return;
  const r=growthState(s).reward;
  if(r&&s.t<r.until)drawRewardReveal(ctx,P,r,s.t,quality);
- drawLifeDetails(ctx,P,s,quality);drawEcology(ctx,P,s,quality);drawWeaponQuality(ctx,P,s,qualities[s.quality][2]);drawRunIdentity(ctx,P,s,buildRoutes,quality);
+ drawLifeDetails(ctx,P,s,quality);drawEcology(ctx,P,s,quality);if(s.heroEpic)drawHeroEpic(ctx,P,s,heroEpics[s.role].color,quality);drawWeaponQuality(ctx,P,s,qualities[s.quality][2]);drawRunIdentity(ctx,P,s,buildRoutes,quality);
 }
 
 const conversions={9:0,10:3,18:15,19:17,20:1};
@@ -773,7 +797,8 @@ $("qualitySetting").value=graphics.preset;$("fpsLimit").value=String(graphics.fp
 $("perfToggle").onclick=()=>{graphics.showPerf=!graphics.showPerf;applyGraphics()};
 let viewportRevision=0;
 function resize(){viewportRevision++;D=Math.min(devicePixelRatio||1,graphicsPresets[graphics.preset].scale);W=innerWidth;H=innerHeight;const bw=Math.max(1,Math.floor(W*D)),bh=Math.max(1,Math.floor(H*D));if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}ctx.setTransform(D,0,0,D,0,0)}addEventListener('resize',resize);applyGraphics();
-function showRole(){let r=roles[selected];$('previewPanel').style.setProperty?.('--hero-accent',r.color);$('heroName').textContent=r.name;$('heroClass').textContent=['战术策划','近战反击','元素宗师','重装火力'][selected];$("roleInfo").textContent=`${r.name} · 基础攻击 ${r.damage} · 攻速 ${r.rate}/秒 · 生命 ${r.hp}`;$("roleTalent").textContent=heroTalents[selected].name+" · "+heroTalents[selected].desc;$('roleRecommend').textContent='推荐构筑 · '+['虚空 / 雷霆','火力 / 军团','雷霆 / 冰霜','火力 / 堡垒'][selected];}
+function showRole(){let r=roles[selected];$('previewPanel').style.setProperty?.('--hero-accent',r.color);$('heroName').textContent=r.name;$('heroClass').textContent=['战术策划','近战反击','元素宗师','重装火力'][selected];$("roleInfo").textContent=`${r.name} · 基础攻击 ${r.damage} · 攻速 ${r.rate}/秒 · 生命 ${r.hp}`;$("roleTalent").textContent=heroTalents[selected].name+" · "+heroTalents[selected].desc;$('roleRecommend').textContent='推荐构筑 · '+['火力 / 虚空','军团 / 堡垒','雷霆 / 冰霜','火力 / 堡垒'][selected];refreshEpicLobby();}
+$('heroEpicPreview').onclick=()=>{if(!heroEpicCount(selected))return;const b=$('heroEpicPreview');globalThis.rampageEpicPreview=!globalThis.rampageEpicPreview;b.textContent=globalThis.rampageEpicPreview?'预览原形':'预览觉醒';b.setAttribute?.('aria-pressed',String(globalThis.rampageEpicPreview));$('previewPanel').classList.toggle('epicPreview',globalThis.rampageEpicPreview)};
 function campaignUnlocked(){return Math.max(0,Math.min(campaignStages.length-1,Math.trunc(Number(best.campaignUnlocked)||0)))}
 const campaignOptions=campaignStages.map(({name,focus},index)=>{
  const option=document.createElement('option');
@@ -897,11 +922,11 @@ function showRoundReport(a,win,cause){setPanelMood(win?'victory':'defeat');
  $('reportStatus').classList.toggle('victory',win);$('reportStatus').classList.toggle('defeat',!win);
  $('reportTime').textContent=duration;$('reportKills').textContent=num(a.kills);$('reportWave').textContent=campaign?`${Math.min(campaignFinalWave,a.wave)}/${campaignFinalWave}`:`第 ${num(a.wave)} 波`;$('reportCoins').textContent='+'+num(a.coins);
  $('reportLevel').textContent=num(a.level);$('reportCombo').textContent=num(a.peakCombo);$('reportIntercepts').textContent=num(a.intercepts);$('reportTeam').textContent=num(a.peakTeam||a.team);$('reportLosses').textContent=num(a.casualties);$('reportDps').textContent=num(a.peakDps);
- $('reportBuild').textContent=`${qualities[a.quality][0]} · ${weapons[a.weapon].name} +${a.weaponLevel}`;$('reportBuild').style.color=qualities[a.quality][2];$('reportEvolution').textContent=buildSummary(a,true)+growthTimeline(a)+(mysteryText(a)?' / '+mysteryText(a):'');$('reportTalent').textContent=heroTalentText(a,true);$('reportAchievements').textContent=a.newAchievements?.length?'新成就 · '+a.newAchievements.map(d=>d.name+'（'+d.reward+'）').join(' / '):'探索进度已记录 · '+explorationDefs.filter(d=>explorationUnlocked(d.id)).length+'/'+explorationDefs.length;refreshExploration();
+ $('reportBuild').textContent=`${qualities[a.quality][0]} · ${weapons[a.weapon].name} +${a.weaponLevel}`;$('reportBuild').style.color=qualities[a.quality][2];$('reportEvolution').textContent=buildSummary(a,true)+growthTimeline(a)+(mysteryText(a)?' / '+mysteryText(a):'');$('reportTalent').textContent=heroTalentText(a,true)+' / '+epicProgress(a)+(a.heroEpic?' · '+heroEpics[a.role].perk:'');$('reportAchievements').textContent=a.newAchievements?.length?'新成就 · '+a.newAchievements.map(d=>d.name+'（'+d.reward+'）').join(' / '):'探索进度已记录 · '+explorationDefs.filter(d=>explorationUnlocked(d.id)).length+'/'+explorationDefs.length;refreshExploration();
  $('reportBestiary').textContent=catalogRun(a).newCount?'图鉴新增 '+catalogRun(a).newCount+' 种敌人':'图鉴遭遇与击败记录已保存';$('reportHealth').textContent=`生命 ${hp}%`;$('reportHealthBar').style.width=hp+'%';$('reportDefense').textContent=`防线 ${defense}%`;$('reportDefenseBar').style.width=defense+'%';
  showGrowthReport(a,win,cause);$('reportEvents').textContent='战场见闻 · '+(fieldEvents.filter((_,i)=>eventRun(a).mask&(1<<i)).map(d=>d.name).join(' · ')||'本局无特殊事件')+(eventRun(a).hunts?' · 猎手击破 '+eventRun(a).hunts:'');$('hud').hidden=true;$('resultReport').hidden=false;$('retry').hidden=false;$('overlay').classList.toggle('roundResult',true);$('perfInfo').hidden=true;$('reportDiagnostics').textContent='展开性能详情';$('reportDiagnostics').setAttribute?.('aria-expanded','false');
 }
-function announce(t){s.notice=t;s.noticeTime=2.2}function finish(win,cause=null){if(phase==='end')return;cancelGesture();phase='end';refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(false);$('sortieGuide').hidden=true;if(s.mysteryTrial?.status==='active')s.mysteryTrial.status='expired';s.won=win;s.breach=cause==='breach'?s.breach:null;settleExploration(s,win);settleCatalog(s);settleVariants(s);settleFieldEvents(s);const hasNext=win&&s.mode==='campaign'&&s.campaignStage+1<campaignStages.length;if(hasNext)best.campaignUnlocked=Math.max(campaignUnlocked(),s.campaignStage+1);$('nextStage').hidden=!hasNext;best.kills=Math.max(best.kills||0,s.kills);best.level=Math.max(best.level||1,s.level);if(win)best.wins=(best.wins||0)+1;try{localStorage.setItem('rampage-v01',JSON.stringify(best))}catch{}$('overlay').hidden=false;$('resume').hidden=true;$('combatDetails').hidden=true;$('pauseStats').hidden=true;$('perfInfo').hidden=false;$('bossPanel').hidden=true;$('notice').textContent='';$('result').textContent=win?'通关成功！':cause==='breach'?'防线失守':'暴走终止';showRoundReport(s,win,cause)}
+function announce(t){s.notice=t;s.noticeTime=2.2}function finish(win,cause=null){if(phase==='end')return;cancelGesture();phase='end';refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(false);$('sortieGuide').hidden=true;if(s.mysteryTrial?.status==='active')s.mysteryTrial.status='expired';s.won=win;s.breach=cause==='breach'?s.breach:null;settleExploration(s,win);settleCatalog(s);settleVariants(s);settleFieldEvents(s);settleHeroEpic(s);const hasNext=win&&s.mode==='campaign'&&s.campaignStage+1<campaignStages.length;if(hasNext)best.campaignUnlocked=Math.max(campaignUnlocked(),s.campaignStage+1);$('nextStage').hidden=!hasNext;best.kills=Math.max(best.kills||0,s.kills);best.level=Math.max(best.level||1,s.level);if(win)best.wins=(best.wins||0)+1;try{localStorage.setItem('rampage-v01',JSON.stringify(best))}catch{}$('overlay').hidden=false;$('resume').hidden=true;$('combatDetails').hidden=true;$('pauseStats').hidden=true;$('perfInfo').hidden=false;$('bossPanel').hidden=true;$('notice').textContent='';$('result').textContent=win?'通关成功！':cause==='breach'?'防线失守':'暴走终止';showRoundReport(s,win,cause)}
 function rangedBoltHp(e){return Math.max(45,e.max*.18*projectileBaseHp/(enemyBaseHp*normalHpGrowth(e.bornWave)))}
 // Ranged attacks commit to a lane before firing. The original cadence is measured
 // from charge start, not release, so warning time does not compound every cycle.
@@ -1034,7 +1059,7 @@ if(d.surge&&!s.surge){announce('怪潮来袭！')}s.surge=d.surge;if(s.wave>=2&&
 if(s.wave>=2&&s.bossWave!==s.wave&&!locked){s.bossWave=s.wave;let fixed=s.wave%5===0;enemy(true,8,fixed?0:Math.floor(Math.random()*3)-1,1.18,false,fixed,!fixed);if(fixed&&s.wave%20===0){markGiant(s.enemies.at(-1),true)}else if(fixed&&s.wave>=10){let a=s.enemies.at(-1);a.lane=-.8;a.variant=0;enemy(true,8,.8,1.22,false,true,false);s.enemies.at(-1).variant=1;}if(fixed){let group=s.enemies.filter(e=>e.fixed&&!e.dead);group.forEach((e,i)=>{bossTheme(e,s.mode==='campaign'?campaignStages[s.campaignStage].theme:s.wave,i);if(s.mode==='campaign')e.siegeGuard={at:null,budget:0};if(s.mode==='campaign'&&s.campaignStage===7){e.theme='ai';e.themeName='末日核心';e.themeColor='#75f5c4'}});bossBanner(s,group.map(e=>e.themeName||'世界首领').join(' & '),'首领降临 · 战场封锁');sound('bossIntro');locked=true;s.lockedTime+=dt;s.eventPaused=true;announce(s.wave%20===0?'世界首领降临 · 击杀后才能继续':'首领战 · 击杀后才能继续')}else if(s.wave>=7&&s.wave%3===1){markGiant(s.enemies.at(-1));announce('双道巨兽来袭！')}else announce('大型精英来袭！')}
 for(let o of s.loot)o.z-=locked?0:dt*roadSpeed/48;compactLive(s.loot,o=>!o.dead&&o.z>.045);
 if(!s.gates.length&&s.gate<=0){const row=s.gateRows||0,timing=gateTiming(s,locked,row);s.gates.push({z:timing.z,ids:evolutionGateIds(s),born:s.t,reveal:0,row});s.gate=timing.rest;s.gateRows=row+1}
-for(let g of s.gates){if(g.born==null){g.born=s.t-2;g.reveal=1}g.reveal=Math.min(1,Math.max(0,(s.t-g.born)/1.15));g.z-=dt*gateFlowSpeed;if(g.z<=.060000001&&!g.used){g.used=true;s.gate=gateTiming(s,locked,g.row??openingGateRows).rest;s.firstGateAt??=s.t;const gateLane=Math.max(-1,Math.min(1,Math.round(s.x)));let id=g.ids[gateLane+1];const title=gateTitle(id);buffs[id][1](s);const evolution=applyBuildGate(s,id);portalFlash(gateLane,.06,s.t,gateColor(id),false);sound(negative.has(id)?'hurt':'gate');syncArmy(s);announce(evolution||title.replace(' / ',' · '));if(!s.fusion&&heroFusionReady(s)){s.fusion=true;sound('fusion5');recordCombatMilestone(s,'fusion','#bfadff');if(s.role===2)s.talentCount++;announce(evolution.startsWith('融合觉醒')?evolution+' · 雷霆爆破':'技能进化：雷霆爆破！')}burst(gateLane,.06,gateColor(id),16)}}compactLive(s.gates,g=>g.z>-.05&&!g.used);
+for(let g of s.gates){if(g.born==null){g.born=s.t-2;g.reveal=1}g.reveal=Math.min(1,Math.max(0,(s.t-g.born)/1.15));g.z-=dt*gateFlowSpeed;if(g.z<=.060000001&&!g.used){g.used=true;s.gate=gateTiming(s,locked,g.row??openingGateRows).rest;s.firstGateAt??=s.t;const gateLane=Math.max(-1,Math.min(1,Math.round(s.x)));let id=g.ids[gateLane+1];const title=gateTitle(id);buffs[id][1](s);const evolution=applyBuildGate(s,id);portalFlash(gateLane,.06,s.t,gateColor(id),false);sound(negative.has(id)?'hurt':'gate');syncArmy(s);announce(evolution||title.replace(' / ',' · '));if(!s.fusion&&heroFusionReady(s)){s.fusion=true;sound('fusion5');recordCombatMilestone(s,'fusion','#bfadff');if(s.role===2)s.talentCount++;announce(evolution.startsWith('融合觉醒')?evolution+' · 雷霆爆破':'技能进化：雷霆爆破！')}tryHeroEpic(s);burst(gateLane,.06,gateColor(id),16)}}compactLive(s.gates,g=>g.z>-.05&&!g.used);
 for(let i=0;i<8;i++){s.timers[i]-=dt;if(!s.army[i]||s.timers[i]>0)continue;let u=units[i],wi=u.weapon??s.weapon,w=weapons[wi],rate=Math.min(30,s.rate*w.rate*u.rate*eventRate(s))*trapRate(s);s.timers[i]=Math.max(-dt,s.timers[i])+1/rate;(s.lastFire??=Array(8).fill(-100))[i]=s.t;let count=Math.min(8,s.shots*Math.min(3,s.army[i])*(wi===4?3:1));const charged=heroCharge(s,i);for(let j=0;j<count;j++){let l=Math.max(-1.35,Math.min(1.35,s.x+(j-(count-1)/2)*.03));if(s.bullets.length<350){if(j===0){recordVisualShot(s,i,wi);sound(charged?'charged':i===4?'tank':['shot','bow','magic','dual','scatter','gatling','frost','thunder','laser'][wi],s.x,.045)}s.bullets.push({lane:l,z:.07,weaponId:wi,overcharge:charged&&j===0,damage:s.damage*buildDirect(s)*buildArmyPower(s)*heroFirePower(s)*(charged&&j===0?2.8:1)*formation(s).attack*worldAttack(s)*s.shots*s.army[i]*u.mult*w.damage*synergy(s,i)*vehiclePower(s,i)*(1+.12*s.weaponLevel)*qualities[s.quality][1]/count,weapon:wi,speed:i===4?.72:[.95,1.25,.75,1.1,.85,1.4,.8,1.7,2.6][wi],element:s.element??(i===2?'lightning':null),pierce:w.pierce+(charged&&j===0?1:0),unit:i,hit:new Set()})}}}
 
 const squadFront=squadPredecessors(s.enemies);
@@ -1101,7 +1126,7 @@ if(s.heroRide){
  rect(p.x-11*k,p.y-38*k,22*k,7*k,'#263d48');
  for(const side of [-1,1])rect(p.x+side*14*k-2*k,p.y-5*k,4*k,3*k,'#ba674e');
 }else{
- circle(p.x,p.y,22*k,'#0007');ctx.save();ctx.translate(p.x,p.y);ctx.rotate(pose.roll*.8+pose.idleRoll);ctx.translate(-p.x,-p.y);const y=p.y+bob+pose.recoil*2*k-pose.cast*k,coat=s.skin?c:['#325665','#26313e','#e0e8ef','#527d9d'][s.role];rect(p.x-12*k,y-22*k,24*k,23*k,coat);const stride=Math.sin(roadTime*6*pose.rate)*pose.bob*180;rect(p.x-10*k,p.y-4*k+stride,7*k,16*k,'#233952');rect(p.x+3*k,p.y-4*k-stride,7*k,16*k,'#233952');circle(p.x,y-29*k,12*k,s.role===3?'#476981':'#d6b695');rect(p.x-12*k,y-37*k,24*k,8*k,'#172c41');
+ circle(p.x,p.y,22*k,'#0007');ctx.save();ctx.translate(p.x,p.y);ctx.rotate(pose.roll*.8+pose.idleRoll);ctx.translate(-p.x,-p.y);const y=p.y+bob+pose.recoil*2*k-pose.cast*k,coat=s.heroEpic?heroEpics[s.role].color:s.skin?c:['#325665','#26313e','#e0e8ef','#527d9d'][s.role];rect(p.x-12*k,y-22*k,24*k,23*k,coat);const stride=Math.sin(roadTime*6*pose.rate)*pose.bob*180;rect(p.x-10*k,p.y-4*k+stride,7*k,16*k,'#233952');rect(p.x+3*k,p.y-4*k-stride,7*k,16*k,'#233952');circle(p.x,y-29*k,12*k,s.role===3?'#476981':'#d6b695');rect(p.x-12*k,y-37*k,24*k,8*k,'#172c41');
  if(s.role===0){rect(p.x-11*k,y-18*k,22*k,13*k,'#172e3b');for(let j=0;j<4;j++)rect(p.x+(-8+j*5)*k,y-15*k,3*k,3*k,'#6ce3cb');for(const side of [-1,1])circle(p.x+side*11*k,y-29*k,3*k,'#6ce3cb')}
  else if(s.role===1){rect(p.x-k,y-20*k,2*k,18*k,'#465465');rect(p.x-10*k,y-31*k,20*k,4*k,'#152333')}
  else if(s.role===2){poly([{x:p.x-10*k,y:y-18*k},{x:p.x+10*k,y:y-18*k},{x:p.x+17*k,y:y+5*k},{x:p.x-17*k,y:y+5*k}],coat);rect(p.x-13*k,y-9*k,26*k,4*k,'#527da0');circle(p.x,y-41*k,5*k,'#263f60')}
@@ -1186,7 +1211,7 @@ function showPerformance(p){
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine}${p.fallbackReason?' ('+p.fallbackReason+')':''} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.4.9-preview.1',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.5.0-preview.1',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download='rampage-v24-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

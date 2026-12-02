@@ -311,7 +311,7 @@ export function createBattleRenderer(canvas, adapters) {
       actor.pose.position.y=T.MathUtils.damp(actor.pose.position.y,pose.bob*Math.abs(Math.sin(actor.squadPhase*Math.PI*2))+(pose.idleLift??0)+travelLift,16,timing.dt)
       actor.pose.scale.y=T.MathUtils.damp(actor.pose.scale.y,pose.idleScale??1,12,timing.dt)
       actor.root.scale.setScalar((isHero ? 1.68 : tank ? (evolved ? 1.60 : 1.25) : type === 5 ? (evolved ? 2.65 : 1.98) : 1.46) * (vehicle && isHero ? 1.12 : 1))
-      actor.color((isHero && skinTints[state.skin]) || (evolved ? '#ffdc93' : squadTints[type]), isHero ? .10 : 0)
+      actor.color((isHero&&state.heroEpic?['#25f1bd','#ffad40','#b67aff','#30caff'][state.role]:isHero&&skinTints[state.skin]) || (evolved ? '#ffdc93' : squadTints[type]), isHero ? state.heroEpic?.23:.10 : 0)
       // 每个兵种独立使用实际装备；不能被其他单位的旧弹道改变。
       if (!vehicle && (!actor.start || actor.weaponIndex == null) && actor.weaponIndex !== equipped) setWeapon(actor, equipped, 0, true)
       if (actor.start || timing.dt > 0) {
@@ -319,7 +319,7 @@ export function createBattleRenderer(canvas, adapters) {
           : pose.staff&&gait.marching?'armedWalk':gait.motion
         actor.animate(motion, timing.dt, traveling ? 1.2 : vehicle ? .96 : actor.squadRate*pose.rate, actor.start ? (i * .271) % 1 : 0)
       }
-      if (!vehicle) {setWeapon(actor, equipped, recoil, pose.left, pose);applyWeaponQuality(actor,isHero?state.quality:0)}
+      if (!vehicle) {setWeapon(actor, equipped, recoil, pose.left, pose);applyWeaponQuality(actor,isHero?state.quality:0,isHero&&state.heroEpic?state.role:-1)}
       actor.start = false
     }
     const hero = actors.get(slots[0])

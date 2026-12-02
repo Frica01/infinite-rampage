@@ -269,12 +269,12 @@ function pushElementalProc(items,record){
 }
 
 // Compact fallback drawings match the actual chibi GLB silhouettes. No extra gameplay effects.
-const chibiPalette=[['#6bbd28','#43765b','#f9c953'],['#e8782c','#753c62','#ffe6a6'],['#d86d24','#784b76','#ffe0a1'],['#7650d9','#4a478c','#73eeec'],['#2fbe80','#438e80','#e7fa90'],['#aa43d6','#7454a6','#9bf1dd'],['#dfbb83','#8e73c7','#d4a9ff'],['#ed4b39','#a34267','#ffe279'],['#d95f46','#79528d','#ffe1a5'],['#308edc','#4859a1','#a5f3ff'],['#169f78','#397e91','#f6db83']];
+const chibiPalette=[['#76d914','#26734b','#ffd329'],['#ff7416','#78224e','#ffe3a0'],['#ec541b','#722b78','#ffd65f'],['#7627ed','#353b9b','#48f9f0'],['#00cf79','#087e69','#d8ff56'],['#c51de6','#7522b3','#66ffcc'],['#ffc259','#7841b9','#ce81ff'],['#ff3437','#981d50','#ffda21'],['#f23b57','#702b87','#ffdd70'],['#087ee9','#3238a4','#69edff'],['#00b983','#167d8b','#ffdc2d']];
 function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning){
  const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#7950d3':e.themeColor||colors[0],dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
  const shape=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,Math.PI*2);ctx.fill()};
  ctx.save();ctx.translate(p.x,p.y);ctx.scale(r,r);shape(0,0,.95,.34,'#0005');
- const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;const life=lifePose(e,t,((t*(kind===1?1.5:.8)+e.z*2)%1),move>0,e.z>.85?'low':'medium');ctx.translate(0,bob-life.lift);ctx.rotate(life.roll);ctx.scale(1-life.squash*.4,1+life.squash);if(!warning&&!e.nest){const v=elasticImpact(t-(e.lastBodyHit??-100),e.hitStrength??.5)*(e.boss?.035:.17);ctx.scale(1+v*.55,1-v)}const fill=flash?feedback:ecologyMark(e)?.[0]||base;
+ const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;const life=lifePose(e,t,((t*(kind===1?1.5:.8)+e.z*2)%1),move>0,e.z>.85?'low':'medium');ctx.translate(0,bob-life.lift);ctx.rotate(life.roll);ctx.scale(1-life.squash*.4,1+life.squash);if(!warning&&!e.nest){const v=elasticImpact(t-(e.lastBodyHit??-100),e.hitStrength??.5)*(e.boss?.035:.17);ctx.scale(1+v*.55,1-v)}const fill=flash?feedback:e.rareHunt?'#c74bf2':e.mutation==='晶化'?'#24c9ed':e.mutation==='狂暴'?'#ff493e':e.mutation==='巨型'?'#eaa34b':e.elite&&!e.boss&&!e.nest?'#f3b51c':base;
  if(e.nest){shape(0,-.68,.92,.68,dark);shape(0,-.83,.72,.43,accent);shape(0,-.55,.22,.22,fill);ctx.restore();return}
  const eyes=(y,w=.36)=>{const fierce=[0,1,2,7,8,9].includes(kind),blink=!warning&&((t+e.z*3+kind*.37)%4.3)<.10,openness=blink?.16:warning?1.18:1;for(const side of [-1,1]){shape(side*w,y,.20,(fierce?.16:.24)*openness,kind===6?'#4c4265':'#fff4db');shape(side*w,y+.015,.092,(fierce?.085:.13)*openness,kind===6?accent:'#26394c');if(!blink)shape(side*w-.025,y-.025,.032,.035,'#fff');if(fierce){ctx.save();ctx.translate(side*w,y-.15);ctx.rotate(side*.28);shape(0,0,.23,.05,dark);ctx.restore()}else if([4,5,10].includes(kind))shape(side*w*1.48,y+.19,.09,.04,'#f7a6af')}};
  if(kind===4){shape(0,-.83,1.04,.94,fill);shape(0,-.47,.63,.32,accent);eyes(-1.08);shape(0,-.85,.16,.06,dark)}
@@ -568,4 +568,18 @@ function drawEcology(ctx,P,a,quality){
   }
   ctx.restore();
  }
+}
+
+
+// One persistent hero-specific sigil plus brief awakening accent, no simulation RNG.
+function drawHeroEpic(ctx,P,a,color,quality){
+ const p=P(a.x,.045,.1);if(p.visible===false||!Number.isFinite(p.x+p.y+p.k))return;
+ const r=Math.max(14,Math.min(38,26*p.k)),n=[4,3,6,4][a.role]||4,age=a.t-(a.heroEpicAt??-100),pulse=age>=0&&age<1.2?1-age/1.2:0;
+ ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2;ctx.globalAlpha=.65;
+ for(let i=0;i<n;i++){
+  const angle=i*Math.PI*2/n+(a.role===2?a.t*.45:0),x=p.x+Math.cos(angle)*r,y=p.y+Math.sin(angle)*r*.34;
+  ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x,y-4);ctx.lineTo(x+3,y);ctx.lineTo(x,y+4);ctx.closePath();ctx.fill()
+ }
+ if(pulse>0&&quality!=='low'){ctx.globalAlpha=pulse*.7;ctx.beginPath();ctx.ellipse(p.x,p.y,r*(1.3-pulse*.3),r*.4,0,0,Math.PI*2);ctx.stroke()}
+ ctx.restore();
 }
