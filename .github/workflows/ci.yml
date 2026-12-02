@@ -39,6 +39,7 @@ jobs:
             tests/v272-balance.json
             tests/v277-comparison.json
             tests/v280-playthrough.json
+            tests/v281-samples.json
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()
