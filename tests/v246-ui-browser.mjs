@@ -34,11 +34,26 @@ try{
   await fit('#menu');await page.screenshot({path:resolve(out,width+'-lobby.png')})
   await page.locator('#characters button').nth(3).click();assert.equal(await page.locator('#heroName').textContent(),'机甲战士')
   await page.locator('#endless').click();await page.waitForFunction(()=>phase==='play'&&s.t>.1)
-  await page.evaluate(()=>{s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.buildPoints=[4,2,3,0,0,0];s.fusionMask=8;s.trapUntil=s.t+5;refreshTacticalStrip(s)})
-  const compact=await fit('.combatHud');assert(compact.h<=145,'compact HUD too tall: '+compact.h)
-  assert(await page.locator('#hudDetails').isHidden())
-  await page.locator('#hudDetailsToggle').click();assert(await page.locator('#hudDetails').isVisible());const expanded=await fit('.combatHud');assert(expanded.h>compact.h)
+  await page.evaluate(()=>{s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.buildPoints=[4,2,3,0,0,0];s.fusionMask=8;refreshTacticalStrip(s)})
+  const compact=await fit('.combatHud');assert(compact.h<=52,'collapsed HUD too tall: '+compact.h)
+  assert(await page.locator('#hudDetails').isHidden());assert(await page.locator('#build').isHidden());assert(await page.locator('#defenseText').isHidden());assert(await page.locator('#formation').isHidden());
+  assert.match(await page.locator('#stage').textContent(),/无限 · 第 1 波/);assert.equal(await page.locator('#battleStatus').textContent(),'战斗中')
+  await page.evaluate(()=>{s.lane=s.x=0});await page.locator('#stage').click();assert(await page.locator('#hudDetails').isVisible());const expanded=await fit('.combatHud');assert(expanded.h>compact.h+40)
+  assert.equal(await page.evaluate(()=>s.lane),0);assert.equal(await page.evaluate(()=>phase),'play');
+  assert(await page.locator('#build').isVisible());assert(await page.locator('#buildProgress').isVisible());assert(await page.locator('#heroEpicHUD').isVisible());assert(await page.locator('#formation').isVisible());
+  await page.screenshot({path:resolve(out,width+'-hud-expanded.png')});
   await page.locator('#hudDetailsToggle').click();assert(await page.locator('#hudDetails').isHidden())
+  await page.evaluate(()=>{s.defense=28;s.trapUntil=s.t+5;refreshTacticalStrip(s);refreshDefenseAlert(s);s.weatherWarn=true;s.weatherLane=-1;refreshWeatherStatus(s,false);s.eventKind='supply';s.eventLeft=8;refreshFieldHUD(s);$('bossPanel').hidden=false;$('bossText').textContent='首领测试';refreshBattleHeader(s,{surge:false,rest:false},true)})
+  // Freeze one synchronous snapshot to inspect actual DOM visibility before next simulation tick.
+  const urgent=await page.evaluate(()=>{s.weatherWarn=true;refreshWeatherStatus(s,false);$('bossPanel').hidden=false;refreshBattleHeader(s,{surge:false,rest:false},true);return ['lowDefense','tacticalAlert','weatherStatus','fieldEvent','bossPanel'].map(id=>!document.getElementById(id).hidden&&document.getElementById(id).getBoundingClientRect().height>0)})
+  assert.deepEqual(urgent,[true,true,true,true,true]);
+  await page.waitForFunction(()=>!document.getElementById('lowDefense').hidden)
+  assert.match(await page.locator('#lowDefense').textContent(),/28%/)
+  await page.locator('#hudDetailsToggle').click();assert(await page.locator('#lowDefense').isHidden());assert(await page.locator('#defenseText').isVisible());
+  await page.locator('#hudDetailsToggle').click();assert(await page.locator('#lowDefense').isVisible())
+  await page.evaluate(()=>{s.defense=100;s.eventKind=null;s.weatherWarn=false;s.trapUntil=0;refreshDefenseAlert(s);refreshFieldHUD(s);refreshWeatherStatus(s,false);refreshTacticalStrip(s);$('bossPanel').hidden=true})
+  await page.mouse.click(width*.84,height*.70);assert.equal(await page.evaluate(()=>s.lane),1);
+  await page.screenshot({path:resolve(out,width+'-hud-collapsed.png')});
   await page.evaluate(()=>{s.hp=s.maxHp*.25;s.lane=s.x=-1})
   await page.waitForFunction(()=>{const e=document.getElementById('heroHealth'),r=e.getBoundingClientRect();return !e.hidden&&e.getAttribute('aria-valuenow')==='25'&&r.x+r.width/2<innerWidth*.46})
   const left=await fit('#heroHealth')
