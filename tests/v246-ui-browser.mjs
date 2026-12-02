@@ -205,6 +205,18 @@ try{
    await touch.evaluate(()=>{s.kills=8;finish(false)});
    await touch.locator('#retry').tap();assert(await touch.evaluate(()=>s.x===0&&s.playerBlinkReady==null));
    await touch.screenshot({path:resolve(out,'v277-touch-'+width+'.png')});
+   // LIVE PLAY FINAL: existing alert and guide surfaces, no additional controls.
+   await touch.evaluate(()=>{setGuideEnabled(true);s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;grantSupport(s,5);s.t=5;updateSupport(s);s.firstGateAt=3;s.weaponLevel=1;s.t=22;refreshTacticalStrip(s);updateSortieGuide();draw(0)});
+   assert.match(await touch.locator('#tacticalAlert').textContent(),/3秒内撤离/);
+   assert.match(await touch.locator('#sortieGuide').textContent(),/援军即将撤离/);
+   await touch.evaluate(()=>{s.enemies=[];enemy(false,0,laneMax,.19);s.enemies[0].hp=s.enemies[0].max=1e9;refreshDefenseAlert(s);updateSortieGuide();draw(0)});
+   assert.match(await touch.locator('#lowDefense').textContent(),/漏怪预警.*100%/);assert.match(await touch.locator('#sortieGuide').textContent(),/先拦截/);
+   const coachFit=await touch.evaluate(()=>['lowDefense','tacticalAlert','sortieGuide'].every(id=>{const e=$(id),b=e.getBoundingClientRect();return !e.hidden&&b.width>0&&b.height>0&&b.x>=-1&&b.y>=-1&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1}));assert(coachFit);
+   await touch.screenshot({path:resolve(out,'live-play-coach-'+width+'x'+height+'.png')});
+   await touch.evaluate(()=>{s.enemies=[];s.t=25;updateSupport(s);s.t=30;s.defense=0;s.breach={lane:laneMax,t:30};finish(false,'breach')});
+   assert.match(await touch.locator('#reportAdvice').textContent(),/援军到期撤离/);
+   assert.match(await touch.locator('#reportNextBuild').textContent(),/20秒/);
+   await touch.screenshot({path:resolve(out,'live-play-defeat-'+width+'x'+height+'.png')});
    await touch.evaluate(()=>menu());
  }
  // A pointer started before rotation must not select a lane using stale coordinates.
