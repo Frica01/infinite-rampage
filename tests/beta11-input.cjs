@@ -18,3 +18,12 @@ emit('game','pointerdown');globalEvents.blur();emit('game','pointerup',260);asse
 console.log('PASS: pause/resume, new round, finish, menu and blur invalidate stale gestures');
 const css=fs.readFileSync('style.css','utf8');assert(css.includes('body{touch-action:auto}'));assert(css.includes('env(safe-area-inset-bottom)'));assert(css.includes('main,#overlay,#codexPanel{touch-action:pan-y'));
 console.log('PASS: scrolling menus and safe-area HUD layout rules present (CSS source check)');
+
+// Native lobby/form shortcuts, no repeat or IME side effects, and panel scroll lifecycle.
+let prevented=0;const key=(key,extra={})=>globalEvents.keydown({key,preventDefault(){prevented++},...extra});
+run('menu()');key('ArrowLeft',{target:{tagName:'SELECT'}});key('ArrowRight');assert.equal(prevented,0);
+run('start("endless");s.lane=0');key('ArrowRight',{target:{tagName:'INPUT'}});key('d',{ctrlKey:true});key('d',{isComposing:true});assert.equal(lane(),0);assert.equal(prevented,0);
+key('d');assert.equal(lane(),1);assert.equal(prevented,1);key('a',{repeat:true});assert.equal(lane(),1);
+els.overlay.scrollTop=120;run('toggle()');assert.equal(els.overlay.scrollTop,0);key('Escape');assert.equal(run('phase'),'play');
+els.overlay.scrollTop=150;run('finish(false)');assert.equal(els.overlay.scrollTop,0);assert.equal(run('phase'),'end');
+key('ArrowLeft');assert.equal(lane(),1);console.log('PASS: native controls, modifier/IME isolation, pause/settlement scroll reset');
