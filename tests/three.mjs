@@ -15,8 +15,9 @@ test('战斗坐标、画布投影与三维透视使用同一个相机', () => {
   const near = battle.project(1, 0.06, 1)
   const far = battle.project(1, 1.18, 1)
   const position = view.battlePosition(new Vector3(), 1, 0.06, 1).project(battle.camera)
-  assert.equal(near.x, (position.x + 1) * 640)
-  assert.equal(near.y, (1 - position.y) * 360)
+  // Equivalent projection paths can differ by a few floating-point ULPs.
+  assert(Math.abs(near.x - (position.x + 1) * 640) < 1e-9)
+  assert(Math.abs(near.y - (1 - position.y) * 360) < 1e-9)
   assert(near.x > far.x && near.y > far.y && near.k > far.k)
   assert.equal(battle.project(0, 0.06).x, 640)
 })

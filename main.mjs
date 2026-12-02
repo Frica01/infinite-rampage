@@ -4,6 +4,7 @@ import bossSkills from './boss-skills.js?url&no-inline'
 import game from './game.js?url&no-inline'
 import { createBattleRenderer } from './battle-renderer.mjs'
 import { startHeroPreview } from './preview-three.mjs'
+import { installSaveBackup } from './save-backup.mjs'
 
 globalThis.createBattleRenderer = createBattleRenderer
 globalThis.rampageEnemyPortraits = import.meta.glob('./assets/portraits/enemy*.png',{eager:true,import:'default',query:'?url'})
@@ -21,6 +22,7 @@ function loadClassic(src) {
 
 try {
   for (const src of [audio, visuals, bossSkills, game]) await loadClassic(src)
+  try { installSaveBackup() } catch (error) { console.warn(error) }
   try { startHeroPreview() } catch (error) {
     document.getElementById('previewStatus').textContent = '角色预览不可用 · 战斗不受影响'
     console.warn(error)
