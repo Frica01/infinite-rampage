@@ -178,3 +178,6 @@ main,#overlay,#codexPanel{touch-action:pan-y;overscroll-behavior:contain}
 @media(max-width:480px){.combatHud{padding:6px 7px}.combatHud .stats{gap:5px}.combatHud #stage{max-width:105px;font-size:10px;padding:4px 5px}.combatHud #build{font-size:10px}.combatHud #pause{min-width:34px;min-height:34px}.battleToast{top:calc(max(12px,env(safe-area-inset-top)) + 205px)}#overlay{padding:14px}.panelEyebrow{margin-bottom:7px}}
 @media(max-height:600px){.battleToast{top:auto;bottom:max(44px,calc(env(safe-area-inset-bottom) + 38px))}.combatHud{padding:4px 7px}.combatHud #pause{min-height:30px}.panelEyebrow{margin-bottom:5px;padding-bottom:5px}#overlay{max-height:calc(100dvh - 16px)}}
 @media(prefers-reduced-motion:reduce){#overlay,#hud,.battleToast{animation:none!important;transition:none!important}}
+
+/* Follow the actual HUD height, including wrapping and expanded Boss status. */
+@media(min-height:601px){.battleToast{position:relative;top:auto;left:auto;transform:none;margin:5px auto 0}}
