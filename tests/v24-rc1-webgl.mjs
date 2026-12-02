@@ -169,7 +169,43 @@ try{
   });
   assert(raidFollow.lanes.length===3&&raidFollow.total===1.8&&raidFollow.mask!==15&&raidFollow.exposed&&raidFollow.engine==='three-webgl2');
   await page.screenshot({path:resolve(out,'four-lanes-'+width+'-raid-follow.png')});
-  assert.deepEqual(errors,[]);results.push({width,height,mode:'four-lane WebGL',...result,warning,arrival,player,raidFirst,raidFollow});await page.close();
+  // Real four-lane stress: maximum existing bullet budgets, critical visuals at low preset.
+  await page.evaluate(()=>{
+    const quality=document.getElementById('qualitySetting');quality.value='low';quality.dispatchEvent(new Event('change'));
+    start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.hp=s.maxHp=1e9;s.defense=1e9;s.x=s.lane=0;
+    enemy(true,8,laneCenter,.52,false,true,false);const boss=s.enemies[0];boss.hp=boss.max=1e9;
+    boss.cast={lanes:[-1,0,2],left:1.8,total:1.8,color:'#ff756b',name:'终焉封锁',power:.1};
+    for(let i=0;i<179;i++){enemy(false,i%11,battleLanes[i%4],.55+(i%30)*.035);const e=s.enemies.at(-1);e.hp=e.max=1e9;e.speedBoost=.001}
+    for(let i=0;i<350;i++)s.bullets.push({lane:battleLanes[i%4],z:.07+(i%25)*.004,speed:.01,damage:1,pierce:1,weapon:0,hit:new Set()});
+    for(let i=0;i<150;i++)s.hostile.push({lane:battleLanes[i%4],z:.8,speed:0,hp:100,maxHp:100});
+    s.gates=[{z:.42,ids:[0,1,3,5],born:s.t,reveal:0}];phase='pause';draw(0);
+  });
+  const critical=await page.evaluate(()=>{
+    const stats={...window.__battleRenderStats},row=s.gates[0];
+    const rects=battleLanes.map(l=>{const p=renderer.project(l,row.z,1.9),q=renderer.project(l,row.z,.1),x=Math.max(0,Math.floor((p.x-6)*D)),y=Math.max(0,Math.floor(Math.min(p.y,q.y)*D));return {x,y,w:Math.min(canvas.width-x,Math.max(1,Math.floor(12*D))),h:Math.min(canvas.height-y,Math.max(1,Math.floor(Math.abs(q.y-p.y)*D)))}});
+    const read=r=>r.w>0&&r.h>0?ctx.getImageData(r.x,r.y,r.w,r.h).data:new Uint8Array();
+    const before=rects.map(read);s.gates=[];draw(0);const after=rects.map(read);s.gates=[row];draw(0);
+    const changed=before.map((b,j)=>{let n=0;for(let i=0;i<b.length;i+=4)if(Math.abs(b[i]-after[j][i])+Math.abs(b[i+1]-after[j][i+1])+Math.abs(b[i+2]-after[j][i+2])+Math.abs(b[i+3]-after[j][i+3])>35)n++;return b.length?n/(b.length/4):0});
+    return {stats,changed,enemyCount:s.enemies.length,bullets:s.bullets.length,hostile:s.hostile.length};
+  });
+  assert(critical.stats.engine==='three-webgl2'&&critical.stats.quality==='low'&&critical.stats.gateCount===4&&critical.stats.warningCount>=3);
+  assert.equal(critical.enemyCount,180);assert.equal(critical.bullets,350);assert.equal(critical.hostile,150);
+  assert(critical.stats.hostileCoreCount===150&&critical.stats.playerTrailCount>=350);
+  assert(critical.changed.every(x=>x>.15),'Low quality four-lane gate pixels '+JSON.stringify(critical.changed));
+  await page.screenshot({path:resolve(out,'four-lanes-'+width+'-critical-low.png')});
+  await page.evaluate(()=>{phase='play'});
+  await page.waitForTimeout(12000);
+  const stress=await page.evaluate(()=>({samples:perfHistory.slice(),stats:window.__battleRenderStats}));
+  assert(stress.samples.length>=5&&stress.samples.every(s=>s.engine==='three-webgl2'&&Number.isFinite(s.p95)&&s.laneCount===4&&s.pooledActors<=48&&s.activeActors>=0));
+  await page.screenshot({path:resolve(out,'four-lanes-'+width+'-stress.png')});
+  // Warmed small-run fixture repeated: check pool reset and resource counts, not JS heap proof.
+  const restarts=await page.evaluate(()=>{
+    const runs=[];
+    for(let i=0;i<4;i++){start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.gates=[];for(let j=0;j<12;j++)enemy(false,0,battleLanes[j%4],.4+j*.035);phase='pause';draw(0);const a=window.__battleRenderStats;runs.push({actors:a.activeActors,pool:a.pooledActors,geometries:a.geometries,textures:a.textures,batches:a.farBatchCount})}
+    return runs;
+  });
+  assert(restarts.every(x=>x.actors<=36&&x.pool<=48&&x.geometries<=restarts[0].geometries+8&&x.textures<=restarts[0].textures+8));
+  assert.deepEqual(errors,[]);results.push({width,height,mode:'four-lane WebGL',...result,warning,arrival,player,raidFirst,raidFollow,critical,stress,restarts});await page.close();
  }
  console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release; software results do not certify hardware')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

@@ -1,5 +1,6 @@
 import { MathUtils, PerspectiveCamera, Matrix4, Vector3 } from 'three'
 import { impactCameraOffset, battleFramingTargets } from './cartoon-style.mjs'
+import { blinkCameraLane } from './gpu-performance.mjs'
 
 export const laneWidth = 2.15
 export const depthScale = 48
@@ -53,7 +54,7 @@ export function createBattleView() {
     const locked = next?.enemies.some(enemy => enemy.fixed && !enemy.dead)
     const easing = fresh ? 1 : 1 - Math.exp(-dt * 5)
     // 战斗坐标已平滑换道，同步跟随可避免角色到达后又被镜头拉回。
-    const follow = ((next?.x ?? worldLaneCenter())-worldLaneCenter()) * 0.16
+    const follow = ((next?blinkCameraLane(next,time):worldLaneCenter())-worldLaneCenter()) * 0.16
     const aspect = w / h
     battleFramingTargets(next?.team ?? 1, aspect, locked, framing)
     spread = MathUtils.lerp(spread, framing.spread, easing)

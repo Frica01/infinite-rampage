@@ -307,5 +307,5 @@ export function createBattleEffects(scene, adapters) {
       }
     }
   }
-  return { update, get playerTrailCount(){return bolts.count},get hostileCoreCount(){return hostileCores.count},get gateCount(){return portals.count},get gateShardCount(){return gateShards.count},get deathFragmentCount(){return deathPlates.count+deathRocks.count+deathDrops.count}, get count() { return owned.reduce((total, item) => total + item.count, 0) } }
+  return { update, get playerTrailCount(){return bolts.count},get hostileCoreCount(){return hostileCores.count},get gateCount(){return portals.count},get warningCount(){return warning.count},get gateShardCount(){return gateShards.count},get deathFragmentCount(){return deathPlates.count+deathRocks.count+deathDrops.count}, get count() { return owned.reduce((total, item) => total + item.count, 0) } }
 }

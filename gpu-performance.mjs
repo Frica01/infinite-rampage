@@ -1,10 +1,17 @@
 // Presentation only: no synchronous GPU waits and no simulation dependencies.
 export function farLodEligible(e,quality,wasFar,enemyCount){
- if(e.dead||e.boss||e.nest||e.rangedCast||e.cast||e.impact||e.shield>0||e.elite||e.mutation||e.rareHunt||e.kind>=9||['windup','dash','armed'].includes(e.melee?.state))return false
- if(quality==='high'&&enemyCount<65||quality==='medium'&&enemyCount<45)return false
+ if(e.dead||e.boss||e.nest||e.rangedCast||e.cast||e.impact||e.blinkCast||e.extremeVanguard||e.shield>0||e.elite||e.mutation||e.rareHunt||e.kind>=9||['windup','dash','armed'].includes(e.melee?.state))return false
+ if(quality==='high'&&enemyCount<(wasFar?55:65)||quality==='medium'&&enemyCount<(wasFar?35:45))return false
  const enter=quality==='high'?1.28:quality==='medium'?1.17:1.08
  const exit=quality==='high'?1.16:quality==='medium'?1.05:.99
  return e.z>=(wasFar?exit:enter)
+}
+// Only camera offset eases; the hero model and collision remain at the real blink destination.
+export function blinkCameraLane(state,time){
+ const x=state?.x??0,fx=state?.playerBlinkFX;
+ if(!fx||!Number.isFinite(time-fx.at)||time<fx.at||time-fx.at>=.16)return x;
+ const q=Math.max(0,Math.min(1,(time-fx.at)/.16)),ease=q*q*(3-2*q);
+ return x+(fx.from-fx.to)*(1-ease);
 }
 export function adaptiveQuality(selected,pressure){
  return pressure<.83?'low':selected==='high'&&pressure<.95?'medium':selected

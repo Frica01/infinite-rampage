@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
-import { farLodEligible, adaptiveQuality, nextRenderPressure, createGpuTimer } from '../gpu-performance.mjs'
+import { farLodEligible, adaptiveQuality, nextRenderPressure, createGpuTimer, blinkCameraLane } from '../gpu-performance.mjs'
 const e={kind:0,z:1.3}
 assert(!farLodEligible(e,'high',false,12));assert(farLodEligible(e,'high',false,80))
 assert(!farLodEligible({...e,z:1.2},'high',false,80));assert(farLodEligible({...e,z:1.2},'high',true,80))
 assert(!farLodEligible({...e,z:1.1},'high',true,80))
-assert(farLodEligible({...e,z:1.18},'medium',false,45));assert(farLodEligible({...e,z:1.08},'low',false,1))
+assert(farLodEligible({...e,z:1.18},'medium',false,45));
+assert(!farLodEligible(e,'high',false,64));assert(farLodEligible(e,'high',true,55));assert(!farLodEligible(e,'high',true,54));
+assert(!farLodEligible(e,'medium',false,44));assert(farLodEligible(e,'medium',true,35));assert(!farLodEligible(e,'medium',true,34));
+for(const flag of [{blinkCast:{}},{extremeVanguard:true},{rareHunt:true},{cast:{}}])assert(!farLodEligible({...e,...flag},'low',true,180));
+const hero={x:2,playerBlinkFX:{from:0,to:2,at:10}};assert.equal(blinkCameraLane(hero,10),0);assert(Math.abs(blinkCameraLane(hero,10.08)-1)<1e-8);assert.equal(blinkCameraLane(hero,10.17),2);assert.equal(hero.x,2);assert.equal(blinkCameraLane({x:-1},10),-1);assert(farLodEligible({...e,z:1.08},'low',false,1))
 for(const flag of [{boss:true},{nest:true},{shield:1},{kind:10},{kind:12},{elite:true},{mutation:'巨型'},{melee:{state:'armed'}},{rangedCast:{}},{dead:true}])assert(!farLodEligible({...e,...flag},'low',true,180))
 assert.equal(adaptiveQuality('high',1),'high');assert.equal(adaptiveQuality('high',.88),'medium');assert.equal(adaptiveQuality('high',.76),'low')
 const good={average:16.7,budget:1000/60,longFrames:0,cpuMs:3,gpuMs:5}

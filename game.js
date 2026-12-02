@@ -992,12 +992,12 @@ function playerBlink(a,direction){
  sound('playerBlink',to,.04);announce(route>=0?'闪现 · '+blinkSpecials[route]:'空间闪现');refreshBlinkHUD(a);return true;
 }
 function refreshBlinkHUD(a){
- const panel=$('blinkControls'),visible=laneCount===4&&phase==='play'&&!!a;panel.hidden=!visible;if(!visible)return;
+ const panel=$('blinkControls'),visible=laneCount===4&&phase==='play'&&!!a;if(panel.hidden===visible)panel.hidden=!visible;if(!visible)return;
  const cd=Math.max(0,(a.playerBlinkReady??0)-a.t),route=blinkRoute(a),label=cd>0?'闪现 '+Math.ceil(cd)+'s':'闪现就绪',status=$('blinkStatus');
  if(status.textContent!==label)status.textContent=label;
  const title=route>=0?blinkSpecials[route]:'跨两轨 · 8秒冷却 · 无无敌';if(panel.title!==title)panel.title=title;
- panel.style.setProperty?.('--blink-accent',route>=0?buildRoutes[route].color:'#78e8ff');
- for(const [id,d] of [['blinkLeft',-1],['blinkRight',1]]){const button=$(id),target=laneClamp(laneNearest(a.x)+d*2);button.disabled=cd>0||Math.abs(target-a.x)<.15||Math.sign(target-a.x)!==d;}
+ const accent=route>=0?buildRoutes[route].color:'#78e8ff';if(panel.blinkAccent!==accent){panel.blinkAccent=accent;panel.style.setProperty?.('--blink-accent',accent)}
+ for(const [id,d] of [['blinkLeft',-1],['blinkRight',1]]){const button=$(id),target=laneClamp(laneNearest(a.x)+d*2);const disabled=cd>0||Math.abs(target-a.x)<.15||Math.sign(target-a.x)!==d;if(button.disabled!==disabled)button.disabled=disabled;}
 }
 function move(n){if(phase==='play')s.lane=laneClamp(s.lane+n)}
 function handleBattleKey(e){
@@ -1233,7 +1233,7 @@ function compactLive(items,keep,limit=Infinity){let write=0;for(let read=0;read<
 const enemyBins=battleLanes.map(()=>[]),hostileBins=battleLanes.map(()=>[]);
 function clearCollisionBins(){for(let i=0;i<laneCount;i++){enemyBins[i].length=0;hostileBins[i].length=0}}
 function depthLowerBound(items,z,old=false){let lo=0,hi=items.length;while(lo<hi){const mid=(lo+hi)>>>1;if((old?items[mid].oldZ:items[mid].z)<z)lo=mid+1;else hi=mid;}return lo;}
-function update(dt){syncArmy(s);s.t+=dt;if(s.blinkEffects)compactLive(s.blinkEffects,e=>s.t-e.at<e.duration);updateSupport(s);healArmy(s,dt);const dps=armyDps(s);if(phase==='play')sampleRoundGrowth(s,dps);s.peakTeam=Math.max(s.peakTeam||1,s.team);s.peakDps=Math.max(s.peakDps||0,dps);if(s.parasiteUntil>s.t)hurtArmy(s,s.maxHp*.025*dt);compactLive(s.defeated,e=>s.t-e.deathTime<1.65);let locked=s.enemies.some(e=>e.fixed&&!e.dead);s.heroRide=locked?s.enemies.some(e=>!e.dead&&e.fixed&&e.z<=.62):false;if(locked)s.lockedTime+=dt;updateWorld(s,dt,locked);updateBattleEvent(s,dt,locked);updateMysteryTrial(s,dt,locked);s.nestTimer-=locked?0:dt;if(s.nestTimer<=0){spawnNest();s.nestTimer=30}s.wave=Math.max(s.wave,s.mode==='campaign'?Math.min(campaignFinalWave,1+Math.floor((s.t-s.lockedTime+1e-8)/22)):1+Math.floor((s.t-s.lockedTime+1e-8)/22));advanceLane(s,dt);s.noticeTime-=dt;s.spawn-=dt;if(!s.gates.length)s.gate-=dt;s.fire-=dt;s.lootTimer-=locked?0:dt;if(s.lootTimer<=0){spawnLoot();s.lootTimer=13+Math.random()*5}
+function update(dt){syncArmy(s);s.t+=dt;if(s.blinkEffects)compactLive(s.blinkEffects,e=>s.t-e.at<e.duration);if(s.playerBlinkFX&&s.t-s.playerBlinkFX.at>=s.playerBlinkFX.duration)s.playerBlinkFX=null;updateSupport(s);healArmy(s,dt);const dps=armyDps(s);if(phase==='play')sampleRoundGrowth(s,dps);s.peakTeam=Math.max(s.peakTeam||1,s.team);s.peakDps=Math.max(s.peakDps||0,dps);if(s.parasiteUntil>s.t)hurtArmy(s,s.maxHp*.025*dt);compactLive(s.defeated,e=>s.t-e.deathTime<1.65);let locked=s.enemies.some(e=>e.fixed&&!e.dead);s.heroRide=locked?s.enemies.some(e=>!e.dead&&e.fixed&&e.z<=.62):false;if(locked)s.lockedTime+=dt;updateWorld(s,dt,locked);updateBattleEvent(s,dt,locked);updateMysteryTrial(s,dt,locked);s.nestTimer-=locked?0:dt;if(s.nestTimer<=0){spawnNest();s.nestTimer=30}s.wave=Math.max(s.wave,s.mode==='campaign'?Math.min(campaignFinalWave,1+Math.floor((s.t-s.lockedTime+1e-8)/22)):1+Math.floor((s.t-s.lockedTime+1e-8)/22));advanceLane(s,dt);s.noticeTime-=dt;s.spawn-=dt;if(!s.gates.length)s.gate-=dt;s.fire-=dt;s.lootTimer-=locked?0:dt;if(s.lootTimer<=0){spawnLoot();s.lootTimer=13+Math.random()*5}
 const d=campaignRhythm(s,difficulty(s.wave,Math.max(0,s.t-s.lockedTime)));
 if(!locked&&s.spawn<=0){
  const plan=spawnRhythm(s,d,dps),{count,batches,spacing}=plan;
@@ -1438,7 +1438,7 @@ let perfHistory=[],latestPerf=null;
 function resetFrameSamples(){perfClock=null;perfFrames=0;lastDrawAt=null;frameSamples=[];simSamples=[];drawSamples=[];simElapsed=0;renderElapsed=0}
 function perfSnapshot(now){
  const fallbackReason=renderFallbackReason(),stat=fallbackReason?null:renderer?.stats?.(), fps=Math.round(perfFrames*1000/Math.max(1,now-perfClock)),p95=framePercentile(frameSamples,.95),long=frameSamples.filter(ms=>ms>Math.max(25,1000/(graphics.fps||60)*1.5)).length;
- return {time:Math.round((s?.t??0)*10)/10,mode:s?.mode,stage:s?.campaignStage,wave:s?.wave,fps,p95:+p95.toFixed(2),long,simP95:+framePercentile(simSamples,.95).toFixed(2),drawP95:+framePercentile(drawSamples,.95).toFixed(2),engine:fallbackReason?'Canvas':(stat?.engine??'WebGL'),fallbackReason,quality:stat?.quality??graphics.preset,scale:stat?.scale??D,bufferWidth:stat?.bufferWidth??canvas.width,bufferHeight:stat?.bufferHeight??canvas.height,pressure:stat?.pressure??1,calls:stat?.calls??null,triangles:stat?.triangles??null,playerTrailCount:stat?.playerTrailCount??null,hostileCoreCount:stat?.hostileCoreCount??null,renderCpuMs:stat?.frameCpuMs??null,gpuMs:stat?.gpuMs??null,gpuTimerSupported:stat?.gpuTimerSupported??false,gpuSamples:stat?.gpuSamples??0,bufferResizes:stat?.bufferResizes??0,selectedQuality:stat?.selectedQuality??graphics.preset,farInstanced:stat?.farInstanced??0,farTriangles:stat?.farTriangles??null,farOriginalTriangles:stat?.farOriginalTriangles??null,visibleProps:stat?.visibleProps??null,weatherCount:stat?.weatherCount??0,weatherName:stat?.weatherName??null,animated:stat?.animated??null,pooledActors:stat?.pooledActors??null,geometries:stat?.geometries??null,textures:stat?.textures??null,bloom:stat?.bloom??false,shadows:stat?.shadows??false,enemies:s?.enemies.length??0,bullets:s?.bullets.length??0,hostile:s?.hostile.length??0};
+ return {time:Math.round((s?.t??0)*10)/10,mode:s?.mode,stage:s?.campaignStage,wave:s?.wave,fps,p95:+p95.toFixed(2),long,simP95:+framePercentile(simSamples,.95).toFixed(2),drawP95:+framePercentile(drawSamples,.95).toFixed(2),engine:fallbackReason?'Canvas':(stat?.engine??'WebGL'),fallbackReason,quality:stat?.quality??graphics.preset,scale:stat?.scale??D,bufferWidth:stat?.bufferWidth??canvas.width,bufferHeight:stat?.bufferHeight??canvas.height,pressure:stat?.pressure??1,calls:stat?.calls??null,triangles:stat?.triangles??null,playerTrailCount:stat?.playerTrailCount??null,hostileCoreCount:stat?.hostileCoreCount??null,gateCount:stat?.gateCount??null,warningCount:stat?.warningCount??null,activeActors:stat?.activeActors??null,farBatchCount:stat?.farBatchCount??null,cameraBlinkOffset:stat?.cameraBlinkOffset??0,laneCount,renderCpuMs:stat?.frameCpuMs??null,gpuMs:stat?.gpuMs??null,gpuTimerSupported:stat?.gpuTimerSupported??false,gpuSamples:stat?.gpuSamples??0,bufferResizes:stat?.bufferResizes??0,selectedQuality:stat?.selectedQuality??graphics.preset,farInstanced:stat?.farInstanced??0,farTriangles:stat?.farTriangles??null,farOriginalTriangles:stat?.farOriginalTriangles??null,visibleProps:stat?.visibleProps??null,weatherCount:stat?.weatherCount??0,weatherName:stat?.weatherName??null,animated:stat?.animated??null,pooledActors:stat?.pooledActors??null,geometries:stat?.geometries??null,textures:stat?.textures??null,bloom:stat?.bloom??false,shadows:stat?.shadows??false,enemies:s?.enemies.length??0,bullets:s?.bullets.length??0,hostile:s?.hostile.length??0};
 }
 function showPerformance(p){
  if(!p)return;
@@ -1447,9 +1447,9 @@ function showPerformance(p){
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine}${p.fallbackReason?' ('+p.fallbackReason+')':''} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''}${p.gpuMs!=null?' · GPU '+p.gpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.7.5',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.7.6',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download='rampage-v275-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const a=document.createElement('a');a.href=url;a.download='rampage-v276-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('perfExport').onclick=exportPerformance;
 function frame(now){
