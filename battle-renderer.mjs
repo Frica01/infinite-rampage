@@ -149,6 +149,7 @@ export function createBattleRenderer(canvas, adapters) {
   }
 
   function drawEnemy(enemy, playerLane, time, timing, dead = false, quality='medium') {
+    if(dead&&!enemy.boss&&!enemy.nest&&time-enemy.deathTime>=.58)return
     const { key, height: tall } = enemyAppearance(enemy)
     // Conservative culling on a bounding sphere, not the screen-space label position.
     battlePosition(actorBounds.center, enemy.lane, enemy.z, tall*.55)
@@ -183,7 +184,7 @@ export function createBattleRenderer(canvas, adapters) {
     battlePosition(actor.root.position, enemy.lane + actor.separation, visualDepth, hover)
     // 倒向远离镜头的方向：被击杀的怪物朝画面远端倒下，而不是朝镜头扑倒。
     if (dead) actor.root.position.y += Math.min(.09, age * .25) * tall * .12
-    actor.root.scale.setScalar(tall * (dead ? Math.max(.01, 1 - T.MathUtils.smoothstep(age, 1.30, 1.64)) : 1))
+    actor.root.scale.setScalar(tall * (dead ? (adapters.elasticDeath?.(age,enemy.boss||enemy.nest)??Math.max(.01,1-T.MathUtils.smoothstep(age,1.30,1.64))) : 1))
     if (!dead || actor.start) {
       const heading = enemy.nest ? 0 : enemyFacing(enemy.lane + actor.separation, winding || dashing ? enemy.melee.lane : playerLane, enemy.z)
       actor.yaw = actor.start ? heading : T.MathUtils.lerp(actor.yaw, heading, 1 - Math.exp(-timing.dt * 8))
@@ -216,7 +217,7 @@ export function createBattleRenderer(canvas, adapters) {
     chibiMotion(target,enemy.kind,gait.moving,gait.phase,charge,release,winding,Boolean(enemy.rangedCast),dead,enemy.boss,enemy.nest)
     if(!dead&&!enemy.boss&&!enemy.nest&&enemy.kind===10)target.lift+=.045*Math.sin(time*3+gait.seed*6)
     // Tiny visual compression, never override attack anticipation or move collision bounds.
-    if(!dead&&!attacking&&!dashing&&!enemy.nest){target.pitch+=reaction*(enemy.boss?.018:.055);target.squash-=reaction*(enemy.boss?.01:.035)}
+    if(!dead&&!attacking&&!dashing&&!enemy.nest){target.pitch+=reaction*(enemy.boss?.018:.055);const v=(adapters.elasticImpact?.(bodyAge,enemy.hitStrength??.5)??reaction)*(enemy.boss?.035:.17);target.squash=Math.max(.78,Math.min(1.19,target.squash-v));target.width=Math.max(.91,Math.min(1.13,target.width+v*.55))}
     const { position, rotation, scale } = actor.pose
     const poseDt=timing.dt
     rotation.x=T.MathUtils.damp(rotation.x,target.pitch,11,poseDt)
@@ -391,7 +392,7 @@ export function createBattleRenderer(canvas, adapters) {
       composer?.setPixelRatio(Math.min(scale, .9))
       composer?.setSize(w, h)
     }
-    const timing = view.update(state, time, w, h)
+    const timing = view.update(state, time, w, h, state?adapters.combatShake?.(state,time)??0:0)
     if (timing.fresh) resetRun()
     generation++
     viewProjection.multiplyMatrices(view.camera.projectionMatrix,view.camera.matrixWorldInverse)

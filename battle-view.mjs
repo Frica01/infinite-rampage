@@ -40,7 +40,7 @@ export function createBattleView() {
   let spread = 0, bossFraming = 0, shake = 0
   const framing = {}
 
-  function update(next, time, w, h) {
+  function update(next, time, w, h, heavyShake=0) {
     const fresh = state !== next || previousTime === undefined || time < previousTime
     const dt = fresh ? 0 : Math.min(0.12, time - previousTime)
     state = next
@@ -57,7 +57,7 @@ export function createBattleView() {
     bossFraming = MathUtils.lerp(bossFraming, framing.boss, easing)
     shake = fresh || !next ? 0 : impactCameraOffset(time - (next.lastImpact ?? -100), shake, dt)
     const portraitDistance = framing.portrait
-    camera.position.set(follow, 9.2 + spread + shake + portraitDistance * 0.65, 7.8 + spread + bossFraming + portraitDistance)
+    camera.position.set(follow, 9.2 + spread + shake + Math.max(-.026,Math.min(.026,heavyShake)) + portraitDistance * 0.65, 7.8 + spread + bossFraming + portraitDistance)
     target.set(follow, 0.5 + bossFraming * 0.6, -12.8 - bossFraming * 3)
     camera.lookAt(target)
     if(camera.aspect !== aspect){camera.aspect = aspect;camera.updateProjectionMatrix()}
