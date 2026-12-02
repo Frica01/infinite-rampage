@@ -467,7 +467,7 @@ export function createBattleRenderer(canvas, adapters) {
     projectEnemy(enemy) {
       const actor=actors.get(enemy),shape=enemyAppearance(enemy);
       const anchor=actor?view.project(actor.root.position.x/laneWidth,-actor.root.position.z/depthScale,actor.root.position.y+actor.root.scale.y*(actor.pose.scale.y+actor.pose.position.y)+.25):view.project(enemy.lane,enemy.z,shape.height+.25);
-      return {...anchor,bodyWidth:shape.horizontal,bodyHeight:shape.height,baseHeight:shape.baseHeight}
+      return {...anchor,bodyWidth:shape.horizontal,bodyHeight:shape.height,baseHeight:shape.baseHeight,modelKey:actor?.key??null}
     },
     stats: () => report,
     get lost() { return lost },
