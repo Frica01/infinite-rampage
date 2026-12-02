@@ -43,10 +43,22 @@ const policy=`(()=>{selected=ROLE;start('campaign',STAGE);const times={};let las
    }s.lane=Math.max(-1,Math.min(1,lane));}
   const g=s.gates[0];update(1/60);if(g?.used&&first===null)first=s.t;if(awaken===null&&s.buildPoints.some(p=>p>=2))awaken=s.t;if(full===null&&s.buildPoints.some(p=>p>=4))full=s.t;peak=Math.max(peak,s.peakDps||0);
  }
- return {stage:STAGE+1,role:ROLE,time:Math.round(s.t*10)/10,first:first&&Math.round(first*10)/10,awaken:awaken&&Math.round(awaken*10)/10,full:full&&Math.round(full*10)/10,win:!!s.won,wave:s.wave,kills:s.kills,defense:s.defense,peak:Math.round(peak)};})()`;
+ return {stage:STAGE+1,role:ROLE,time:Math.round(s.t*10)/10,first:first&&Math.round(first*10)/10,awaken:awaken&&Math.round(awaken*10)/10,full:full&&Math.round(full*10)/10,win:!!s.won,wave:s.wave,kills:s.kills,defense:s.defense,peak:Math.round(peak),fusionMask:s.fusionMask||0,firstFusion:Number.isFinite(s.firstFusionAt)?Math.round(s.firstFusionAt*10)/10:null};})()`;
 if(process.argv[2]){
  for(const dir of [process.argv[2],process.cwd()]){const rows=[];for(let stage=0;stage<8;stage++)for(let role=0;role<4;role++)rows.push(boot(dir,1000+stage*17+role)(policy.replaceAll('ROLE',role).replaceAll('STAGE',stage)));
- const summary={runs:rows.length,wins:rows.filter(r=>r.win).length,reachedBoss:rows.filter(r=>r.wave===5).length,awakenBy30:rows.filter(r=>r.awaken!==null&&r.awaken<=30).length,evolvedBy60:rows.filter(r=>r.full!==null&&r.full<=60).length,meanKills:Math.round(rows.reduce((n,r)=>n+r.kills,0)/rows.length*10)/10};
+ const summary={runs:rows.length,wins:rows.filter(r=>r.win).length,reachedBoss:rows.filter(r=>r.wave===5).length,awakenBy30:rows.filter(r=>r.awaken!==null&&r.awaken<=30).length,evolvedBy60:rows.filter(r=>r.full!==null&&r.full<=60).length,fused:rows.filter(r=>r.fusionMask).length,fusedBy60:rows.filter(r=>r.firstFusion!==null&&r.firstFusion<=60).length,meanKills:Math.round(rows.reduce((n,r)=>n+r.kills,0)/rows.length*10)/10};
  console.log('Bot '+path.basename(path.dirname(dir))+': '+JSON.stringify(summary));console.log(JSON.stringify(rows));
  assert(rows.every(r=>Number.isFinite(r.time)&&Number.isFinite(r.peak)));}
+}
+// Optional targeted recipe runs: prioritize ingredients and still take emergency heals.
+if(process.env.RAMPAGE_FUSION_POLICY==='1'){
+ const rows=[];
+ for(let recipe=0;recipe<4;recipe++)for(let role=0;role<4;role++){
+  const stage=role%2,script=policy.replace('let score=negative.has(id)?-100:riskGates.has(id)?-4:rareEvolutionGates.has(id)?1:2;',`let score=negative.has(id)?-100:riskGates.has(id)?-4:rareEvolutionGates.has(id)?1:2;const pair=fusionRecipes[${recipe}].routes;`)
+   .replace('if(r===5&&p===1)score+=2;',`if(r===5&&p===1)score+=2;if(pair.includes(r)&&!fusionActive(s,${recipe})&&p<4){const other=pair.find(x=>x!==r),op=s.buildPoints[other]||0;score+=18+(p<2?3:op>=2?5:0)+(rareEvolutionGates.has(id)?5:0);if(fusionMaskFor(s,r,Math.min(4,p+(rareEvolutionGates.has(id)?2:1)))&(1<<${recipe}))score+=20;}if(name.includes('回复')&&s.hp<s.maxHp*.28)score+=100;`);
+  rows.push({...boot(process.cwd(),3000+recipe*101+role)(script.replaceAll('ROLE',role).replaceAll('STAGE',stage)),recipe});
+ }
+ console.log('Targeted recipe policy (two early stages, four heroes, 16 runs): '+JSON.stringify(rows));
+ for(let i=0;i<4;i++){const subset=rows.filter(r=>r.recipe===i);console.log('Recipe '+i+': '+JSON.stringify({runs:subset.length,achieved:subset.filter(r=>r.fusionMask&(1<<i)).length,wins:subset.filter(r=>r.win).length}));}
+ assert(rows.every(r=>Number.isFinite(r.time)&&Number.isFinite(r.peak)));
 }
