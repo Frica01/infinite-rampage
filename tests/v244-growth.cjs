@@ -32,7 +32,7 @@ assert(run('s.loot.length===2&&s.lootTimer===15.5&&s.loot.every(o=>!o.trap)'));
 run('Math.random=()=>.99;spawnLoot();spawnLoot();spawnLoot(true)');
 assert.equal(run('s.loot.slice(-3).map(o=>Number(o.trap)).join()'),'1,0,0');
 console.log('PASS: existing 13-18s cadence, no consecutive traps, positive event loot unchanged');
-const source=fs.readFileSync('battle-models.mjs','utf8'),start=source.indexOf('const qualityMaterials='),end=source.indexOf('export function preloadBattleModels()',start);
+const source=fs.readFileSync('battle-models.mjs','utf8'),start=source.indexOf('const qualityMaterials='),end=source.length;
 assert(start>=0&&end>start);
 class Color{constructor(v){this.value=v}lerp(t){this.value=t.value;return this}copy(t){this.value=t.value;return this}}
 const m=vm.createContext({Color});

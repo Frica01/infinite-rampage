@@ -345,6 +345,10 @@ export function setWeapon(actor, index, recoil, alternate, pose) {
 }
 
 
+export function preloadBattleModels() {
+  preload(...requiredBattleModels, 'StreetLights', 'TrafficBarrier_1', 'Container_Green', 'WaterTower')
+}
+
 // Shared finite quality palette: never mutate source GLB materials or per-frame clone.
 // Weak keys retain at most four variants per source material. Hero/support can share safely.
 const qualityMaterials=new WeakMap(),qualityOriginals=new WeakMap();
@@ -371,6 +375,3 @@ export function applyWeaponQuality(actor,quality){
  });
 }
 
-export function preloadBattleModels() {
-  preload(...requiredBattleModels, 'StreetLights', 'TrafficBarrier_1', 'Container_Green', 'WaterTower')
-}
