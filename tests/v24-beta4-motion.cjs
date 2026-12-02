@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const els={},el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
+const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem:()=>null,setItem(){}},Math,console});
+for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c);const run=x=>vm.runInContext(x,c);
+run('start("endless");s.spawn=s.gate=s.nestTimer=s.lootTimer=999;s.timers.fill(999);s.weapon=3;s.timers[0]=0;update(.01)');
+assert(run('visualShot(s,0,3).serial===1&&!combatPose(1,3,visualShot(s,0,3),s.t,2.4,0).left'));
+run('s.timers[0]=0;update(.01)');assert(run('visualShot(s,0,3).serial===2&&combatPose(1,3,visualShot(s,0,3),s.t,2.4,0).left'));
+run('s.bullets.length=0;for(let i=0;i<350;i++)s.bullets.push({lane:0,z:.07,speed:0,damage:1,weapon:3,pierce:1,hit:new Set()});s.timers[0]=0;update(.01)');assert(run('s.lastFire[0]===s.t&&visualShot(s,0,3).serial===2&&visualShot(s,0,3).at<s.t'));
+assert(run('visualShot(s,0,2)===null'));run('s.bullets.length=0;s.weapon=2;s.timers[0]=0;update(.01)');assert(run('visualShot(s,0,2).serial===1&&visualShot(s,0,3)===null'));
+run('start("endless")');assert(run('visualShot(s,0,0)===null'));console.log('PASS: accepted volleys only, deterministic dual-gun side, full bullet cap, equipment switch and new-run isolation');
+const pose=(role,weapon,age,forward=2.4,lateral=0,traveling=false,vehicle=false)=>run(`combatPose(${role},${weapon},{at:0,serial:2},${age},${forward},${lateral},${traveling},${vehicle})`);
+for(let r=0;r<5;r++)for(let w=0;w<9;w++)for(const age of [-1,0,.033,.1,.3])for(const lateral of [-50,0,50]){const p=pose(r,w,age,2.4,lateral);assert(Object.values(p).every(v=>typeof v==='boolean'||Number.isFinite(v)));assert(Math.abs(p.roll)<=.145&&p.kick<=.051&&p.flash>=0&&p.flash<=1);assert(p.staff?p.recoil===0:p.cast===0);}
+assert(pose(0,0,.3).rate>pose(3,0,.3).rate);assert(pose(3,0,.3).bob<pose(0,0,.3).bob);assert(pose(1,0,0).kick<pose(1,4,0).kick);assert(pose(2,6,.1).cast>0&&pose(2,6,.23).cast===0);assert(pose(0,0,0,0,0,true).flash===0);assert(pose(0,0,.3,0,0).bob===0);assert(pose(0,0,.3,0,-3).roll<0&&pose(0,0,.3,0,3).roll>0);
+console.log('PASS: 675 bounded motion samples, role gait distinction, staff cast decay, heavy/light recoil, idle and travel suppression');
+// Minimal quaternion/vector implementation for actual mounting code, with two different animated hand orientations.
+class Q{constructor(x=0,y=0,z=0,w=1){this.set(x,y,z,w)}set(x,y,z,w){Object.assign(this,{x,y,z,w});return this}copy(q){return this.set(q.x,q.y,q.z,q.w)}multiplyQuaternions(a,b){const {x,y,z,w}=a,{x:X,y:Y,z:Z,w:W}=b;return this.set(w*X+x*W+y*Z-z*Y,w*Y-x*Z+y*W+z*X,w*Z+x*Y-y*X+z*W,w*W-x*X-y*Y-z*Z)}premultiply(a){return this.multiplyQuaternions(a,this)}invert(){return this.set(-this.x,-this.y,-this.z,this.w)}setFromAxisAngle(a,t){return this.set(a.x*Math.sin(t/2),a.y*Math.sin(t/2),a.z*Math.sin(t/2),Math.cos(t/2))}}
+class V{constructor(x=0,y=0,z=0){this.set(x,y,z)}set(x,y,z){Object.assign(this,{x,y,z});return this}applyQuaternion(q){const r=new Q().multiplyQuaternions(q,new Q(this.x,this.y,this.z,0));r.multiplyQuaternions(r,new Q(-q.x,-q.y,-q.z,q.w));return this.set(r.x,r.y,r.z)}addScaledVector(v,k){return this.set(this.x+v.x*k,this.y+v.y*k,this.z+v.z*k)}}
+const q1=new Q().setFromAxisAngle(new V(0,1,0),.8),q2=new Q().setFromAxisAngle(new V(1,0,0),-.7);
+const gun=q=>({position:new V(),quaternion:new Q(),parent:{getWorldQuaternion(out){return out.copy(q)}}});const primary=gun(q1),secondary=gun(q2);
+const mount=vm.createContext({aimWorld:new Q(),aimLocal:new Q(),recoilAxis:new V(),fireForward:new Q(0,1,0,0),barrelPitchAxis:new V(1,0,0),firearmModels:new Set([0,3,4,5,8]),actor:{weaponIndex:3,weapon:primary,secondWeapon:secondary}});
+const src=fs.readFileSync('battle-models.mjs','utf8');vm.runInContext(src.slice(src.indexOf('function aimMountedWeapon'),src.indexOf('export function preloadBattleModels')).replace('export function setWeapon','function setWeapon')+';this.setWeapon=setWeapon;',mount);
+const worldDirection=(weapon,hand)=>new V(0,0,1).applyQuaternion(new Q().multiplyQuaternions(hand,weapon.quaternion));
+const offset=(weapon,x)=>Math.hypot(weapon.position.x-x,weapon.position.y-.078,weapon.position.z+.045);
+for(const left of [false,true]){mount.setWeapon(mount.actor,3,1,left,{kick:.04,staff:false});assert(Math.abs(offset(primary,.046)-(left?0:.04))<1e-8);assert(Math.abs(offset(secondary,-.046)-(left?.04:0))<1e-8);assert(worldDirection(primary,q1).z<-.98&&worldDirection(secondary,q2).z<-.98)}
+mount.actor.weaponIndex=6;mount.actor.secondWeapon=null;mount.setWeapon(mount.actor,6,0,false,{staff:true,cast:1,kick:0});let d=worldDirection(primary,q1);assert(d.y>.7&&d.z<-.6&&offset(primary,.046)<1e-10);mount.setWeapon(mount.actor,6,0,false,{staff:true,cast:0,kick:0});assert(worldDirection(primary,q1).y<d.y);
+console.log('PASS: actual mount function against rotated hand quaternions, independent dual recoil, forward barrel and raised staff, no accumulated offset');

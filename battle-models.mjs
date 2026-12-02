@@ -60,7 +60,7 @@ const weaponModels = ['Pistol', 'weapon1', 'weapon2', 'Pistol', 'Shotgun', 'Rifl
 const firearmModels = new Set([0, 3, 4, 5, 8])
 const fireForward = new Quaternion(0, 1, 0, 0)
 const barrelPitchAxis = new Vector3(1, 0, 0)
-const aimWorld = new Quaternion(), aimLocal = new Quaternion()
+const aimWorld = new Quaternion(), aimLocal = new Quaternion(), recoilAxis = new Vector3()
 const clipNames = {
   idle: ['Idle', 'Flying_Idle'],
   run: ['Run', 'Fast_Flying', 'Walk'],
@@ -191,7 +191,7 @@ export function createModelActor(key, animated = true) {
     model.traverse(node => { if (node.isSkinnedMesh) node.skeleton.dispose() })
     root.removeFromParent()
   }
-  return { root, pose, model, key, color, animate, shadows, reset, dispose, animated: Boolean(mixer), weapon: null, weaponIndex: -1 }
+  return { root, pose, model, key, color, animate, shadows, reset, dispose, animated: Boolean(mixer), hasDeath:Boolean(mixer&&asset.animations.some(a=>a.name==='Death')), weapon: null, weaponIndex: -1 }
 }
 
 // Low-quality far-field fallback: bake two poses of the ORIGINAL asset, then instance them.
@@ -281,7 +281,18 @@ export function enemyAppearance(enemy) {
   return { key, height: enemy.nest ? 1.35 : height }
 }
 
-export function setWeapon(actor, index, recoil, alternate) {
+// Resolve world-facing aim into the animated hand's local coordinates. No per-frame allocation.
+function aimMountedWeapon(weapon,active,recoil,pose){
+  if(!weapon)return;
+  const pulse=active?recoil:0;
+  const angle=pose?.staff?-.55-pose.cast*.28:pose?.kick!==undefined?.10-pulse*.14:.23*(1-pulse);
+  aimWorld.setFromAxisAngle(barrelPitchAxis,angle).premultiply(fireForward);
+  weapon.parent.getWorldQuaternion(aimLocal).invert();
+  weapon.quaternion.multiplyQuaternions(aimLocal,aimWorld);
+  if(pose&&active&&pose.kick>0)weapon.position.addScaledVector(recoilAxis.set(0,0,1).applyQuaternion(weapon.quaternion),-pose.kick);
+}
+
+export function setWeapon(actor, index, recoil, alternate, pose) {
   if (actor.weaponIndex !== index) {
     const primary = battleAssets.staticModel(weaponModels[index] ?? weaponModels[0])
     const left = actor.model.getObjectByName('Middle1L')
@@ -311,18 +322,11 @@ export function setWeapon(actor, index, recoil, alternate) {
       left.add(actor.secondWeapon)
     } else actor.secondWeapon = null
   }
-  if (actor.weapon) actor.weapon.position.set(.046, .078, -.045 + (alternate ? 0 : recoil * .035))
-  if (actor.secondWeapon) actor.secondWeapon.position.set(-.046, .078, -.045 + (alternate ? recoil * .035 : 0))
-  if (firearmModels.has(actor.weaponIndex)) {
-    // 手部动作会带着枪移动，枪管朝向由射击方向决定。
-    aimWorld.setFromAxisAngle(barrelPitchAxis, .23 * (1 - recoil)).premultiply(fireForward)
-    const weapon = actor.weapon
-    weapon.parent.getWorldQuaternion(aimLocal).invert()
-    weapon.quaternion.multiplyQuaternions(aimLocal, aimWorld)
-    if (actor.secondWeapon) {
-      actor.secondWeapon.parent.getWorldQuaternion(aimLocal).invert()
-      actor.secondWeapon.quaternion.multiplyQuaternions(aimLocal, aimWorld)
-    }
+  if (actor.weapon) actor.weapon.position.set(.046, .078, -.045 + (pose ? 0 : !actor.secondWeapon||!alternate ? recoil * .035 : 0))
+  if (actor.secondWeapon) actor.secondWeapon.position.set(-.046, .078, -.045 + (!pose&&alternate ? recoil * .035 : 0))
+  if (firearmModels.has(actor.weaponIndex) || pose?.staff) {
+    aimMountedWeapon(actor.weapon,!actor.secondWeapon||!alternate,recoil,pose);
+    aimMountedWeapon(actor.secondWeapon,alternate,recoil,pose);
   }
 }
 

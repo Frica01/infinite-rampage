@@ -81,6 +81,7 @@ export function createBattleRenderer(canvas, adapters) {
       actor.separation = 0
       actor.poseTarget ??= {}
       actor.lastMotion=undefined
+      actor.squadPhase=0
       actor.exitX=actor.exitZ=undefined
     }
     actor.seen = generation
@@ -173,7 +174,7 @@ export function createBattleRenderer(canvas, adapters) {
       actor.nextHitReaction = time + .7
     }
     const stopped = enemy.nest || (enemy.boss && enemy.z <= (enemy.fixed ? .521 : .231))
-    const motion = dead ? 'death' : dashing ? 'run' : (enemy.rangedCast || winding) ? 'idle' : attacking ? 'attack' : time < actor.hitAnimationUntil ? 'hit'
+    const motion = dead ? (actor.hasDeath?'death':'idle') : dashing ? 'run' : (enemy.rangedCast || winding) ? 'idle' : attacking ? 'attack' : time < actor.hitAnimationUntil ? 'hit'
       : stopped || !gait.moving ? 'idle' : enemy.kind === 6 ? 'crawl' : fast ? 'run' : 'walk'
     actor.recoilDepth = T.MathUtils.damp(actor.recoilDepth, dead ? 0 : Math.max(0, reaction) * (enemy.boss ? .0018 : .0045), 18, timing.dt)
     const visualDepth = enemy.z + actor.recoilDepth
@@ -188,7 +189,7 @@ export function createBattleRenderer(canvas, adapters) {
       actor.yaw = actor.start ? heading : T.MathUtils.lerp(actor.yaw, heading, 1 - Math.exp(-timing.dt * 8))
     }
     // 没有死亡骨骼动作的怪物向后仰倒（远离镜头），不要朝镜头正面扑倒。
-    actor.root.rotation.set(dead && !actor.animated ? -Math.min(Math.PI / 2, age * 4) : dead ? 0 : -reaction * (enemy.boss ? .035 : .10), actor.yaw, 0)
+    actor.root.rotation.set(dead && !actor.hasDeath ? -Math.min(Math.PI / 2, age * 4) : dead || attacking || dashing ? 0 : -reaction * (enemy.boss ? .035 : .10), actor.yaw, 0)
     let color = enemy.themeColor || '#ffffff'
     if (enemy.combatPhase >= 3) color = enemy.variant === 1 ? '#87d9ff' : '#ff9578'
     if (enemy.slow > 0) color = '#a0e2ff'
@@ -211,6 +212,8 @@ export function createBattleRenderer(canvas, adapters) {
     const charge = cast ? 1-Math.max(0,cast.left/cast.total) : 0
     const release = !dead && (enemy.kind===3||enemy.kind===6) ? Math.max(0,1-(time-(enemy.lastAttack??-100))/.25) : 0
     const target=bodyPoseTargets(motion,actor.phase,charge,release,dashing,dead,actor.poseTarget)
+    // Tiny visual compression, never override attack anticipation or move collision bounds.
+    if(!dead&&!attacking&&!dashing&&!enemy.nest){target.pitch+=reaction*(enemy.boss?.018:.055);target.squash-=reaction*(enemy.boss?.01:.035)}
     const { position, rotation, scale } = actor.pose
     const poseDt=timing.dt
     rotation.x=T.MathUtils.damp(rotation.x,target.pitch,11,poseDt)
@@ -240,7 +243,6 @@ export function createBattleRenderer(canvas, adapters) {
     const forwardSpeed = !timing.fresh && timing.dt > 0 ? Math.max(0, advance / timing.dt) : 0
     const lateralVelocity = Number.isFinite(state.laneVelocity) ? state.laneVelocity*laneWidth : !timing.fresh && timing.dt > 0 ? sideways/timing.dt : 0
     const lateralSpeed = Math.abs(lateralVelocity)
-    const marching = forwardSpeed > .08
     const roster=squadVisuals.update(state,time)
     const display=[{id:slots[0],type:state.heroRide?4:0,phase:'active'},
       ...roster.active.map(e=>({id:e,type:e.type,phase:'active'})),
@@ -279,44 +281,50 @@ export function createBattleRenderer(canvas, adapters) {
       actor.offsetX = T.MathUtils.lerp(actor.offsetX, x, ease)
       actor.offsetZ = T.MathUtils.lerp(actor.offsetZ, z, ease)
       battlePosition(actor.root.position, state.x + actor.offsetX / laneWidth, actor.offsetZ)
-      const fireAge = time - (state.lastFire?.[isHero ? 0 : type] ?? -100)
-      const recoil = !traveling && fireAge >= 0 ? Math.pow(Math.max(0, 1-fireAge/(vehicle ? .24 : .13)), 2) : 0
+      const equipped=adapters.units[type]?.weapon ?? state.weapon
+      const shot=adapters.visualShot(state,isHero?0:type,isHero?state.weapon:equipped)
+      const pose=adapters.combatPose(isHero?state.role:4,equipped,shot,time,forwardSpeed,lateralVelocity,traveling,vehicle,actor.combatPose??={})
+      const recoil=pose.recoil
       // Lean with physical lateral velocity, not target distance: no abrupt lean on input or reversal.
       const turn=T.MathUtils.clamp(lateralVelocity/8,-1,1)
       const heading = -turn * .20
       const gait=squadGait(forwardSpeed,lateralSpeed,!actor.start&&actor.squadStrafing,actor.squadGait??={})
       actor.squadStrafing=gait.strafing
       actor.squadRate=actor.start?gait.rate:T.MathUtils.damp(actor.squadRate,gait.rate,12,timing.dt)
-      const targetRoll=turn*(vehicle?.035:.13)
+      const targetRoll=pose.roll
       actor.squadRoll=actor.start?targetRoll:T.MathUtils.damp(actor.squadRoll,targetRoll,15,timing.dt)
       const targetYaw=Math.PI+heading+(traveling?item.id.side*(item.phase==='leaving'?-1.8:.48):0)
       actor.squadYaw=actor.start?targetYaw:T.MathUtils.damp(actor.squadYaw,targetYaw,10,timing.dt)
-      actor.root.rotation.set(-recoil * (vehicle ? .10 : .045) + (!vehicle && (marching||traveling) ? .055 : 0), actor.squadYaw, actor.squadRoll)
+      actor.squadPitch=actor.start?pose.pitch:T.MathUtils.damp(actor.squadPitch,pose.pitch,22,timing.dt)
+      actor.root.rotation.set(actor.squadPitch, actor.squadYaw, actor.squadRoll)
+      // Integrated visual stride; no time*speed jump on lane reversal. Keep offset small.
+      actor.squadPhase=(actor.squadPhase+timing.dt*actor.squadRate*pose.rate)%1
+      actor.pose.position.y=T.MathUtils.damp(actor.pose.position.y,pose.bob*Math.abs(Math.sin(actor.squadPhase*Math.PI*2)),16,timing.dt)
       actor.root.scale.setScalar((isHero ? 1.68 : tank ? (evolved ? 1.60 : 1.25) : type === 5 ? (evolved ? 2.65 : 1.98) : 1.46) * (vehicle && isHero ? 1.12 : 1))
       actor.color((isHero && skinTints[state.skin]) || (evolved ? '#ffdc93' : squadTints[type]), isHero ? .10 : 0)
-      const weapon = adapters.units[type]?.weapon ?? state.weapon
       // 每个兵种独立使用实际装备；不能被其他单位的旧弹道改变。
-      const equipped = weapon
       if (!vehicle && (!actor.start || actor.weaponIndex == null) && actor.weaponIndex !== equipped) setWeapon(actor, equipped, 0, true)
       if (actor.start || timing.dt > 0) {
         const motion = traveling ? (vehicle ? 'run' : 'armed') : vehicle ? (type === 5 && recoil > .4 ? 'attack' : isHero ? 'armed' : 'run')
-          : gait.motion
-        actor.animate(motion, timing.dt, traveling ? 1.2 : vehicle ? .96 : actor.squadRate, actor.start ? (i * .271) % 1 : 0)
+          : pose.staff&&gait.marching?'armedWalk':gait.motion
+        actor.animate(motion, timing.dt, traveling ? 1.2 : vehicle ? .96 : actor.squadRate*pose.rate, actor.start ? (i * .271) % 1 : 0)
       }
-      if (!vehicle) setWeapon(actor, equipped, recoil, Math.floor(time * 13) % 2 === 0)
+      if (!vehicle) setWeapon(actor, equipped, recoil, pose.left, pose)
       actor.start = false
     }
-    const flash = Math.max(0, 1 - (time - (state.lastFire?.[0] ?? -100)) / .095)
     const hero = actors.get(slots[0])
+    const flash=hero?.combatPose?.flash??0
     lights.intensity = 0
     if (flash > 0 && hero?.seen === generation) {
-      const gun = Math.floor(time * 13) % 2 === 0 ? hero.secondWeapon ?? hero.weapon : hero.weapon
-      if (gun) {
+      const gun = hero.combatPose.left ? hero.secondWeapon ?? hero.weapon : hero.weapon
+      if (gun && !state.heroRide && hero.weaponIndex===state.weapon) {
         gun.localToWorld(lights.position.copy(hero.muzzleLocal))
-        lights.intensity = flash * 6
+        lights.color.set(({2:"#d4a2ff",6:"#8ee5ff",7:"#bfadff"})[state.weapon]??"#ffc886")
+        lights.intensity = flash * 4.5
       } else if (state.heroRide) {
         hero.root.localToWorld(lights.position.set(0, .81, .88))
-        lights.intensity = flash * 6
+        lights.color.set("#ffc886")
+        lights.intensity = flash * 4.5
       }
     }
   }

@@ -1,3 +1,34 @@
+// Presentation-only records: one bounded record per firing group, held weakly by run.
+// A full projectile buffer must not produce an imaginary recoil or muzzle flash.
+const visualShots = new WeakMap();
+function recordVisualShot(state, unit, weapon){
+ let groups=visualShots.get(state);if(!groups)visualShots.set(state,groups=[]);
+ let shot=groups[unit];if(!shot)groups[unit]=shot={at:-Infinity,weapon:-1,serial:0};
+ shot.serial=shot.weapon===weapon?shot.serial+1:1;shot.weapon=weapon;shot.at=state.t;
+}
+function visualShot(state, unit, weapon){const shot=visualShots.get(state)?.[unit];return shot?.weapon===weapon?shot:null}
+const heroMotionProfiles=[
+ {lean:.075,roll:.145,rate:1.08,bob:.021,kick:.90}, // agile hacker
+ {lean:.038,roll:.095,rate:1.00,bob:.013,kick:1.00}, // controlled agent
+ {lean:.018,roll:.105,rate:.91,bob:.017,kick:.75}, // upright cultivator
+ {lean:.095,roll:.072,rate:.86,bob:.009,kick:1.12}, // heavy mech
+ {lean:.055,roll:.13,rate:1,bob:.014,kick:1} // support
+];
+function combatPose(role,weapon,shot,time,forward,lateral,traveling=false,vehicle=false,out={}){
+ const profile=heroMotionProfiles[role]??heroMotionProfiles[4];
+ const staff=!vehicle&&(weapon===2||weapon===6||weapon===7),heavy=vehicle||weapon===4||weapon===5||weapon===8;
+ const age=shot?time-shot.at:Infinity,duration=vehicle?.24:staff?.22:weapon===5?.085:heavy?.19:.13;
+ const pulse=(!traveling&&age>=0&&age<duration)?(1-age/duration)**2:0;
+ const turn=Math.max(-1,Math.min(1,lateral/8)),moving=forward>.08||Math.abs(lateral)>.85||traveling;
+ out.staff=staff;out.recoil=staff?0:pulse;out.cast=staff?pulse:0;out.left=weapon===3&&!!shot&&shot.serial%2===0;
+ out.flash=(!traveling&&age>=0&&age<.095)?1-age/.095:0;
+ out.kick=out.recoil*(heavy?.045:.025)*profile.kick;
+ out.pitch=(vehicle?0:moving?profile.lean:0)-out.recoil*(vehicle?.10:heavy?.065:.038)*profile.kick-out.cast*.035;
+ out.roll=turn*(vehicle?.035:profile.roll);out.rate=vehicle?1:profile.rate;
+ out.bob=vehicle||!moving?0:profile.bob;out.turn=turn;
+ return out;
+}
+
 /* Screen-space holographic effects. No external assets or per-frame particle allocation. */
 // Short labels preserve both magnitude and effect; color never carries meaning alone.
 function gateLabel(name){
