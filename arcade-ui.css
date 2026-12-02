@@ -1,0 +1,124 @@
+
+/* V2.4.6: arcade identity — one scoped layer, preserve all legacy controls. */
+:root{--arc-ink:#f3f4e8;--arc-muted:#b9cbd8;--arc-mint:#91e5bf;--arc-gold:#ffd28a;--arc-violet:#c6a6f5;--arc-edge:#92b8c649;--arc-panel:#162b3b}
+body{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.uiIcon{width:20px;height:20px;flex:0 0 auto;vertical-align:middle;display:inline-block}
+.srOnly{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;border:0!important}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #ffdc91;outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.55}
+#menu{width:min(900px,94vw);max-height:calc(100dvh - 24px);padding:clamp(16px,2.8vw,28px);border-radius:24px;background:radial-gradient(ellipse at 10% 0%,#34506099,transparent 45%),linear-gradient(155deg,#1c3244f7,#101f31fc 75%);border:1px solid var(--arc-edge);box-shadow:0 22px 80px #060f1bbb;scrollbar-width:thin}
+#menu .lobbyHeader{position:relative;gap:12px;padding-bottom:13px;border-bottom:1px solid var(--arc-edge);margin-bottom:14px}
+#menu .lobbyHeader h1{font-size:clamp(40px,6vw,65px);line-height:1.05;font-weight:950;color:var(--arc-ink);letter-spacing:-.06em;text-shadow:0 3px 0 #0b1828}
+#menu .lobbyHeader h1 span{color:var(--arc-mint);text-shadow:0 3px 0 #366759}
+#menu .eyebrow{font-size:10px;color:var(--arc-gold);letter-spacing:.16em;font-weight:750}
+#menu .lobbyHeader p{color:var(--arc-muted);margin-top:7px;letter-spacing:.08em}
+#menu .lobbyTag{display:flex;align-items:center;gap:10px;border:0;padding:0;color:var(--arc-gold);font-weight:750;letter-spacing:.04em}
+.brandMark{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:#254d4c;border:1px solid #8cd4b47a;color:var(--arc-mint);font-size:31px;font-weight:850}
+#menu .lobbyTag small{font-size:10px;color:var(--arc-muted);margin:3px 0 0}
+#menu .lobbyGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+#menu .lobbyOptions{min-width:0}
+#menu h3{color:#d9e8e9;font-size:13px;font-weight:800;letter-spacing:.04em;margin:10px 0 8px}
+#menu .sectionNo{color:var(--arc-mint);font-weight:850;letter-spacing:.06em}
+#characters{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#characters button{position:relative;display:grid;grid-template-rows:auto auto auto;justify-items:center;gap:2px;min-width:0;min-height:96px;padding:5px 2px 7px;text-align:center;background:linear-gradient(145deg,#294253,#162d3e);border:1px solid var(--arc-edge);border-radius:12px;box-shadow:none;line-height:1.2;color:var(--arc-ink);font-size:12px;overflow:hidden}
+#characters button img{display:block;width:100%;height:62px;object-fit:contain;filter:drop-shadow(0 3px 3px #0005)}
+#characters button small{color:#b7cbd7;margin:0;font-size:10px}
+#characters button.active{border-color:var(--hero-accent,#91e5bf);background:linear-gradient(145deg,#365563,#223e49);box-shadow:inset 0 -3px var(--hero-accent,#91e5bf)}
+#characters button.active small{color:var(--hero-accent,#91e5bf)}
+#roleInfo,#roleTalent,#roleRecommend{line-height:1.5;margin:7px 0 0;overflow-wrap:anywhere}
+#roleInfo{color:#e3eee9;font-weight:650}#roleTalent{color:#e6c795}#roleRecommend{color:#a9d8d1}
+#previewPanel{--hero-accent:#91e5bf;min-height:220px;isolation:isolate;border-radius:17px;border:1px solid var(--arc-edge);background:radial-gradient(ellipse at 50% 65%,#436879 0%,#263e53 42%,#13283a 80%);margin:0;display:flex;flex-direction:column;justify-content:flex-end}
+#previewPanel::before{content:"";position:absolute;inset:17% 17% 14%;border:1px solid #c6e7e52b;border-radius:50%;transform:scaleY(.65);pointer-events:none;z-index:-1}
+.heroPlate{position:absolute;left:12px;top:10px;z-index:2;pointer-events:none;display:grid;gap:3px;text-shadow:0 2px 6px #102133}
+.heroPlate span{font-size:10px;font-weight:700;letter-spacing:.09em;color:var(--hero-accent)}
+.heroPlate strong{font-size:18px;color:var(--arc-ink)}
+#heroPreview{height:186px;min-height:0}#previewStatus{padding:5px 10px 8px;font-size:10px;max-width:70%;color:#c2d8e4}
+#rotatePreview{background:#172b3ae8;border:1px solid var(--arc-edge);border-radius:8px;font-size:10px}
+#menu .lobbyConfig{gap:10px;margin-top:10px}
+#menu .lobbyConfig>section{min-width:0;padding:8px 10px;background:#142b3caa;border:1px solid var(--arc-edge);border-radius:12px}
+#menu .lobbyConfig h3{margin:0 0 6px}
+#menu select{background:#213b4b;border:1px solid var(--arc-edge);border-radius:9px;min-width:0;color:#e7f0ed}
+#battleEngine{margin:5px 0 0;font-size:10px;color:#a2bfcd}
+#menu .modes{gap:10px;margin-top:0;align-items:stretch}
+#menu .modes button{display:flex;align-items:center;justify-content:center;gap:9px;border-radius:13px;border:1px solid #b9f0ce;background:linear-gradient(145deg,#a7eec8,#69c6aa);color:#143c35;min-height:49px;box-shadow:0 4px 0 #306957;font-size:16px;line-height:1.15}
+#menu .modes button small{margin:5px 0 0;font-size:10px}
+#menu .modes .campaignMode button{background:linear-gradient(145deg,#ffe1a7,#e9b56f);color:#49321f;border-color:#ffe5b6;box-shadow:0 4px 0 #865f3e}
+#menu .modes button:active{transform:translateY(2px);box-shadow:none}
+#menu .modes #endless{flex:1.05}
+#menu .modes .campaignMode{gap:5px}
+#menu .hallProgress{border-radius:11px;background:#2b4654;border:1px solid var(--arc-edge);color:#c5e2d8;padding:8px 10px}
+#menu .utilityActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#menu .utilityActions button{min-height:38px;font-size:12px;line-height:1.3;overflow-wrap:anywhere;background:#243e50;border-color:var(--arc-edge);border-radius:10px}
+#menu .utilityActions .uiIcon{width:15px;height:15px;margin-right:5px}
+#menu .quickGuide{border-radius:11px;background:#142b3c;border-color:var(--arc-edge)}
+/* Live deck: essential information first; complete build remains in pause/report. */
+#hud .combatHud{width:min(100%,500px);padding:7px 9px;border-radius:14px;background:linear-gradient(150deg,#1e3447ed,#102333ed);border-color:#a1c3d045;box-shadow:0 4px 14px #06121d35}
+#hud .combatHud .stats{grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;gap:6px}
+#hud .combatHud #stage{font-size:11px;background:#c5d9e01a;color:#ffdb96;max-width:124px}
+#hud .combatHud #build{font-size:11px;line-height:1.25;text-align:right}
+#hud #pause{width:38px;height:38px;display:grid;place-items:center;background:#304b5b;border-color:#9cc2c84a;border-radius:11px}
+#hud #pause .uiIcon{width:18px;height:18px}
+#hud .vitals .uiIcon,#hud .defenseRow .uiIcon{width:13px;height:13px;color:#92e0b7}
+#hud .defenseRow .uiIcon{color:#8fd7ed}
+#hud .vitals,#hud .defenseRow{gap:5px;font-size:10px;line-height:1.2}
+#hud .vitals .bar{height:7px}#hud .defenseRow .bar{height:5px}
+#hud .tacticalLine{display:flex;align-items:center;gap:5px;margin-top:5px;padding-top:4px;border-top:1px solid #c0d5df22;font-size:11px;font-weight:700}
+#hud .tacticalLine .uiIcon{width:12px;height:12px;color:#f5d290}
+#tacticalStrip{flex:1;min-width:0;overflow-wrap:anywhere}
+#tacticalFusion{font-size:10px;color:#d4bcf5}
+#tacticalAlert{font-size:10px;line-height:1.3;color:#ffb4a5}
+#hud #heroTalent,#hud #growthHint,#hud #fieldEvent{font-size:10px;line-height:1.25}
+#hud #growthHint{color:#b8f0cf}
+#hud #bossPanel{border-radius:11px;background:linear-gradient(100deg,#512d47,#332839);border-color:#e9a0a34a}
+#hud .battleToast #growthReward{background:linear-gradient(110deg,#24394e,#1a2b40);border-radius:13px;padding:7px 10px;box-shadow:0 4px 12px #050b1745}
+#hud .battleToast #notice{font-weight:750;color:#ffdea5}
+#hud #sortieGuide{border-radius:12px;font-size:11px}
+#overlay{--panel-accent:#9ce6c5;--panel-shade:#1e3b43;width:min(440px,92vw);padding:18px;border-radius:24px;border:1px solid #a1c4d45c;background:radial-gradient(ellipse at 50% 0,var(--panel-shade),transparent 52%),linear-gradient(155deg,#20394d,#112436 72%);box-shadow:0 0 0 100vmax #091421bd,0 20px 70px #050c15a0}
+#overlay.panelVictory{--panel-accent:#ffda8b;--panel-shade:#51473a}
+#overlay.panelDefeat{--panel-accent:#e6aaa0;--panel-shade:#483747}
+#overlay.roundResult{width:min(490px,92vw);border-top:2px solid var(--panel-accent)}
+#overlay .panelEyebrow{color:#c6d8de;margin-bottom:8px}
+.resultCrest{display:grid;place-items:center;width:55px;height:55px;margin:3px auto 7px;border:1px solid var(--panel-accent);border-radius:18px;transform:rotate(-8deg);background:var(--panel-shade);color:var(--panel-accent);box-shadow:0 3px 0 #08172577}
+.resultCrest span{font-size:27px;font-weight:900;transform:rotate(8deg)}
+.panelBadge{font-size:10px;font-weight:750;letter-spacing:.16em;color:var(--panel-accent)}
+#overlay h2{font-size:clamp(25px,5vw,34px);color:var(--arc-ink);margin:4px 0 5px;line-height:1.15}
+#overlay #summary{font-size:12px;line-height:1.45;margin:0 0 10px;color:var(--arc-muted)}
+#overlay .audioSettings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#overlay .audioSettings>div{display:flex;align-items:center;justify-content:center;gap:2px;background:#233c50;border:1px solid var(--arc-edge);border-radius:10px;padding:3px}
+#overlay .audioSettings .uiIcon{width:15px;height:15px;color:#bbd6dd}
+#overlay .audioSettings button{min-width:0;padding:4px;border:0;background:transparent;color:#e5efeb;line-height:1.2;min-height:32px}
+#overlay .roundActions button{display:flex;align-items:center;justify-content:center;gap:5px;border-radius:12px;min-height:44px}
+#overlay .roundActions #resume,#overlay .roundActions #retry,#overlay .roundActions #nextStage:not([hidden]){background:linear-gradient(145deg,#b2efd1,#73c9b1);color:#173b32;border-color:#b6eed1}
+#overlay.panelVictory .roundActions #nextStage:not([hidden]){background:linear-gradient(145deg,#ffe4aa,#e9b96c);color:#49331e;border-color:#ffe4aa}
+#overlay .roundActions #home{background:#294358}
+#overlay .reportGrid>div{border-radius:12px;background:linear-gradient(135deg,#304b5c,#1e3548);border-color:var(--arc-edge)}
+#overlay .reportGrid strong{font-size:clamp(21px,5vw,29px)}
+#overlay .reportGrowth,#overlay .reportAdvice{background:#172e40;border-radius:12px;border-color:var(--arc-edge)}
+#overlay .roundActions{background:#142b3e}
+#overlay .reportStatus{color:var(--panel-accent)}
+#bestiaryPanel,#achievementsPanel,#codexPanel{border-radius:20px;background:linear-gradient(150deg,#263d50,#13283b);border-color:var(--arc-edge)}
+.bestiaryCard{border-radius:15px;background:linear-gradient(145deg,#354f61,#1d3446);border-left:3px solid var(--family);min-width:0}
+.bestiaryCard img,.bestiaryGlyph{border-radius:13px;background:radial-gradient(ellipse at 50% 40%,#557082,#233b4f);border-color:#a8c8d348}
+.bestiaryCard.undiscovered img{filter:saturate(.65);opacity:.8}
+.bestiaryCard.discovered small{color:#b5ebce;font-weight:650}
+@keyframes arcadeEnter{from{opacity:0;transform:translate(-50%,-48%) scale(.98)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+#menu:not([hidden]),#overlay:not([hidden]){animation:arcadeEnter .19s ease-out both}
+@media(max-width:580px){
+ #menu{width:calc(100% - 16px);padding:12px;max-height:calc(100dvh - 16px);border-radius:19px}
+ #menu .lobbyHeader{margin-bottom:8px;padding-bottom:8px}#menu .lobbyHeader h1{font-size:42px}#menu .lobbyTag{display:none}
+ #menu .lobbyGrid{grid-template-columns:1fr;gap:8px}
+ #menu #previewPanel{grid-row:1;min-height:154px}#heroPreview{height:132px}
+ .heroPlate{left:10px;top:8px}.heroPlate strong{font-size:16px}
+ #characters button{min-height:72px;font-size:11px;padding:3px 2px 5px}#characters button img{height:47px}#characters button small{font-size:9px}
+ #menu h3{margin:7px 0 5px}#roleInfo,#roleTalent,#roleRecommend{font-size:11px;margin-top:4px}
+ #menu .lobbyConfig{grid-template-columns:1fr 1fr;gap:6px;margin-top:7px}
+ #menu .lobbyConfig>section{padding:6px;min-width:0}#menu .lobbyConfig .selects{flex-direction:column;gap:4px}
+ #menu .lobbyConfig select{min-height:33px;width:100%;padding:6px;font-size:11px}
+ #menu .modes button{font-size:14px;min-height:43px}#menu .modes .uiIcon{width:17px;height:17px}
+ #menu .hallProgress{margin-top:8px;font-size:10px}
+ #hud .combatHud{padding:5px 6px}#hud .combatHud #stage{max-width:103px;font-size:10px}
+ #hud .combatHud #build{font-size:10px}#hud #pause{width:34px;height:34px}
+ #overlay{padding:13px}.resultCrest{width:44px;height:44px;margin-bottom:5px}.resultCrest span{font-size:22px}
+}
+@media(max-height:600px){#menu #previewPanel{min-height:120px}#heroPreview{height:100px}#overlay .resultCrest{width:35px;height:35px;margin:0 auto 3px}#overlay .resultCrest span{font-size:18px}}
+@media(prefers-reduced-motion:reduce){#menu:not([hidden]),#overlay:not([hidden]){animation:none!important}#menu button{transition:none!important}}
