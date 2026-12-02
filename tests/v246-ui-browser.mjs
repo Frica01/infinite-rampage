@@ -206,7 +206,7 @@ try{
   const set=async(id,value)=>{await page.locator('#'+id).evaluate((e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}))},value)};
   await set('audioMasterLobby',60);await set('audioMusicLobby',50);await set('audioSfxLobby',80);
   await page.waitForFunction(()=>Math.abs(__qaAudio[0].gains[0].gain.value-.3456)<.003&&Math.abs(__qaAudio[1].gains[0].gain.value-.066)<.003&&__qaAudio[1].notes>0);
-  await page.locator('#audioMasterLobby').press('Home');
+  await set('audioMasterLobby',0);
   await page.waitForFunction(()=>__qaAudio.every(a=>Math.abs(a.gains[0].gain.value)<.001));
   assert.equal(await page.locator('#audioMasterPause').inputValue(),'0');
   await set('audioMasterLobby',60);
