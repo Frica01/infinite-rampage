@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const els={},events=[],haptics=[];
+const el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
+const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:800,innerHeight:900,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console,battleAudio:{play(t){events.push(t);return true},begin(){haptics.push(true)},stopHaptics(){haptics.push(false)}}});
+for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c);
+const run=x=>vm.runInContext(x,c);
+run('start("endless");s.spawn=s.gate=s.nestTimer=s.lootTimer=999;s.timers.fill(999);s.timers[0]=0;update(.01)');
+assert(events.includes('shot'));events.length=0;
+run('s.bullets=Array.from({length:350},()=>({dead:true}));s.timers[0]=0;update(.01)');
+assert(!events.includes('shot'),'no shot audio on full projectile pool');
+run('s.bullets=[];s.talentCharge=11;s.role=3;s.timers[0]=0;update(.01)');assert(events.includes('charged'));
+events.length=0;run('s.combo=9;s.lastKill=s.t;enemy(false,0,0,.3);damage(s.enemies.at(-1),1e9)');assert(events.includes('kill')||events.includes('killHeavy'));assert(events.includes('combo10'));assert.equal(run('s.kills'),1);
+events.length=0;run('s.buildPoints=[1,0,0,0,0,0];applyBuildGate(s,0)');assert(events.includes('awaken0'));
+run('s.buildPoints=[3,2,0,0,0,0];applyBuildGate(s,0)');assert(events.includes('evolve0')&&events.includes('fusion3'));
+events.length=0;run('s.buildPoints=[4,4,0,0,0,2];acceptMystery(s,"fusion")');assert(events.includes('fusion4'));
+events.length=0;run('start("campaign");s.t=88;update(.01)');assert(events.includes('bossIntro'));assert.equal(events.filter(t=>t==='bossIntro').length,1);
+run('toggle()');assert.equal(haptics.at(-1),false);els.resume.onclick();assert.equal(haptics.at(-1),true);run('menu()');assert.equal(haptics.at(-1),false);
+console.log('PASS: real firing/cap/charge, kill/combo, awakening/fusion, Boss entry and pause/resume lifecycle events (headless game)');

@@ -1,11 +1,23 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const oscillators=[],pans=[],gains=[];let audio;
-const param=()=>({value:0,setValueAtTime(v){this.value=v;this.start=v},exponentialRampToValueAtTime(v){this.end=v},linearRampToValueAtTime(v){this.value=v}})
-class Context{constructor(){audio=this;this.state='running';this.currentTime=0;this.destination={}}resume(){}createGain(){const g={gain:param(),connect(){},disconnect(){}};gains.push(g);return g}createStereoPanner(){const p={pan:param(),connect(){},disconnect(){}};pans.push(p);return p}createOscillator(){const o={frequency:param(),connect(){},disconnect(){},start(){},stop(){}};oscillators.push(o);return o}}
-const el={};const c=vm.createContext({window:{AudioContext:Context},document:{addEventListener(){},getElementById(id){return el[id]??={}}}});vm.runInContext(fs.readFileSync('audio.js','utf8'),c);
-const run=x=>vm.runInContext(x,c);run('battleAudio.unlock();battleAudio.play("enemyDrone",-1,.8);battleAudio.play("enemyDrone",1,.8)');assert.equal(oscillators.length,1);assert.equal(pans[0].pan.value,-.55);const far=gains.at(-1).gain.start;
-audio.currentTime=1;run('battleAudio.play("enemyDrone",1,.045)');assert.equal(pans[1].pan.value,.55);assert(gains.at(-1).gain.start>far);
-run('battleAudio.play("shot");battleAudio.play("bow");battleAudio.play("magic");battleAudio.play("dual");battleAudio.play("scatter");battleAudio.play("gatling");battleAudio.play("frost");battleAudio.play("laser");battleAudio.play("tank")');assert.equal(oscillators.length,9);
-run('battleAudio.play("shieldBreak");battleAudio.play("intercept");battleAudio.play("hurt");battleAudio.play("kill")');assert.equal(oscillators.length,12);
-for(const o of oscillators)o.onended();audio.currentTime=2;run('battleAudio.play("laser")');assert.equal(oscillators.length,13);run('battleAudio.toggle();battleAudio.play("boss")');assert.equal(oscillators.length,13);assert.equal(gains[0].gain.value,0);
-console.log('PASS: spatial pan, distance gain, per-type rate limits, 7 shot/12 total voices, release, mute (mock audio context)');
+const sources=[],pans=[],gains=[],contexts=[],vibrations=[],store={};let now=0;
+const param=()=>({value:0,setValueAtTime(v,t){this.value=v;this.start=v;this.at=t},exponentialRampToValueAtTime(v){this.end=v},linearRampToValueAtTime(v){this.peak=v;this.value=v},cancelScheduledValues(){}});
+class Context{constructor(){contexts.push(this);this.currentTime=0;this.state='running';this.destination={}}resume(){}createGain(){const g={gain:param(),connect(){},disconnect(){}};gains.push(g);return g}createStereoPanner(){const p={pan:param(),connect(){},disconnect(){}};pans.push(p);return p}createOscillator(){const o={frequency:param(),connect(){},disconnect(){this.done=true},start(t){this.startAt=t},stop(t){this.endAt=t}};sources.push(o);return o}}
+const el={};const c=vm.createContext({window:{AudioContext:Context},document:{addEventListener(){},getElementById(id){return el[id]??={}}},navigator:{vibrate(p){vibrations.push(p);return true}},performance:{now:()=>now},localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v}});
+vm.runInContext(fs.readFileSync('audio.js','utf8'),c);
+const run=x=>vm.runInContext(x,c);run('battleAudio.unlock()');const a=contexts[0];
+function advance(t){a.currentTime=t;now=t*1000;for(const o of sources)if(!o.done&&o.endAt<=t)o.onended()}
+run('battleAudio.play("enemyDrone",-1,.8);battleAudio.play("enemyDrone",1,.8)');assert.equal(sources.length,1);assert.equal(pans[0].pan.value,-.55);const far=gains.at(-1).gain.peak;
+advance(1);run('battleAudio.play("enemyDrone",1,.045)');assert.equal(pans.at(-1).pan.value,.55);assert(gains.at(-1).gain.peak>far);
+const names=['shot','bow','magic','dual','scatter','gatling','frost','thunder','laser','tank','charged'],signatures=new Set();
+for(const [i,name] of names.entries()){advance(3+i);const start=sources.length;assert(run('battleAudio.play('+JSON.stringify(name)+')'));assert(sources.length-start>=2);signatures.add(JSON.stringify(sources.slice(start).map(o=>[o.type,o.frequency.start,o.frequency.end,o.endAt-o.startAt])))}
+assert.equal(signatures.size,names.length);
+advance(20);for(let i=0;i<100;i++)for(const n of names)run('battleAudio.play('+JSON.stringify(n)+')');
+assert(run('battleAudio.stats().shotVoices<=10&&battleAudio.stats().voices<=14'));
+for(let i=0;i<100;i++)run('battleAudio.play("kill");battleAudio.play("enemyDrone");battleAudio.play("enemyMage")');
+assert(run('battleAudio.stats().voices<=14'));assert(run('battleAudio.play("bossIntro")'));assert(run('battleAudio.play("fusion0")'));assert(run('battleAudio.stats().voices<=24'));
+advance(22);assert(run('battleAudio.stats().voices===0&&battleAudio.stats().shotVoices===0'));
+const motifs=new Set();for(let i=0;i<6;i++){advance(30+i);const start=sources.length;run('battleAudio.play("awaken'+i+'");battleAudio.play("evolve'+i+'")');motifs.add(sources[start].frequency.start)}assert.equal(motifs.size,6);
+for(const [i,n] of [10,25,50,100,200,500,1000].entries()){advance(40+i);const start=sources.length;assert(run('battleAudio.play("combo'+n+'")'));assert.equal(sources[start].frequency.start,350+i*65)}
+advance(50);run('battleAudio.begin();battleAudio.play("tank")');assert.equal(vibrations.length,0);
+run('battleAudio.toggleVibration();battleAudio.toggle();battleAudio.play("tank");battleAudio.play("tank");battleAudio.play("bossIntro")');assert.equal(store['rampage-haptics-v1'],'1');assert.equal(vibrations.length,2);assert.equal(gains[0].gain.value,0);run('battleAudio.stopHaptics();battleAudio.play("tank")');assert.equal(vibrations.at(-1),0);assert.equal(vibrations.length,3);run('battleAudio.toggleVibration()');assert.equal(store['rampage-haptics-v1'],'0');
+console.log('PASS: layered weapon sounds, pan/distance, bounded priority reserve, cleanup, route/combo motifs, opt-in haptics and mute (mock audio)');
