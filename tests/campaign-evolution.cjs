@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const els={},el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
+const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{"campaignUnlocked":7,"training":30}'},setItem(){}},Math,console});
+for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c);
+const run=x=>vm.runInContext(x,c);
+assert(run("trainingAttackMultiplier('campaign',0,30)===2.5&&trainingAttackMultiplier('endless',7,30)===2.5&&trainingAttackMultiplier('campaign',7,10)===1.5"));
+assert(run("trainingAttackMultiplier('campaign',7,30)>1.5&&trainingAttackMultiplier('campaign',7,30)<2.5&&trainingAttackMultiplier('campaign',7,31)>trainingAttackMultiplier('campaign',7,30)"));
+assert(run("campaignChallengeProfile({mode:'campaign',campaignStage:7,wave:2})===null&&campaignChallengeProfile({mode:'campaign',campaignStage:0,wave:5})===null&&campaignChallengeProfile({mode:'endless',campaignStage:7,wave:5})===null"));
+assert(run("(()=>{const a={mode:'campaign',campaignStage:7,wave:3,t:60,lockedTime:0,world:3};const d=difficulty(3,16);const p=spawnRhythm(a,{...d,rest:false,surge:true},1);const rest=spawnRhythm(a,{...d,rest:true,surge:true},1);return p.batches===4&&p.count<=20&&rest.batches===1&&rest.count===1})()"));
+assert(run("(()=>{const a={mode:'campaign',campaignStage:7,t:0},e={z:.52,max:1000,hp:1000,fixed:true,siegeGuard:{}};let initial=bossSiegeDamage(a,e,1e6);a.t=1;let normal=bossSiegeDamage(a,e,1e6);e.exposedUntil=3;a.t=2;let exposed=bossSiegeDamage(a,e,1e6);return initial===60&&normal<65&&exposed>normal&&bossSiegeDamage(a,e,1e6)===0})()"));
+run("start('campaign',7);refreshTraining()");assert.match(els.trainingHint.textContent,/战役2–8关实际/);
+console.log('PASS: training saved value preserved, first-stage/endless isolation, scheduled late surge and recovery, boss exposure reward and training UI');

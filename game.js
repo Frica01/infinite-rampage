@@ -709,7 +709,7 @@ function trainingAttackMultiplier(mode,stage,level){
 function campaignBossChallenge(a,e){
  if(a?.mode!=='campaign'||a.campaignStage<3||!e.fixed||e.hiddenBoss)return null;
  const late=a.campaignStage>=6;
- return {cap:late?.10:.12,normal:late?.10:.12,exposed:late?.25:.24,core:late?.27:.26,overflow:late?.035:.04};
+ return {cap:late?.06:.08,normal:late?.045:.06,exposed:late?.20:.21,core:late?.09:.11,exposedCore:late?.25:.26,overflow:late?.01:.015,exposedOverflow:.05};
 }
 function campaignTactic(a){return a.mode==='campaign'&&a.wave>=3?campaignTactics[a.campaignStage]:null}
 function campaignAttackInterval(a,e){return (e.kind===3?2.4:3.4)*(campaignTactic(a)?.range??1)*(a.mode==='campaign'&&a.eliteChallenge&&a.wave>=3?.90:1)}
@@ -989,7 +989,7 @@ function updateSortieGuide(){if(!guideEnabled)return;const el=$('sortieGuide');c
 $('guideToggle').onclick=()=>setGuideEnabled(!guideEnabled);
 $('guideToggle').textContent='新手提示：'+(guideEnabled?'开':'关');
 function trainingStatus(){const level=best.training||0,coins=best.coins||0,cost=100+50*level;return {level,coins,cost,affordable:coins>=cost,bonus:level*5}}
-function refreshTraining(){const {level,coins,cost,affordable,bonus}=trainingStatus(),text=`永久攻击 +${bonus}%（Lv.${level}） · 金币 ${coins}/${cost} · `+(affordable?'可强化，下局立即生效。':`还差 ${cost-coins} 金币，继续作战即可积累。`);$('trainingHint').textContent=text;$('reportTrainHint').textContent='强化永久提高基础攻击，对所有角色与模式有效。'+text;for(const id of ['train','reportTrain']){const b=$(id);b.disabled=!affordable;b.textContent=`强化攻击 +5% · ${cost} 金币`}}
+function refreshTraining(){const {level,coins,cost,affordable,bonus}=trainingStatus(),text=`永久攻击 +${bonus}%（Lv.${level}） · 战役2–8关实际 +${Math.round((trainingAttackMultiplier('campaign',1,level)-1)*100)}% · 金币 ${coins}/${cost} · `+(affordable?'可强化，下局立即生效。':`还差 ${cost-coins} 金币，继续作战即可积累。`);$('trainingHint').textContent=text;$('reportTrainHint').textContent='强化永久提高基础攻击；战役2–8关10级后边际增益递减。'+text;for(const id of ['train','reportTrain']){const b=$(id);b.disabled=!affordable;b.textContent=`强化攻击 ${level>=10?'（战役边际递减）':'+5%'} · ${cost} 金币`}}
 function purchaseTraining(){if(phase!=='menu'&&phase!=='end')return false;const {cost,affordable,level}=trainingStatus();if(!affordable)return false;best.coins-=cost;best.training=level+1;try{localStorage.setItem('rampage-v01',JSON.stringify(best))}catch{}refreshTraining();refreshLobbyRecord();return true}
 function refreshLobbyRecord(){$('record').textContent=`无限纪录：${best.kills||0} 击杀 · ${best.level||1} 级 | 通关 ${best.wins||0} 次 | 金币 ${best.coins||0}`;}
 function menu(){$('heroHealth').hidden=true;setHudDetails(false);combatHaptics(false);$('bestiaryPanel').hidden=true;$('sortieGuide').hidden=true;cancelGesture();hideRoundReport();showRole();refreshExploration();$('achievementsPanel').hidden=true;const unlocked=campaignUnlocked();campaignOptions.forEach((option,i)=>{option.disabled=i>unlocked});$('campaignStage').value=String(unlocked);campaignHint();refreshTraining();phase='menu';s=null;refreshBlinkHUD(null);$('menu').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;refreshLobbyRecord();}
@@ -1294,11 +1294,11 @@ function bossSiegeDamage(a,e,n,lane=null){
  if(g.at==null){g.at=a.t;g.budget=e.max*cap;g.overflow=0;}
  const elapsed=Math.max(0,a.t-g.at);g.at=a.t;
  const core=e.parts?.armor.hp===0&&Number.isFinite(lane)&&Math.abs(lane-e.parts.coreLane)<.48;
- const refill=g.raid?Math.max(e.exposedUntil>a.t?.13:.065,core?.16:0):g.duel?Math.max(e.exposedUntil>a.t?.15:.09,core?.17:0):Math.max(e.exposedUntil>a.t?(challenge?.exposed??.22):(challenge?.normal??.15),core?(challenge?.core??.24):0);
+ const refill=g.raid?Math.max(e.exposedUntil>a.t?.13:.065,core?.16:0):g.duel?Math.max(e.exposedUntil>a.t?.15:.09,core?.17:0):Math.max(e.exposedUntil>a.t?(challenge?.exposed??.22):(challenge?.normal??.15),core?(challenge?(e.exposedUntil>a.t?challenge.exposedCore:challenge.core):.24):0);
  g.budget=Math.min(e.max*cap,g.budget+elapsed*e.max*refill);
  // A shared reserve converts 12% of excess (core 20%), bounded at 5% HP/s (core 8%).
  // No initial reserve and no per-hit refill: a burst cannot bypass entry protection.
- const overflowRate=g.raid?(core?.05:.025):g.duel?(core?.05:.03):(core?.08:(challenge?.overflow??.05));
+ const overflowRate=g.raid?(core?.05:.025):g.duel?(core?.05:.03):(challenge?(e.exposedUntil>a.t?challenge.exposedOverflow:challenge.overflow):(core?.08:.05));
  g.overflow=Math.min(e.max*overflowRate,(g.overflow||0)+elapsed*e.max*overflowRate);
  const base=Math.min(n,g.budget),extra=Math.min((n-base)*(core?.20:.12),g.overflow);
  g.budget=Math.max(0,g.budget-base);g.overflow=Math.max(0,g.overflow-extra);
