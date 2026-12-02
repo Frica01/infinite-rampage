@@ -775,6 +775,12 @@ function spawnRhythm(a,d,dps){
  if(a.mode==='campaign'&&a.campaignStage>=6&&a.wave===1){count=Math.min(2,count);batches=Math.min(2,batches);}
  return {count,batches,spacing:surging?.035:.05,interval:d.interval*(rest?3.2:surging?.65:travel<8?1.15:1)/worldRules[a.world].spawn*(a.mode==='campaign'&&a.wave<3?1.10+(a.campaignStage||0)*.025+(a.campaignStage>=6&&a.wave===1?.12:0):1)};
 }
+function fourEndless(a){return laneCount===4&&a?.mode==='endless'}
+function endlessPressure(a){
+ if(!fourEndless(a))return 1;
+ // Fixed wave curve, independent of live DPS, chosen rewards and hero.
+ return Math.pow(1.19,Math.min(18,Math.max(0,a.wave-5)));
+}
 function threatScale(){return s&&s.level>12?Math.pow(1.09,s.level-12):1}
 
 let floats=[],effects=[];
@@ -1089,7 +1095,7 @@ function meleeMotion(a,e,dt){
  if(m.state==='recover'){m.left-=dt;if(m.left>1e-9)return 0;m.state='spent';}
  return 1;
 }
-function breachLoss(a,e){const heavy=e.elite||e.kind===2||e.kind===9||e.kind===13;return a.mode==='campaign'&&!a.eliteChallenge?(e.nest?36:heavy?28:16):(e.nest?40:heavy?35:20)}
+function breachLoss(a,e){const heavy=e.elite||e.kind===2||e.kind===9||e.kind===13,base=a.mode==='campaign'&&!a.eliteChallenge?(e.nest?36:heavy?28:16):(e.nest?40:heavy?35:20);return fourEndless(a)&&a.wave<=2?Math.ceil(base*(a.wave===1?.5:.75)):base}
 function contactDamage(a,e){return (1-a.armor)*(1+.08*(a.vulnerability||0))*Math.min(a.maxHp*.35,10*Math.pow(1.09,a.wave-1)*(e.elite?1.5:1))}
 function resolveMelee(a,e){
  const m=e.melee;if(e.dead||m?.state!=='dash'||e.z>.115)return false;
@@ -1101,10 +1107,10 @@ function resolveMelee(a,e){
 // Replace an existing spawn slot, not an extra enemy. Keep opening waves readable.
 function exoticKind(a,base,d){if(a.wave<3||d.rest||a.t<(a.nextExoticAt??0)||a.enemies.some(e=>!e.dead&&e.kind>=11&&e.kind<=14))return base;return Math.random()<.23?11+a.world:base}
 function randomEnemyKind(){return (s.wave>=3&&Math.random()<.24?(Math.random()<.68?9:10):s.wave>=2&&Math.random()<.30?(s.wave>=3&&Math.random()<.4?6:3):Math.floor(Math.random()*Math.min(8,2+Math.floor(s.wave/2))))}
-function enemy(boss=false,kind=null,lane=null,z=1.18,small=false,fixed=false,mini=false){if(s.enemies.length>=MAX_ENEMIES&&!boss)return;kind=boss?8:kind??randomEnemyKind();const stageHp=campaignEnemyMultiplier(s,boss&&!mini);let d=difficulty(s.wave,s.t),elite=!boss&&!small&&Math.random()<Math.min(.27,.025*s.wave),hp=(boss?bossBaseHp(s.wave,fixed,mini):enemyBaseHp*kinds[kind].hp*normalHpGrowth(s.wave)*d.hp)*stageHp*(elite?2.2:1)*(small?.38:1)*(boss?1:worldRules[s.world].enemyHp);hp*=threatScale();const shield=kind===9?hp*1.15:kind===3?hp*.45:0;if(fixed)beginCleanBoss(s);s.enemies.push({lane:lane??(boss?laneCenter:laneRandom()),z,hp,max:hp,boss,fixed,mini,bornWave:s.wave,kind,elite,small,hit:0,slow:0,shot:2+Math.random(),stage:1,shield,shieldMax:shield,bossAge:0,visualBornAt:s.t,healTimer:2.5});if(s.wave>=12&&!boss&&!small&&Math.random()<Math.min(.35,.08+(s.wave-12)*.008))mutateEnemy(s.enemies.at(-1),['巨型','狂暴','晶化'][Math.floor(Math.random()*3)]);catalogQueue(s,s.enemies.at(-1));}
+function enemy(boss=false,kind=null,lane=null,z=1.18,small=false,fixed=false,mini=false){if(s.enemies.length>=MAX_ENEMIES&&!boss)return;kind=boss?8:kind??randomEnemyKind();const stageHp=campaignEnemyMultiplier(s,boss&&!mini);let d=difficulty(s.wave,s.t),elite=!boss&&!small&&Math.random()<Math.min(.27,.025*s.wave),hp=(boss?bossBaseHp(s.wave,fixed,mini):enemyBaseHp*kinds[kind].hp*normalHpGrowth(s.wave)*d.hp)*stageHp*(elite?2.2:1)*(small?.38:1)*(boss?1:worldRules[s.world].enemyHp);hp*=threatScale()*endlessPressure(s);const shield=kind===9?hp*1.15:kind===3?hp*.45:0;if(fixed)beginCleanBoss(s);s.enemies.push({lane:lane??(boss?laneCenter:laneRandom()),z,hp,max:hp,boss,fixed,mini,bornWave:s.wave,kind,elite,small,hit:0,slow:0,shot:2+Math.random(),stage:1,shield,shieldMax:shield,bossAge:0,visualBornAt:s.t,healTimer:2.5});if(s.wave>=12&&!boss&&!small&&Math.random()<Math.min(.35,.08+(s.wave-12)*.008))mutateEnemy(s.enemies.at(-1),['巨型','狂暴','晶化'][Math.floor(Math.random()*3)]);catalogQueue(s,s.enemies.at(-1));}
 
 function markGiant(e,world=false){e.giant=true;e.worldBoss=world;e.lane=world?laneCenter:(laneCenter+(Math.random()<.5?-.5:.5));e.hp*=world?3:1.7;e.max=e.hp;e.hitWidth=world?1.65:.99;return e}
-function spawnNest(){if(s.enemies.length>=MAX_ENEMIES||s.enemies.some(e=>e.nest&&!e.dead))return;enemy(false,2,laneRandom(),.93);let e=s.enemies.at(-1);e.nest=true;e.mutation=null;e.speedBoost=1;e.hitWidth=undefined;e.shield=e.shieldMax=0;e.hp=e.max=nestBaseHp*difficulty(s.wave,s.t).hp*campaignEnemyMultiplier(s)*threatScale();e.shot=1.5}
+function spawnNest(){if(s.enemies.length>=MAX_ENEMIES||s.enemies.some(e=>e.nest&&!e.dead))return;enemy(false,2,laneRandom(),.93);let e=s.enemies.at(-1);e.nest=true;e.mutation=null;e.speedBoost=1;e.hitWidth=undefined;e.shield=e.shieldMax=0;e.hp=e.max=nestBaseHp*difficulty(s.wave,s.t).hp*campaignEnemyMultiplier(s)*threatScale()*endlessPressure(s);e.shot=1.5}
 function burst(lane,z,color,n=9){if(particles.length>500)return;for(let i=0;i<n;i++)particles.push({lane:lane+(Math.random()-.5)*.2,z,dx:(Math.random()-.5)*2,dy:-Math.random()*2,life:.35+Math.random()*.35,color})}
 // Guardians cannot shield bosses, other guardians or targets with an existing shield.
 function shieldAllies(a,e,dt){if(e.dead||e.kind!==9)return;e.auraTimer=(e.auraTimer??3)-dt;if(e.auraTimer>0)return;e.auraTimer=6;let count=0;for(const o of a.enemies){if(o===e||o.dead||o.boss||o.nest||o.kind===9||o.shield>0||o.auraReceived||Math.abs(o.z-e.z)>.18||Math.abs(o.lane-e.lane)>1.05)continue;o.shield=o.shieldMax=o.max*campaignAura(a);o.auraReceived=true;recordEcology(a,e,o,'shield');if(effects.length<70)effects.push({a:e.lane,b:o.lane,z:e.z,z2:o.z,life:.3,shield:true});if(++count>=3)break}}
@@ -1135,14 +1141,15 @@ function counterPower(weapon,type){if(type==='armor')return weapon===4?1.5:weapo
 function bossSiegeDamage(a,e,n,lane=null){
  const g=e.siegeGuard;if(!g||n<=0)return n;
  if(e.z>.520001){const applied=Math.min(n,Math.max(0,e.hp-e.max*.75));if(applied<n)g.blockedAt=a.t;return applied;}
- if(g.at==null){g.at=a.t;g.budget=e.max*.15;g.overflow=0;}
+ const cap=g.duel?.10:.15;
+ if(g.at==null){g.at=a.t;g.budget=e.max*cap;g.overflow=0;}
  const elapsed=Math.max(0,a.t-g.at);g.at=a.t;
  const core=e.parts?.armor.hp===0&&Number.isFinite(lane)&&Math.abs(lane-e.parts.coreLane)<.48;
- const refill=Math.max(e.exposedUntil>a.t?.22:.15,core?.24:0);
- g.budget=Math.min(e.max*.15,g.budget+elapsed*e.max*refill);
+ const refill=g.duel?Math.max(e.exposedUntil>a.t?.15:.09,core?.17:0):Math.max(e.exposedUntil>a.t?.22:.15,core?.24:0);
+ g.budget=Math.min(e.max*cap,g.budget+elapsed*e.max*refill);
  // A shared reserve converts 12% of excess (core 20%), bounded at 5% HP/s (core 8%).
  // No initial reserve and no per-hit refill: a burst cannot bypass entry protection.
- const overflowRate=core?.08:.05;
+ const overflowRate=g.duel?(core?.05:.03):(core?.08:.05);
  g.overflow=Math.min(e.max*overflowRate,(g.overflow||0)+elapsed*e.max*overflowRate);
  const base=Math.min(n,g.budget),extra=Math.min((n-base)*(core?.20:.12),g.overflow);
  g.budget=Math.max(0,g.budget-base);g.overflow=Math.max(0,g.overflow-extra);
@@ -1185,7 +1192,7 @@ if(!locked&&s.spawn<=0){
  s.spawn=plan.interval;
 }
 if(d.surge&&!s.surge){announce('怪潮来袭！')}s.surge=d.surge;if(s.wave>=2&&s.bossWave!==s.wave&&!locked&&s.wave%5!==0&&s.enemies.some(e=>e.mini&&!e.dead))s.bossWave=s.wave;
-if(s.wave>=2&&s.bossWave!==s.wave&&!locked){s.bossWave=s.wave;let fixed=s.wave%5===0;enemy(true,8,fixed?laneCenter:laneRandom(),1.18,false,fixed,!fixed);if(fixed&&s.wave%20===0){markGiant(s.enemies.at(-1),true)}else if(fixed&&s.wave>=10){let a=s.enemies.at(-1);a.lane=laneCenter-.8;a.variant=0;enemy(true,8,laneCenter+.8,1.22,false,true,false);s.enemies.at(-1).variant=1;}if(fixed){let group=s.enemies.filter(e=>e.fixed&&!e.dead);group.forEach((e,i)=>{bossTheme(e,s.mode==='campaign'?campaignStages[s.campaignStage].theme:s.wave,i);if(s.mode==='campaign')e.siegeGuard={at:null,budget:0};if(s.mode==='campaign'&&s.campaignStage===7){e.theme='ai';e.themeName='末日核心';e.themeColor='#75f5c4'}assignBossArt(e)});bossBanner(s,group.map(e=>e.themeName||'世界首领').join(' & '),'首领降临 · 战场封锁');sound('bossIntro');locked=true;s.lockedTime+=dt;s.eventPaused=true;announce(s.wave%20===0?'世界首领降临 · 击杀后才能继续':'首领战 · 击杀后才能继续')}else if(s.wave>=7&&s.wave%3===1){markGiant(s.enemies.at(-1));announce('双道巨兽来袭！')}else announce('大型精英来袭！')}
+if(s.wave>=2&&s.bossWave!==s.wave&&!locked){s.bossWave=s.wave;let fixed=s.wave%5===0;enemy(true,8,fixed?laneCenter:laneRandom(),1.18,false,fixed,!fixed);if(fixed&&s.wave%20===0){markGiant(s.enemies.at(-1),true)}else if(fixed&&s.wave>=10){let a=s.enemies.at(-1);a.lane=laneCenter-.8;a.variant=0;enemy(true,8,laneCenter+.8,1.22,false,true,false);s.enemies.at(-1).variant=1;}if(fixed){let group=s.enemies.filter(e=>e.fixed&&!e.dead);group.forEach((e,i)=>{bossTheme(e,s.mode==='campaign'?campaignStages[s.campaignStage].theme:s.wave,i);if(s.mode==='campaign'||fourEndless(s))e.siegeGuard={at:null,budget:0,duel:fourEndless(s)};if(s.mode==='campaign'&&s.campaignStage===7){e.theme='ai';e.themeName='末日核心';e.themeColor='#75f5c4'}assignBossArt(e)});bossBanner(s,group.map(e=>e.themeName||'世界首领').join(' & '),'首领降临 · 战场封锁');sound('bossIntro');locked=true;s.lockedTime+=dt;s.eventPaused=true;announce(s.wave%20===0?'世界首领降临 · 击杀后才能继续':'首领战 · 击杀后才能继续')}else if(s.wave>=7&&s.wave%3===1){markGiant(s.enemies.at(-1));announce('双道巨兽来袭！')}else announce('大型精英来袭！')}
 for(let o of s.loot)o.z-=locked?0:dt*roadSpeed/48;compactLive(s.loot,o=>!o.dead&&o.z>.045);
 if(!s.gates.length&&s.gate<=0){const row=s.gateRows||0,timing=gateTiming(s,locked,row);const challenge=debuffGateIds(s,row,locked);s.gates.push({z:timing.z,ids:challenge??evolutionGateIds(s),born:s.t,reveal:0,row,debuffRow:!!challenge});if(challenge)announce('全负面光幕来袭 · 提前射击净化');s.gate=timing.rest;s.gateRows=row+1}
 for(let g of s.gates){if(g.born==null){g.born=s.t-2;g.reveal=1}g.reveal=Math.min(1,Math.max(0,(s.t-g.born)/1.15));g.z-=dt*gateFlowSpeed;if(g.z<=.060000001&&!g.used){g.used=true;s.gate=gateTiming(s,locked,g.row??openingGateRows).rest;s.firstGateAt??=s.t;const gateLane=laneNearest(s.x);let id=g.ids[laneIndex(gateLane)];const title=gateTitle(id);buffs[id][1](s);const evolution=applyBuildGate(s,id);const flashKind=negative.has(id)||riskGates.has(id)?'bad':rareEvolutionGates.has(id)||mysteryGates.has(id)||evolution?'rare':'normal';portalFlash(gateLane,.06,s.t,gateColor(id),false,flashKind,flashKind==='rare'?'能量觉醒':gateLines(title)[0]);sound(flashKind==='bad'?'hurt':flashKind==='rare'?'gateRare':'gate');syncArmy(s);announce(evolution||title.replace(' / ',' · '));if(!s.fusion&&heroFusionReady(s)){s.fusion=true;sound('fusion5');recordCombatMilestone(s,'fusion','#bfadff');if(s.role===2)s.talentCount++;announce(evolution.startsWith('融合觉醒')?evolution+' · 雷霆爆破':'技能进化：雷霆爆破！')}tryHeroEpic(s);burst(gateLane,.06,gateColor(id),16)}}compactLive(s.gates,g=>g.z>-.05&&!g.used);
@@ -1230,7 +1237,7 @@ if(phase==='play')for(const e of s.enemies){if(e.dead||e.z>=breachZ)continue;
  if(e.kind===7&&!e.boss&&effects.length<70)effects.push({a:e.lane,z:.06,life:.25,ring:true});
  e.dead=true;if(e.boss)continue;
  const loss=breachLoss(s,e);
- s.defense=Math.max(0,s.defense-loss);s.breach={lane:e.lane,z:e.z,kind:e.kind,t:s.t};burst(e.lane,.06,'#ff526a',20);sound('hurt');announce('防线受损 −'+loss+'%');
+ s.defense=Math.max(0,s.defense-loss);s.breach={lane:e.lane,z:e.z,kind:e.kind,t:s.t};burst(e.lane,.06,'#ff526a',20);sound('hurt');announce('防线受损 −'+loss+'%'+(fourEndless(s)&&s.wave<=2?' · 换道拦截漏怪':''));
  if(s.defense<=0){finish(false,'breach');break}
 }
 compactLive(s.bullets,b=>!b.dead&&b.z<1.52);compactLive(s.enemies,e=>!e.dead);let need=40+s.level*12;while(s.xp>=need){s.xp-=need;s.level++;s.damage*=1.09;s.maxHp*=1.04;s.hp=Math.min(s.maxHp,s.hp+s.maxHp*.1);announce('LEVEL UP · '+s.level);need=40+s.level*12}if(s.hp<=0&&phase==='play')finish(false);
@@ -1368,9 +1375,9 @@ function showPerformance(p){
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine}${p.fallbackReason?' ('+p.fallbackReason+')':''} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''}${p.gpuMs!=null?' · GPU '+p.gpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.7.1',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.7.2',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download='rampage-v271-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const a=document.createElement('a');a.href=url;a.download='rampage-v272-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('perfExport').onclick=exportPerformance;
 function frame(now){
