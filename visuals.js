@@ -732,6 +732,59 @@ function drawHeroEpic(ctx,P,a,color,quality){
 }
 
 
+// V2.6.3: shared crowd presentation, never modifies enemies or simulation.
+function crowdAttack(e){return e.rangedCast??(e.melee&&['windup','armed','dash'].includes(e.melee.state)?e.melee:null)}
+function crowdRole(e){
+ if(e.boss||e.nest)return 6;
+ if(crowdAttack(e)||e.cast||e.impact)return 5;
+ if(e.kind===10||e.kind===9||e.shield>0||e.kind>=11)return 4;
+ if(e.elite||e.mutation||e.rareHunt)return 3;
+ return 0;
+}
+function crowdHealthTargets(a,quality='medium'){
+ const dense=a.enemies.length>=(quality==='low'?24:quality==='high'?56:40);
+ if(!dense)return null;
+ const picks=new Set(),regular=[[],[],[]],limit=quality==='low'?2:quality==='high'?5:3;
+ for(const e of a.enemies){
+  if(e.dead||e.z>1.5)continue;
+  if(crowdRole(e)>=3){picks.add(e);continue}
+  if(e.z>.85)continue;
+  const lane=Math.max(0,Math.min(2,Math.round(e.lane)+1)),list=regular[lane];
+  let i=list.length;while(i>0&&e.z<list[i-1].z)i--;
+  if(i<limit){list.splice(i,0,e);if(list.length>limit)list.pop()}
+ }
+ for(const list of regular)for(const e of list)picks.add(e);
+ return picks;
+}
+function crowdGroups(enemies){
+ const groups=new Map();
+ for(const e of enemies){if(e.dead||e.boss||e.squadId==null||e.z>1.2)continue;
+  let group=groups.get(e.squadId);
+  if(!group){group={id:e.squadId,front:e,back:e,count:0,name:e.epochName||'协同编队',color:e.epochColor||'#a9c8df'};groups.set(e.squadId,group)}
+  group.count++;if(e.z<group.front.z)group.front=e;if(e.z>group.back.z)group.back=e;
+ }
+ return [...groups.values()].filter(g=>g.count>=2).sort((a,b)=>a.front.z-b.front.z).slice(0,2);
+}
+function crowdLaneWarnings(enemies){
+ const lanes=[null,null,null];
+ for(const e of enemies){if(e.dead)continue;const cast=crowdAttack(e);if(!cast||!Number.isFinite(cast.lane))continue;
+  const lane=Math.max(0,Math.min(2,Math.round(cast.lane)+1)),left=Math.max(0,Number.isFinite(cast.left)?cast.left:0),old=lanes[lane];
+  if(!old)lanes[lane]={lane:lane-1,count:1,left};
+  else{old.count++;old.left=Math.min(old.left,left)}
+ }
+ return lanes.filter(Boolean);
+}
+function drawCrowdFormations(ctx,P,a,quality){
+ for(const group of crowdGroups(a.enemies)){
+  const A=P(group.front.lane,group.front.z,.03),B=P(group.back.lane,group.back.z,.03);
+  if(A.visible===false||B.visible===false||!Number.isFinite(A.x+A.y+A.k+B.x+B.y+B.k))continue;
+  const side=A.x<=B.x?1:-1,offset=Math.max(7,Math.min(17,18*A.k));
+  ctx.save();ctx.globalAlpha=.78;ctx.strokeStyle=group.color;ctx.fillStyle=group.color;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(A.x+side*offset,A.y);ctx.lineTo(B.x+side*offset,B.y);ctx.lineTo(B.x,B.y);ctx.stroke();
+  ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.strokeStyle='#142331';ctx.lineWidth=3;
+  const label=group.name+' ×'+group.count;ctx.strokeText(label,A.x,A.y+14);ctx.fillText(label,A.x,A.y+14);ctx.restore();
+ }
+}
 // Monster Epoch: only annotations and local entry rings; never delay gameplay.
 function bossEpochArrival(e,t){
  if(!e.bossArt||e.dead||!e.boss)return 0;
@@ -740,7 +793,7 @@ function bossEpochArrival(e,t){
  return age>=0&&age<1.45?Math.sin(Math.PI*age/1.45):0;
 }
 function drawMonsterEpoch(ctx,P,a,quality='medium'){
- let bosses=0,groups=0;const seen=new Set();
+ let bosses=0;
  for(const e of a.enemies){
   if(e.dead)continue;
   if(e.boss&&bosses<2){
@@ -752,10 +805,6 @@ function drawMonsterEpoch(ctx,P,a,quality='medium'){
    for(let j=0;j<n;j++){const theta=j*Math.PI*2/n+a.t*.7,x=Math.cos(theta)*r,y=Math.sin(theta)*r*.36;ctx.beginPath();ctx.moveTo(p.x+x*.85,p.y+y*.85);ctx.lineTo(p.x+x,p.y+y);ctx.lineTo(p.x+x*.95+4,p.y+y*.95-4);ctx.stroke()}
    ctx.restore();
   }
-  if(groups>=2||e.boss||!e.epochName||e.squadId==null||seen.has(e.squadId)||e.z>1.05)continue;
-  const p=P(e.lane,e.z,.03);if(p.visible===false||!Number.isFinite(p.x+p.y+p.k))continue;
-  seen.add(e.squadId);groups++;
-  // Compact group identification on the ground, not a danger lane marker.
-  ctx.save();ctx.globalAlpha=.83;ctx.strokeStyle='#152634';ctx.fillStyle=e.epochColor;ctx.lineWidth=3;ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.strokeText(e.epochName,p.x,p.y+13);ctx.fillText(e.epochName,p.x,p.y+13);ctx.restore();
+
  }
 }

@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const c=vm.createContext({Math,console});vm.runInContext(fs.readFileSync('visuals.js','utf8'),c);const run=x=>vm.runInContext(x,c);
+run('var a={enemies:Array.from({length:180},(_,i)=>({kind:0,lane:i%3-1,z:.1+i*.004})),t:1};var old=JSON.stringify(a);');
+for(const [q,n] of [['low',6],['medium',9],['high',15]])assert.equal(run('crowdHealthTargets(a,"'+q+'").size'),n);
+assert.equal(run('JSON.stringify(a)'),run('old'));
+run('var healer={kind:10,lane:1,z:.9},boss={boss:true,lane:0,z:1},cast={kind:0,lane:-1,z:.9,rangedCast:{lane:1,left:.2,total:.6}},dead={kind:10,lane:0,z:.3,dead:true};a.enemies.push(healer,boss,cast,dead)');
+assert(run('crowdHealthTargets(a,"low").has(healer)&&crowdHealthTargets(a,"low").has(boss)&&crowdHealthTargets(a,"low").has(cast)&&!crowdHealthTargets(a,"low").has(dead)'));
+assert.equal(run('crowdHealthTargets({enemies:[]},"low")'),null);
+run('var troop=[{squadId:1,lane:0,z:.8},{squadId:1,lane:0,z:.7},{squadId:1,lane:0,z:.9,dead:true},{squadId:2,lane:1,z:.6}];');
+assert(run('crowdGroups(troop).length===1&&crowdGroups(troop)[0].front.z===.7&&crowdGroups(troop)[0].count===2'));
+run('var warnings=[{rangedCast:{lane:1,left:.4}},{melee:{state:"dash",lane:1,left:.1}},{rangedCast:{lane:-1,left:.3}},{rangedCast:{lane:0,left:.1},dead:true},{melee:{state:"recover",lane:0,left:.1}}]');
+assert.equal(run('crowdLaneWarnings(warnings).length'),2);assert(run('crowdLaneWarnings(warnings)[1].count===2&&crowdLaneWarnings(warnings)[1].left===.1'));
+const calls=[];c.ctx=new Proxy({}, {get:(o,k)=>o[k]??((...args)=>{calls.push([k,...args])})});
+run('drawCrowdFormations(ctx,(l,z)=>({x:100+l*30,y:100-z*20,k:1}),{enemies:troop},"low")');
+assert(calls.some(x=>x[0]==='fillText'&&x[1]==='协同编队 ×2'));
+console.log('PASS: bounded ordinary health labels, protected threats, real living formation membership, per-lane warning aggregation, no simulation mutation (CPU only)');
