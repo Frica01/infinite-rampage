@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const els={},el=()=>({style:{},attrs:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(k,v){this.attrs[k]=v},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
+const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console});
+for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c);
+const run=x=>vm.runInContext(x,c);
+run('start("endless");updateHeroHealth({x:150,y:700})');assert(!els.heroHealth.hidden);assert.equal(els.heroHealth.style.opacity,.55);assert.equal(els.heroHealth.attrs['aria-valuenow'],'100');assert(els.heroHealthPct.hidden);
+run('s.hp=s.maxHp*.25;updateHeroHealth({x:250,y:600})');assert.equal(els.heroHealth.attrs['aria-valuenow'],'25');assert.equal(els.hp.style.background,'#ff657c');assert(!els.heroHealthPct.hidden);assert(els.heroHealth.style.transform.includes('250.0px'));
+run('updateHeroHealth({x:-200,y:2000})');assert(els.heroHealth.style.transform.includes('32.0px,824.0px'));
+run('updateHeroHealth({x:150,y:300,visible:false})');assert(els.heroHealth.hidden);
+assert(els.hudDetails.hidden);els.hudDetailsToggle.onclick();assert(!els.hudDetails.hidden);assert.equal(els.hudDetailsToggle.attrs['aria-expanded'],'true');
+run('s.weatherWarn=true;s.weatherLane=-1;refreshWeatherStatus(s,false)');assert(!els.weatherStatus.hidden);assert(els.weatherStatus.textContent.includes('左道'));run('refreshWeatherStatus(s,true)');assert(els.weatherStatus.hidden);
+run('toggle()');assert(els.heroHealth.hidden&&els.hudDetails.hidden);assert(els.combatDetails.textContent.includes('防线'));
+run('start("endless");finish(false)');assert(els.heroHealth.hidden&&els.hudDetails.hidden);
+const html=fs.readFileSync('index.html','utf8');for(const id of ['heroHealth','hp','healthText','heroHealthPct','hudDetails','hudDetailsToggle','weatherStatus','formation','defense','bossPanel','fieldEvent','tacticalAlert'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+assert(html.indexOf('id="heroHealth"')<html.indexOf('class="combatHud"'));
+console.log('PASS: actor-following health, low HP, offscreen guard, details, danger warnings and pause lifecycle');
