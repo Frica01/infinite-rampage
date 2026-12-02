@@ -418,7 +418,7 @@ run('start("endless");s.t=110;s.bossWave=6;s.spawn=999;enemy(false,5,0,.5);enemy
 assert(run('eater.max>priorMax&&eater.feeds===1'))
 pass('异形寄生吞噬')
 
-run('start("endless");enemy(true,8,-.8,.52,false,true);enemy(true,8,.8,.52,false,true);s.enemies[1].variant=1;s.maxHp=s.hp=1e9;for(let i=0;i<6000;i++){s.x=Math.floor(i/37)%3-1;updateBossSkills(s,.016);if(new Set(s.enemies.filter(e=>e.fixed&&!e.dead&&e.cast).flatMap(e=>e.cast.lanes)).size>2)throw Error("all lanes telegraphed")}')
+run('start("endless");enemy(true,8,-.8,.52,false,true);enemy(true,8,.8,.52,false,true);s.enemies[1].variant=1;s.maxHp=s.hp=1e9;for(let i=0;i<6000;i++){s.x=battleLanes[Math.floor(i/37)%laneCount];updateBossSkills(s,.016);if(new Set(s.enemies.filter(e=>e.fixed&&!e.dead&&e.cast).flatMap(e=>e.cast.lanes)).size>=laneCount)throw Error("all lanes telegraphed")}')
 pass('96 秒双首领预警压力模拟')
 
 run('start("endless");s.t=132;update(.01)')
