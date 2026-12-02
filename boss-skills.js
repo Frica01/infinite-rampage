@@ -1,5 +1,5 @@
 // Themed casts share the existing lane-safety scheduler.
-const themedSkills={keyboard:['键帽风暴','#66d9ef',.22],chicken:['鸡群冲锋','#ffd16b',.18],cat:['吞噬冲击','#ff9a45',.24],office:['加班诅咒','#bd91ff',.16],ball:['弹跳篮球','#ff794e',.23],ai:['激光扫射','#75f5c4',.25]};
+const themedSkills={keyboard:['键帽风暴','#66d9ef',.22],chicken:['鸡群冲锋','#ffd16b',.18],cat:['吞噬冲击','#ff9a45',.24],office:['加班诅咒','#bd91ff',.16],ball:['弹跳篮球','#ff794e',.23],ai:['激光扫射','#75f5c4',.25],sentinel:['星界断层','#d4a2ff',.22]};
 function themedCast(e,c,state){const spec=themedSkills[e.theme];if(!spec||e.worldBoss)return c; c.name=spec[0];c.color=spec[1];c.power*=spec[2]/(e.variant===1?.18:.25);c.theme=e.theme;return c;}
 function themedImpact(e,c,state,hit){switch(c.theme){case 'chicken':case 'ai':for(const l of c.lanes)enemy(false,c.theme==='ai'?3:1,l,Math.min(1.05,e.z+.17));break;case 'cat':{const prey=state.enemies.find(o=>!o.dead&&!o.boss&&!o.nest&&Math.abs(o.z-e.z)<.3);if(prey&&(e.themeFeeds||0)<4){prey.dead=true;e.themeFeeds=(e.themeFeeds||0)+1;const gain=e.max*.05;e.max+=gain;e.hp=Math.min(e.max,e.hp+gain)}break;}case 'office':if(hit)state.officeUntil=Math.max(state.officeUntil||0,state.t+5);break;case 'keyboard':case 'ball':case 'ai':break;}}
 /* Telegraphs are simulation-time events, owned by each living fixed boss. */

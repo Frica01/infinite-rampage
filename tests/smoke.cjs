@@ -323,7 +323,7 @@ assert(run('!!pair[1].cast'))
 pass('双首领施法互斥与解除')
 
 // ---------------------------------------------------------------- 光幕生成节奏
-assert(run('buffs.every(([name],id)=>(riskGates.has(id)||!name.includes(" / "))&&!name.startsWith("神秘光幕"))'))
+assert(run('buffs.every(([name],id)=>(riskGates.has(id)||mysteryGates.has(id)||!name.includes(" / "))&&!name.startsWith("神秘光幕"))'))
 run('start("endless");s.spawn=999;s.timers.fill(999);s.gate=.03;update(.02)')
 assert.equal(run('s.gates.length'), 0)
 run('update(.02)')

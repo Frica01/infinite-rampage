@@ -11,7 +11,7 @@ import { createSupportVisuals, supportTravel } from './support-visuals.mjs'
 import { createBattleEffects } from './battle-effects.mjs'
 
 const squadTints = ['#ffffff', '#c8ead3', '#d2c5f6', '#e9c696', '#bfcdac', '#edc1cb', '#b3ecd5', '#afd6f3']
-const skinTints = [null, '#f4adef', '#ffdc9e', '#89dfff', '#c5a4ff', '#83e6c6']
+const skinTints = [null, '#f4adef', '#ffdc9e', '#89dfff', '#c5a4ff', '#83e6c6', '#d69be9']
 const unitModels = [null, heroModels[0], heroModels[2], heroModels[3], 'Vehicle_Pickup_Armored', 'Mech_FinnTheFrog', heroModels[2], heroModels[1]]
 const blockedContext = { alpha: false, antialias: false, powerPreference: 'high-performance', stencil: false }
 

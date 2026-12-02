@@ -17,9 +17,9 @@ with sync_playwright() as p:
             for f in ('audio.js','visuals.js','boss-skills.js','game.js'):page.add_script_tag(content=(root/f).read_text())
             return page
         page=load()
-        assert page.locator('#achievementsOpen').inner_text().endswith('0/5')
+        assert page.locator('#achievementsOpen').inner_text().endswith('0/7')
         assert page.locator('#researchSettings').is_hidden() and page.locator('#eliteSettings').is_hidden()
-        page.locator('#achievementsOpen').click();assert page.locator('.achievementCard').count()==5
+        page.locator('#achievementsOpen').click();assert page.locator('.achievementCard').count()==7
         assert page.evaluate('''()=>{const e=document.querySelector('#achievementsPanel');return e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth}''')
         page.locator('#achievementsClose').click()
         page.locator('#endless').click();page.wait_for_function('phase==="play"')
@@ -29,7 +29,7 @@ with sync_playwright() as p:
         page.locator('#home').click();assert page.locator('#researchSettings').is_visible()
         page.locator('#researchRoute').select_option('3');page.locator('#skin').select_option('4');page.locator('#endless').click();assert page.evaluate('s.researchRecipe===2&&s.skin===4')
         page.evaluate('finish(false)');page.locator('#home').click();saved=page.evaluate('window.testStorage');page.close();page=load(saved)
-        assert page.locator('#achievementsOpen').inner_text().endswith('2/5')
+        assert page.locator('#achievementsOpen').inner_text().endswith('2/7')
         page.evaluate('''()=>{best.campaignUnlocked=7;start('campaign',7);s.wave=5;finish(true)}''')
         assert '末日征服者' in page.locator('#reportAchievements').inner_text();page.locator('#home').click()
         page.locator('#eliteMode').select_option('1');page.locator('#campaign').click();assert page.evaluate('s.eliteChallenge&&s.campaignStage===7')
