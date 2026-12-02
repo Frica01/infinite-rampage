@@ -20,7 +20,7 @@ export function sampleWeather(index, time, distance, count, positions, segments)
   count=Math.max(0,Math.min(weatherCapacity,Math.floor(count),Math.floor(positions.length/3),Math.floor(segments.length/6)))
   for(let i=0;i<count;i++) {
     const side=i%2?1:-1
-    const x=side*(3.9+seed(i*9+1)*5.1+Math.sin(time*p.drift+i)*.30)
+    const x=side*(3.9+(globalThis.__rampageFourLanes?1.075:0)+seed(i*9+1)*5.1+Math.sin(time*p.drift+i)*.30)
     const phase=fract(seed(i*9+2)+time*p.speed/7)
     const y=.25+(rain?1-phase:phase)*7
     const z=-4-fract(seed(i*9+3)-distance/64)*64

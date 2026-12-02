@@ -1,6 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const src=fs.readFileSync('battle-view.mjs','utf8'),helper=src.slice(src.indexOf('export function projectBattlePoint'),src.indexOf('export function createBattleView')).replace('export function','function');
-const fast=vm.runInNewContext('const laneWidth=2.15,depthScale=48;'+helper+';projectBattlePoint');
+const mapping=src.slice(src.indexOf('export const worldLaneCount'),src.indexOf('export function battlePosition')).replaceAll('export ','');
+const fast=vm.runInNewContext('const laneWidth=2.15,depthScale=48;'+mapping+helper+';projectBattlePoint');
 // Independent column-major matrix multiplication and homogeneous projection, matching the old two-step implementation.
 function mul(a,b){return Array.from({length:16},(_,i)=>{let c=i>>2,r=i%4;return a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3]})}
 function apply(m,v){return Array.from({length:4},(_,r)=>m[r]*v[0]+m[4+r]*v[1]+m[8+r]*v[2]+m[12+r]*v[3])}

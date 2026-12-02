@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { chamferedFacade, facadeTint } from './cartoon-style.mjs'
-import { laneWidth, roadsideCenter } from './battle-view.mjs'
+import { laneWidth, roadsideCenter, worldLaneCount, worldLaneCenter } from './battle-view.mjs'
 import { weatherProfiles, weatherCapacity, weatherBudget, sampleWeather } from './weather-visuals.mjs'
 
 const palettes = [
@@ -13,7 +13,7 @@ const repeat = 126
 const roadLength = 200
 const roadCenter = -50
 const asphaltRepeat = 28
-export function roadSpan(){return {near:roadCenter+roadLength/2,far:roadCenter-roadLength/2,width:laneWidth*3.19}}
+export function roadSpan(){return {near:roadCenter+roadLength/2,far:roadCenter-roadLength/2,width:laneWidth*(worldLaneCount()+.19)}}
 const tile = new T.Object3D()
 const noise = n => { const v = Math.sin(n * 127.1 + 13.7) * 43758.5453; return v - Math.floor(v) }
 const dusk = ['#71879c', '#51476e', '#956b65', '#5b8289'].map(color => new T.Color(color))
@@ -28,7 +28,7 @@ export function buildRoadMarkings() {
   const laneDashes = []
   for (let i = 0; i < 3 * repeat / 3; i++) {
     const z = 42 - i * 3
-    for (const boundary of [-.5, .5]) {
+    for (const boundary of (worldLaneCount()===4?[-1,0,1]:[-.5,.5])) {
       const wear = .80 + noise(i % (repeat / 3) + boundary) * .16
       laneDashes.push([boundary * laneWidth, .012, z, .055, .012, 1.15, 0, new T.Color().setScalar(wear)])
     }
@@ -52,7 +52,7 @@ export function worldAccentLayout(index){
  const solid=[],glow=[];
  // Alternate distant and near groups; first half is a distributed low-quality subset.
  for(const i of [0,2,4,6,8,10,1,3,5,7,9,11])for(const side of [-1,1])for(const block of [0,1]){
-  const x=side*(5.6+(i%3)*.7),z=10-i*10.5-block*126,shade=worldAccentColors[index]??worldAccentColors[0];
+  const x=side*(5.6+worldLaneCenter()*laneWidth+(i%3)*.7),z=10-i*10.5-block*126,shade=worldAccentColors[index]??worldAccentColors[0];
   if(index===0){ // abandoned car silhouette + broken roadside barrier
    solid.push([x,.35,z,1.6,.7,2.3,side*.22,'#526c77'],[x,.86,z-.16,1.18,.37,1.15,side*.22,'#79909b']);
    glow.push([x,.46,z+1.12,.92,.12,.08,side*.22,'#e3bf85']);
@@ -192,7 +192,7 @@ export function createBattleWorld(scene, assets, roadDistance) {
   const ground = new T.Mesh(new T.BoxGeometry(440, 0.8, 340), concrete)
   ground.position.set(0, -0.51, -100)
   ground.receiveShadow = true
-  const road = new T.Mesh(new T.PlaneGeometry(laneWidth * 3.19, roadLength), roadMaterial)
+  const road = new T.Mesh(new T.PlaneGeometry(roadSpan().width, roadLength), roadMaterial)
   road.rotation.x = -Math.PI / 2
   road.position.set(0, 0, roadCenter)
   road.receiveShadow = true
@@ -242,12 +242,12 @@ export function createBattleWorld(scene, assets, roadDistance) {
   const postBodies = [], reflectors = []
   const postSpacing = 14
   for (const side of [-1, 1]) {
-    shoulders.push([side * 4.12, -0.04, roadCenter, 1.2, 0.12, roadLength], [side * 3.48, 0.07, roadCenter, 0.14, 0.15, roadLength])
-    fixedPaint.push([side * 3.08, 0.012, roadCenter, 0.055, 0.012, roadLength], [side * 3.56, .151, roadCenter, .095, .012, roadLength])
+    shoulders.push([side * (4.12+worldLaneCenter()*laneWidth), -0.04, roadCenter, 1.2, 0.12, roadLength], [side * (3.48+worldLaneCenter()*laneWidth), 0.07, roadCenter, 0.14, 0.15, roadLength])
+    fixedPaint.push([side * (3.08+worldLaneCenter()*laneWidth), 0.012, roadCenter, 0.055, 0.012, roadLength], [side * (3.56+worldLaneCenter()*laneWidth), .151, roadCenter, .095, .012, roadLength])
     for (let i = 0; i < 3 * repeat / postSpacing; i++) {
       const z = 48 - i * postSpacing
-      postBodies.push([side * 3.86, .30, z, .19, .58, .22])
-      reflectors.push([side * 3.86, .52, z, .20, .10, .23])
+      postBodies.push([side * (3.86+worldLaneCenter()*laneWidth), .30, z, .19, .58, .22])
+      reflectors.push([side * (3.86+worldLaneCenter()*laneWidth), .52, z, .20, .10, .23])
     }
     for (let i = 0; i < 26; i++) {
       const n = i * 11 + side * 111

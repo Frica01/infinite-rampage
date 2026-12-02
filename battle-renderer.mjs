@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { battlePosition, createBattleView, depthScale, enemyFacing, laneWidth } from './battle-view.mjs'
+import { battlePosition, createBattleView, depthScale, enemyFacing, laneWidth, worldLaneCenter } from './battle-view.mjs'
 import { battleAssets, createFarModelBatch, createModelActor, enemyAppearance, heroModels, supportHumanModels, preloadBattleModels, battleModelReadiness, setWeapon, applyWeaponQuality } from './battle-models.mjs'
 import { createBattleWorld } from './battle-world.mjs'
 import { createSupportVisuals, supportTravel } from './support-visuals.mjs'
@@ -146,7 +146,7 @@ export function createBattleRenderer(canvas, adapters) {
     if(enemy.slow>0)color='#a0e2ff'
     if(time-(enemy.lastShieldHit??-100)<.12)color='#a9e8ff'
     if(time-(enemy.lastBodyHit??-100)<.16)color='#ffc7bd'
-    const ok=batch.add(Math.floor(phase),enemy.lane*laneWidth,hover,-enemy.z*depthScale,tall,enemyFacing(enemy.lane,playerLane,enemy.z),color,horizontal)
+    const ok=batch.add(Math.floor(phase),(enemy.lane-worldLaneCenter())*laneWidth,hover,-enemy.z*depthScale,tall,enemyFacing(enemy.lane,playerLane,enemy.z),color,horizontal)
     if(ok){farMembers.add(enemy);farCount++}
     return ok
   }
@@ -476,7 +476,7 @@ export function createBattleRenderer(canvas, adapters) {
     },
     projectEnemy(enemy) {
       const actor=actors.get(enemy),shape=enemyAppearance(enemy);
-      const anchor=actor?view.project(actor.root.position.x/laneWidth,-actor.root.position.z/depthScale,actor.root.position.y+actor.root.scale.y*(actor.pose.scale.y+actor.pose.position.y)+.25):view.project(enemy.lane,enemy.z,shape.height+.25);
+      const anchor=actor?view.project(actor.root.position.x/laneWidth+worldLaneCenter(),-actor.root.position.z/depthScale,actor.root.position.y+actor.root.scale.y*(actor.pose.scale.y+actor.pose.position.y)+.25):view.project(enemy.lane,enemy.z,shape.height+.25);
       return {...anchor,bodyWidth:shape.horizontal,bodyHeight:shape.height,baseHeight:shape.baseHeight,modelKey:actor?.key??null}
     },
     stats: () => report,

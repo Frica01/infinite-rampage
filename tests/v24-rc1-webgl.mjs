@@ -111,5 +111,25 @@ try{
   await page.screenshot({path:resolve(out,`${width}-stress.png`)})
   results.push({width,height,gpu,software:/swiftshader|llvmpipe|software/i.test(gpu),...samples});await page.close()
  }
+ // Four-lane opt-in acceptance on the real production renderer, isolated from three-lane tests.
+ for(const [width,height] of [[390,844],[1280,720]]){
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/?lanes=4');
+  await page.waitForFunction(()=>window.__battleRenderStats?.engine==='three-webgl2',undefined,{timeout:60000});
+  const result=await page.evaluate(()=>{
+   start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=1;
+   const row={z:.42,ids:evolutionGateIds(s),born:s.t,reveal:0};s.gates=[row];phase='pause';draw(0);
+   const first=window.__battleRenderStats.gateCount,inside=[];
+   for(const z of [.42,.22,.061]){row.z=z;for(const x of [-1,2]){s.lane=s.x=x;draw(0);
+    const points=battleLanes.flatMap(l=>[-.44,.44].flatMap(dx=>[0,2.13].map(y=>renderer.project(l+dx,z,y))));
+    inside.push(points.every(p=>p.visible&&p.x>=-1&&p.x<=innerWidth+1&&p.y>=-1&&p.y<=innerHeight+1));
+   }}
+   row.z=.42;s.lane=s.x=0;draw(0);return {first,inside,ids:row.ids.length,lanes:laneCount,engine:window.__battleRenderStats.engine};
+  });
+  await page.screenshot({path:resolve(out,'four-lanes-'+width+'-first-frame.png')});
+  assert.equal(result.first,4);assert.equal(result.ids,4);assert.equal(result.lanes,4);assert(result.inside.every(Boolean),JSON.stringify(result));
+  assert.deepEqual(errors,[]);results.push({width,height,mode:'four-lane WebGL',...result});await page.close();
+ }
  console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release; software results do not certify hardware')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

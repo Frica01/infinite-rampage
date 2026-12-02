@@ -3,9 +3,12 @@ import { impactCameraOffset, battleFramingTargets } from './cartoon-style.mjs'
 
 export const laneWidth = 2.15
 export const depthScale = 48
+export const worldLaneCount=()=>globalThis.__rampageFourLanes?4:3
+export const worldLaneCenter=()=> (worldLaneCount()-3)*.5
+export const worldLaneX=lane=>(lane-worldLaneCenter())*laneWidth
 
 export function battlePosition(target, lane, depth, height = 0) {
-  return target.set(lane * laneWidth, height, -depth * depthScale)
+  return target.set(worldLaneX(lane), height, -depth * depthScale)
 }
 
 // 道路远端在世界 -Z 方向，怪物的模型正面 +Z 朝近端。
@@ -17,12 +20,12 @@ export function enemyFacing(lane, playerLane, depth) {
 
 export function roadsideCenter(side, distance, bounds) {
   const innerExtent = side > 0 ? -bounds.min.x : bounds.max.x
-  return side * Math.max(distance, 4.2 + innerExtent)
+  return side * Math.max(distance, 4.2 + worldLaneCenter()*laneWidth + innerExtent)
 }
 
 // One view-projection matrix per frame, instead of two matrix transforms per label.
 export function projectBattlePoint(m, view, lane, depth, y, width, height, near) {
-  const x = lane * laneWidth, z = -depth * depthScale
+  const x = worldLaneX(lane), z = -depth * depthScale
   const cameraDepth = -(view[2]*x + view[10]*z + view[14])
   const w = m[3]*x + m[7]*y + m[11]*z + m[15]
   const nx = (m[0]*x + m[4]*y + m[8]*z + m[12]) / w
@@ -50,13 +53,13 @@ export function createBattleView() {
     const locked = next?.enemies.some(enemy => enemy.fixed && !enemy.dead)
     const easing = fresh ? 1 : 1 - Math.exp(-dt * 5)
     // 战斗坐标已平滑换道，同步跟随可避免角色到达后又被镜头拉回。
-    const follow = (next?.x ?? 0) * 0.16
+    const follow = ((next?.x ?? worldLaneCenter())-worldLaneCenter()) * 0.16
     const aspect = w / h
     battleFramingTargets(next?.team ?? 1, aspect, locked, framing)
     spread = MathUtils.lerp(spread, framing.spread, easing)
     bossFraming = MathUtils.lerp(bossFraming, framing.boss, easing)
     shake = fresh || !next ? 0 : impactCameraOffset(time - (next.lastImpact ?? -100), shake, dt)
-    const portraitDistance = framing.portrait
+    const portraitDistance = framing.portrait+(worldLaneCount()===4?Math.max(.5,2.8/Math.max(.45,aspect)-2):0)
     camera.position.set(follow, 9.2 + spread + shake + Math.max(-.026,Math.min(.026,heavyShake)) + portraitDistance * 0.65, 7.8 + spread + bossFraming + portraitDistance)
     target.set(follow, 0.5 + bossFraming * 0.6, -12.8 - bossFraming * 3)
     camera.lookAt(target)
