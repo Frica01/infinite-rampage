@@ -5,7 +5,7 @@ const next={coins:1234,kills:321,level:8,wins:3,training:4,campaignUnlocked:3,ex
 assert.deepEqual(parseBackup(encodeBackup(next)),next);
 assert.deepEqual(parseBackup(encodeBackup({})),{});
 assert.deepEqual(parseBackup(encodeBackup(old)),old);
-for (const p of [null,[],{coins:-1},{training:1.2},{campaignUnlocked:8},{coins:Infinity},{exploration:{fusions:16}},{exploration:{trial:'true'}},{bestiary:Array(15).fill({seen:false,kills:0,first:''})},{bestiary:[{seen:true,kills:-1,first:''}]},JSON.parse('{"__proto__":{"polluted":true}}')]) assert.throws(()=>validateProgress(p));
+for (const p of [null,[],{coins:-1},{training:1.2},{campaignUnlocked:8},{coins:Infinity},{exploration:{fusions:16}},{exploration:{trial:'true'}},{bestiary:Array(19).fill({seen:false,kills:0,first:''})},{bestiary:[{seen:true,kills:-1,first:''}]},JSON.parse('{"__proto__":{"polluted":true}}')]) assert.throws(()=>validateProgress(p));
 for (const raw of ['{','{}',JSON.stringify({...JSON.parse(encodeBackup(next)),schema:2}),' '.repeat(MAX_BACKUP_BYTES+1)]) assert.throws(()=>parseBackup(raw));
 assert.equal({}.polluted,undefined);
 console.log('PASS: save round-trip, legacy/empty save, malformed/future/oversized data and prototype keys rejected');

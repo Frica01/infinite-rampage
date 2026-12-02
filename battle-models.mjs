@@ -1,3 +1,4 @@
+import {exoticKeys,createExoticAsset} from './exotic-models.mjs'
 import { softenActorMaterial, boostEnemyVertexColors } from './cartoon-style.mjs'
 import { simplifyFarIndices } from './far-lod.mjs'
 import { AnimationMixer, Box3, Color, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedMesh, LoopOnce, LoopRepeat, Object3D, Quaternion, Vector3 } from 'three'
@@ -14,6 +15,7 @@ let pending = 0, failed = 0
 function pump() {
   while (pending < 4 && queue.length) {
     const key = queue.shift()
+    if(exoticKeys.includes(key)){try{models.set(key,createExoticAsset(key))}catch(error){failed++;failedKeys.add(key);console.warn('Exotic model failed',key,error)}continue}
     pending++
     const url = urls[`./assets/art/${key}.glb`] ?? urls[`./assets/glb/${key}.glb`]
     loader.loadAsync(url).then(gltf => {
@@ -78,7 +80,7 @@ const clipNames = {
 }
 
 // Only combat-critical assets gate the 3D renderer; missing scenery is nonfatal.
-const requiredBattleModels = [...new Set([...heroModels, ...supportHumanModels, ...enemyModels,
+const requiredBattleModels = [...new Set([...heroModels, ...supportHumanModels, ...enemyModels, ...exoticKeys,
   'Chest', 'Vehicle_Pickup_Armored', 'Vehicle_Truck_Armored', 'Mech_FinnTheFrog', ...weaponModels])]
 let battleReadiness = 'asset-loading'
 export function battleModelReadiness() {
@@ -287,9 +289,9 @@ export function createFarModelBatch(key, scene, capacity = 180) {
 
 export function enemyAppearance(enemy) {
   const key = enemy.nest ? 'Chest' : enemy.hiddenBoss || enemy.worldBoss || (enemy.variant === 1 && enemy.fixed) ? 'ChibiEnemy11'
-    : enemy.boss ? 'ChibiEnemy8' : enemyModels[enemy.kind] ?? 'ChibiEnemy0'
+    : enemy.boss ? 'ChibiEnemy8' : (enemy.kind>=11?['ExoticCourier','ExoticSpider','ExoticBull','ExoticSpore'][enemy.kind-11]:enemyModels[enemy.kind]) ?? 'ChibiEnemy0'
   let height = enemy.worldBoss ? 7.4 : enemy.giant ? 5.5 : enemy.fixed ? 5.1 : enemy.boss ? 3.6 :
-    [1.96, 1.62, 2.48, 1.55, 1.24, 1.85, 1.85, 1.92, 2.4, 2.48, 1.94][enemy.kind] ?? 1.9
+    [1.96, 1.62, 2.48, 1.55, 1.24, 1.85, 1.85, 1.92, 2.4, 2.48, 1.94, 2.05, 1.78, 2.65, 1.95][enemy.kind] ?? 1.9
   if (enemy.small) height *= 0.58
   if (enemy.elite && !enemy.boss) height *= 1.15
   if (enemy.mutation === '巨型') height *= 1.45
@@ -298,7 +300,7 @@ export function enemyAppearance(enemy) {
   if(enemy.boss||enemy.giant||enemy.worldBoss||enemy.fixed)return {key,height,horizontal:height,baseHeight};
   const growth=enemy.small?1.05:enemy.mutation==='巨型'?1.10:([1.15,1.10,1.25,1.15,1.05,1.15,1.15,1.15,1,1.25,1.15][enemy.kind]??1.15);
   height=Math.min(4.6,baseHeight*growth);
-  const desired=enemy.small?1.05:enemy.mutation==='巨型'?1.04:[2,9].includes(enemy.kind)?1.12:1.08;
+  const desired=enemy.small?1.05:enemy.mutation==='巨型'?1.04:[2,9,13].includes(enemy.kind)?1.12:1.08;
   // Width growth is bounded by model footprint; never make the previous silhouette narrower.
   const footprint=models.get(key)?.footprint??1;
   const horizontal=baseHeight*Math.min(desired,Math.max(1,1.86/Math.max(.01,footprint*baseHeight)));

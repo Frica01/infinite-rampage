@@ -298,7 +298,7 @@ function pushElementalProc(items,record){
 }
 
 // Compact fallback drawings match the actual chibi GLB silhouettes. No extra gameplay effects.
-const chibiPalette=[['#76d914','#26734b','#ffd329'],['#ff7416','#78224e','#ffe3a0'],['#ec541b','#722b78','#ffd65f'],['#7627ed','#353b9b','#48f9f0'],['#00cf79','#087e69','#d8ff56'],['#c51de6','#7522b3','#66ffcc'],['#ffc259','#7841b9','#ce81ff'],['#ff3437','#981d50','#ffda21'],['#f23b57','#702b87','#ffdd70'],['#087ee9','#3238a4','#69edff'],['#00b983','#167d8b','#ffdc2d']];
+const chibiPalette=[['#76d914','#26734b','#ffd329'],['#ff7416','#78224e','#ffe3a0'],['#ec541b','#722b78','#ffd65f'],['#7627ed','#353b9b','#48f9f0'],['#00cf79','#087e69','#d8ff56'],['#c51de6','#7522b3','#66ffcc'],['#ffc259','#7841b9','#ce81ff'],['#ff3437','#981d50','#ffda21'],['#f23b57','#702b87','#ffdd70'],['#087ee9','#3238a4','#69edff'],['#00b983','#167d8b','#ffdc2d'],['#ff9b21','#35435d','#ffe880'],['#7943e9','#43278a','#6affe6'],['#df5331','#753435','#ffb127'],['#00d7a3','#148678','#d3ff63']];
 // Canvas uses the same species growth policy as enemyAppearance, with a separate screen-space width guard.
 function enemyVisualGrowth(e){
  if(e.nest||e.boss||e.giant||e.worldBoss||e.fixed)return 1;
@@ -306,9 +306,9 @@ function enemyVisualGrowth(e){
 }
 function enemyCanvasMetrics(e,k,lanePixels){
  const special=e.boss||e.nest||e.giant||e.worldBoss||e.fixed;
- const base=(e.worldBoss?5.2:e.giant?3.3:e.fixed?3:e.boss?2.1:e.kind===2?1.35:e.kind===1?.8:1)*(e.mutation==='巨型'?1.45:1)*(e.small?.58:1)*(e.elite&&!e.boss&&!e.nest?1.15:1);
+ const base=(e.worldBoss?5.2:e.giant?3.3:e.fixed?3:e.boss?2.1:e.kind===2||e.kind===13?1.35:e.kind===1?.8:1)*(e.mutation==='巨型'?1.45:1)*(e.small?.58:1)*(e.elite&&!e.boss&&!e.nest?1.15:1);
  const growth=enemyVisualGrowth(e),height=base*growth;
- const desired=e.small?1.05:e.mutation==='巨型'?1.04:[2,9].includes(e.kind)?1.12:1.08;
+ const desired=e.small?1.05:e.mutation==='巨型'?1.04:[2,9,13].includes(e.kind)?1.12:1.08;
  const r=18*k*height;
  const horizontal=special?1:Math.min(desired,Math.max(1,.88*lanePixels/Math.max(1,2.9*18*k*base)))/growth;
  return {k:k*height,r,horizontal};
@@ -320,7 +320,11 @@ function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
  const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;const life=lifePose(e,t,((t*(kind===1?1.5:.8)+e.z*2)%1),move>0,e.z>.85?'low':'medium');ctx.translate(0,bob-life.lift);ctx.rotate(life.roll);ctx.scale(1-life.squash*.4,1+life.squash);if(!warning&&!e.nest){const v=elasticImpact(t-(e.lastBodyHit??-100),e.hitStrength??.5)*(e.boss?.035:.17);ctx.scale(1+v*.55,1-v)}const fill=flash?feedback:e.rareHunt?'#c74bf2':e.mutation==='晶化'?'#24c9ed':e.mutation==='狂暴'?'#ff493e':e.mutation==='巨型'?'#eaa34b':e.elite&&!e.boss&&!e.nest?'#f3b51c':base;
  if(e.nest){shape(0,-.68,.92,.68,dark);shape(0,-.83,.72,.43,accent);shape(0,-.55,.22,.22,fill);ctx.restore();return}
  const eyes=(y,w=.36)=>{const fierce=[0,1,2,7,8,9].includes(kind),blink=!warning&&((t+e.z*3+kind*.37)%4.3)<.10,openness=blink?.16:warning?1.18:1;for(const side of [-1,1]){shape(side*w,y,.20,(fierce?.16:.24)*openness,kind===6?'#4c4265':'#fff4db');shape(side*w,y+.015,.092,(fierce?.085:.13)*openness,kind===6?accent:'#26394c');if(!blink)shape(side*w-.025,y-.025,.032,.035,'#fff');if(fierce){ctx.save();ctx.translate(side*w,y-.15);ctx.rotate(side*.28);shape(0,0,.23,.05,dark);ctx.restore()}else if([4,5,10].includes(kind))shape(side*w*1.48,y+.19,.09,.04,'#f7a6af')}};
- if(kind===4){shape(0,-.83,1.04,.94,fill);shape(0,-.47,.63,.32,accent);eyes(-1.08);shape(0,-.85,.16,.06,dark)}
+ if(kind===11){shape(0,-.70,1.05,.55,fill);shape(0,-1.12,.88,.38,accent);for(const a of [-1,1]){shape(a*.80,-.22,.29,.30,dark);shape(a*.80,-.22,.11,.13,accent)}shape(0,-1.72,.55,.57,'#e8bf8b');shape(0,-2.04,.66,.26,fill);shape(0,-1.67,.48,.12,dark)}
+ else if(kind===12){for(const a of [-1,1])for(let j=0;j<3;j++){ctx.strokeStyle=j%2?accent:dark;ctx.lineWidth=.13;ctx.beginPath();ctx.moveTo(a*.45,-.9);ctx.lineTo(a*(.9+j*.11),-1.2+j*.12+Math.sin(t*8+j)*.12);ctx.lineTo(a*(1.13+j*.07),-.15+j*.03);ctx.stroke()}shape(0,-.88,.72,.64,fill);shape(0,-1.2,.54,.35,dark);eyes(-1.22,.23);shape(0,-1.55,.20,.19,accent)}
+ else if(kind===13){for(const a of [-1,1]){shape(a*.48,-.28,.29,.40,dark);ctx.strokeStyle=accent;ctx.lineWidth=.22;ctx.beginPath();ctx.moveTo(a*.40,-1.75);ctx.lineTo(a*.94,-2.22);ctx.lineTo(a*1.04,-2.65);ctx.stroke()}shape(0,-1.02,1.02,.84,fill);shape(0,-1.72,.73,.65,fill);eyes(-1.78);shape(0,-1.38,.45,.24,dark);shape(0,-.88,.25,.35,accent)}
+ else if(kind===14){const drift=.09*Math.sin(t*4);for(let j=0;j<5;j++){ctx.strokeStyle=dark;ctx.lineWidth=.12;ctx.beginPath();ctx.moveTo((j-2)*.26,-.85+drift);ctx.quadraticCurveTo((j-2)*.34+Math.sin(t*5+j)*.15,-.42,(j-2)*.25,-.12+drift);ctx.stroke()}shape(0,-1.35+drift,1.04,.84,fill);for(let j=0;j<5;j++)shape((j-2)*.29,-1.91+Math.abs(j-2)*.14+drift,.13,.15,accent);eyes(-1.28+drift);shape(0,-1.02+drift,.15,.06,dark)}
+ else if(kind===4){shape(0,-.83,1.04,.94,fill);shape(0,-.47,.63,.32,accent);eyes(-1.08);shape(0,-.85,.16,.06,dark)}
  else if(kind===3){shape(0,-1.12,.95,.71,fill);for(const side of [-1,1]){shape(side*.97,-1.1,.45,.25,dark);shape(side*.97,-1.28,.34,.095,accent)}shape(0,-1.15,.66,.32,dark);shape(0,-1.15,.27,.22,accent);shape(0,-.43,.30,.16,accent)}
  else if(kind===1){for(const side of [-1,1])shape(side*.5,-.19+side*life.stride*.15,.22,.32,dark);shape(0,-.77,.99,.61,fill);shape(0,-1.35,.70,.62,fill);for(const side of [-1,1])shape(side*.53,-1.87,.22,.40,dark);eyes(-1.45,.29);shape(0,-1.11,.42,.22,accent);shape(0,-1.2,.16,.09,dark);for(const side of [-1,1])shape(side*.15,-1.01,.055,.075,'#fff4db')}
  else{const heavy=[2,8,9].includes(kind),width=heavy?.86:.64;for(const side of [-1,1]){shape(side*.34,-.22+side*(bob+life.stride*.11),.23,.34,dark);shape(side*(width+.08),-.95,heavy?.38:.25,heavy?.48:.36,fill)}shape(0,-1,width,.80,kind===6||kind===10?dark:fill);shape(0,-1.76,heavy?.73:.79,.65,fill);eyes(-1.85);shape(0,-1.55,.18,.06,dark);if(kind===6){for(const x of [-.11,0,.11])shape(x,-1.54,.04,.055,'#fff4db')}shape(0,-.97,.34,.31,accent);
@@ -465,7 +469,8 @@ const lifeProfiles=[
  [.055,.040,.035,1.4], // bomber: frantic steps
  [.013,.008,.012,.6], // boss: mass
  [.013,.008,.010,.6], // shield: steady
- [.018,.023,.025,.72] // healer: gentle sway
+ [.018,.023,.025,.72], // healer: gentle sway
+ [.025,.038,.013,1.25], [.035,.055,.024,1.4], [.022,.012,.015,.60], [.035,.048,.055,.8]
 ];
 function lifePose(e,time,phase,moving,quality,out={}){
  const p=lifeProfiles[e.kind]||lifeProfiles[0],s=Math.sin(phase*Math.PI*2),c=Math.cos(phase*Math.PI*2);

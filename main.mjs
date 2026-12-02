@@ -8,7 +8,7 @@ import { installSaveBackup } from './save-backup.mjs'
 
 globalThis.createBattleRenderer = createBattleRenderer
 globalThis.rampageHeroPortraits = import.meta.glob('./assets/portraits/hero*.png',{eager:true,import:'default',query:'?url'})
-globalThis.rampageEnemyPortraits = import.meta.glob('./assets/portraits/enemy*.png',{eager:true,import:'default',query:'?url'})
+globalThis.rampageEnemyPortraits = import.meta.glob(['./assets/portraits/enemy*.png','./assets/portraits/enemy*.svg'],{eager:true,import:'default',query:'?url'})
 
 function loadClassic(src) {
   return new Promise((resolve, reject) => {

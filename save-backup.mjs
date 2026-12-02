@@ -27,7 +27,7 @@ export function validateProgress(p) {
       if (own(e,k)) requireValid(integer(e[k],max));
   }
   if (own(p,'bestiary')) {
-    requireValid(Array.isArray(p.bestiary) && p.bestiary.length <= 14);
+    requireValid(Array.isArray(p.bestiary) && p.bestiary.length <= 18);
     for (const r of p.bestiary) {
       fields(r,['seen','kills','first']);
       requireValid(typeof r.seen === 'boolean' && integer(r.kills) && typeof r.first === 'string' && r.first.length <= 48);

@@ -92,6 +92,11 @@ try{
     for(const [kind,lane,z] of [[2,-1,.17],[9,1,.17],[0,0,.32],[4,-1,.37],[1,1,.37],[10,0,.55],[3,1,.67]]){enemy(false,kind,lane,z);const e=s.enemies.at(-1);e.elite=false;e.hp=e.max}
     s.enemies.find(e=>e.kind===4).small=true;phase='pause';draw(0)})
   await page.screenshot({path:resolve(out,width+'-monster-lineup.png')})
+  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;
+    for(let i=0;i<4;i++){enemy(false,11+i,i%3-1,.24+i*.13);const e=s.enemies.at(-1);e.elite=false;e.shot=0}
+    for(const e of s.enemies){if(e.kind!==13)updateRangedAttack(s,e,.01)}
+    phase='pause';draw(0)})
+  await page.screenshot({path:resolve(out,width+'-exotic-lineup.png')})
   assert.deepEqual(errors,[]);results.push({width,height,errors,mode:'Canvas fallback layout'});await page.close()
  }
  console.log('PASS: production browser, 3 viewport sizes, six UI screens, real portraits, no page errors or horizontal overflow')
