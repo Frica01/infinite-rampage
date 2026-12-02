@@ -146,7 +146,15 @@ try{
   assert.equal(arrival.lane,warning.to);assert.equal(arrival.to,warning.to);assert.equal(arrival.from,-1);
   assert(arrival.spent&&arrival.x>warning.x+10&&arrival.engine==='three-webgl2',JSON.stringify(arrival));
   await page.screenshot({path:resolve(out,'four-lanes-'+width+'-blink-arrival.png')});
-  assert.deepEqual(errors,[]);results.push({width,height,mode:'four-lane WebGL',...result,warning,arrival});await page.close();
+  const player=await page.evaluate(()=>{
+    start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.x=s.lane=0;
+    const old=renderer.project(s.x,.04,0).x;
+    s.buildPoints[0]=4;playerBlink(s,1);phase='pause';draw(0);
+    return {from:s.playerBlinkFX.from,to:s.playerBlinkFX.to,x:s.x,lane:s.lane,old,projected:renderer.project(s.x,.04,0).x,active:blinkBuff(s,0),engine:window.__battleRenderStats.engine};
+  });
+  assert(player.from===0&&player.to===2&&player.x===2&&player.lane===2&&player.active&&player.projected>player.old+10&&player.engine==='three-webgl2',JSON.stringify(player));
+  await page.screenshot({path:resolve(out,'four-lanes-'+width+'-player-blink.png')});
+  assert.deepEqual(errors,[]);results.push({width,height,mode:'four-lane WebGL',...result,warning,arrival,player});await page.close();
  }
  console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release; software results do not certify hardware')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

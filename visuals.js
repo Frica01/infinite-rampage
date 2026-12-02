@@ -782,9 +782,9 @@ function drawHunterBlinks(ctx,P,a){
   ctx.globalAlpha=.65;ctx.strokeStyle='#e4aaff';ctx.setLineDash?.([5,5]);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash?.([]);
   ctx.globalAlpha=1;ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.strokeStyle='#17212a';ctx.lineWidth=3;ctx.strokeText('闪现落点',p.x,p.y-r*.5-5);ctx.fillStyle='#ffd6ff';ctx.fillText('闪现落点',p.x,p.y-r*.5-5);
  }
- for(const e of a.blinkEffects??[]){const age=(a.t-e.at)/e.duration;if(age<0||age>=1)continue;const p=P(e.from,e.z,.03),q=P(e.to,e.z,.03),top=P(e.to,e.z,1.8);if(!valid(p)||!valid(q)||!valid(top))continue;
-  const r=Math.max(10,30*q.k),alpha=1-age;ring(p,r*(1+age),'#b692ff',alpha*.85);ring(q,r*(.6+age),'#edb8ff',alpha);
-  ctx.globalAlpha=alpha*.8;ctx.strokeStyle='#e3b2ff';ctx.lineWidth=Math.max(2,5*q.k);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
+ for(const e of [...(a.blinkEffects??[]),...(a.playerBlinkFX?[a.playerBlinkFX]:[])]){const age=(a.t-e.at)/e.duration;if(age<0||age>=1)continue;const p=P(e.from,e.z,.03),q=P(e.to,e.z,.03),top=P(e.to,e.z,1.8);if(!valid(p)||!valid(q)||!valid(top))continue;
+  const r=Math.max(10,30*q.k),alpha=1-age,c=e.color??'#edb8ff';ring(p,r*(1+age),e.player?c:'#b692ff',alpha*.85);ring(q,r*(.6+age),c,alpha);
+  ctx.globalAlpha=alpha*.8;ctx.strokeStyle=e.player?c:'#e3b2ff';ctx.lineWidth=Math.max(2,5*q.k);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
   ctx.globalAlpha=alpha*.9;ctx.strokeStyle='#fff1ff';ctx.lineWidth=Math.max(1.5,3*q.k);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(top.x,top.y);ctx.stroke();
  }
  ctx.restore();

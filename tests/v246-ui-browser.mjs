@@ -141,6 +141,16 @@ try{
  await fourPage.goto('http://127.0.0.1:'+server.address().port+'/?lanes=4');
  await fourPage.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas');
  const four=await fourPage.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.gates=[{z:.42,ids:evolutionGateIds(s),born:s.t,reveal:0}];phase='pause';draw(0);return {count:laneCount,ids:s.gates[0].ids.length,regions:[.125,.375,.625,.875].map(x=>laneAtScreen(x*innerWidth,innerWidth))}});
- assert.deepEqual(four,{count:4,ids:4,regions:[-1,0,1,2]});await fourPage.screenshot({path:resolve(out,'four-lanes-390-canvas.png')});await fourPage.close();
+ assert.deepEqual(four,{count:4,ids:4,regions:[-1,0,1,2]});await fourPage.screenshot({path:resolve(out,'four-lanes-390-canvas.png')});
+ await fourPage.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=0;draw(0)});
+ await fourPage.locator('#blinkRight').click();
+ const right=await fourPage.evaluate(()=>({x:s.x,lane:s.lane,ready:s.playerBlinkReady> s.t}));
+ assert.deepEqual(right,{x:2,lane:2,ready:true});
+ assert(await fourPage.locator('#blinkLeft').isDisabled());
+ await fourPage.evaluate(()=>{s.playerBlinkReady=s.t;draw(0)});
+ await fourPage.keyboard.press('q');assert.equal(await fourPage.evaluate(()=>s.x),0);
+ await fourPage.evaluate(()=>{toggle();draw(0)});assert(await fourPage.locator('#blinkControls').isHidden());
+ await fourPage.keyboard.press('e');assert.equal(await fourPage.evaluate(()=>s.x),0);
+ await fourPage.close();
  console.log('PASS: production browser, 3 full viewport checks plus landscape result/retry, six UI screens, real portraits, no page errors or horizontal overflow')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}
