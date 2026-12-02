@@ -154,7 +154,22 @@ try{
   });
   assert(player.from===0&&player.to===2&&player.x===2&&player.lane===2&&player.active&&player.projected>player.old+10&&player.engine==='three-webgl2',JSON.stringify(player));
   await page.screenshot({path:resolve(out,'four-lanes-'+width+'-player-blink.png')});
-  assert.deepEqual(errors,[]);results.push({width,height,mode:'four-lane WebGL',...result,warning,arrival,player});await page.close();
+  // Accelerated late-game fixture: real spawn, two-stage scheduler and shared projected warnings.
+  const raidFirst=await page.evaluate(()=>{
+    start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.wave=20;s.t=418;s.bossWave=19;update(.01);
+    const e=s.enemies.find(e=>e.worldBoss);e.z=.52;e.hp=e.max*.35;e.skillTimer=0;s.x=s.lane=0;updateBossSkills(s,.01);phase='pause';draw(0);
+    return {name:e.cast.name,lanes:e.cast.lanes,total:e.cast.total,mask:bossDangerMask(s),engine:window.__battleRenderStats.engine};
+  });
+  assert(raidFirst.lanes.length===2&&raidFirst.total===1.6&&raidFirst.mask!==15&&raidFirst.engine==='three-webgl2');
+  await page.screenshot({path:resolve(out,'four-lanes-'+width+'-raid-first.png')});
+  const raidFollow=await page.evaluate(()=>{
+    const e=s.enemies.find(e=>e.worldBoss),c=e.cast;s.x=s.lane=battleLanes.find(l=>!c.lanes.includes(l));
+    s.t+=c.left;updateBossSkills(s,c.left+.001);s.t+=.46;updateBossSkills(s,.46);draw(0);
+    return {name:e.cast.name,lanes:e.cast.lanes,total:e.cast.total,mask:bossDangerMask(s),exposed:e.exposedUntil>s.t,engine:window.__battleRenderStats.engine};
+  });
+  assert(raidFollow.lanes.length===3&&raidFollow.total===1.8&&raidFollow.mask!==15&&raidFollow.exposed&&raidFollow.engine==='three-webgl2');
+  await page.screenshot({path:resolve(out,'four-lanes-'+width+'-raid-follow.png')});
+  assert.deepEqual(errors,[]);results.push({width,height,mode:'four-lane WebGL',...result,warning,arrival,player,raidFirst,raidFollow});await page.close();
  }
  console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release; software results do not certify hardware')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

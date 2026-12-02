@@ -57,15 +57,25 @@ function bossCastLanes(e,tier,x){
  if(e.worldBoss&&tier===4){const safe=lane===last?last-1:lane+1;lanes=all.filter(l=>l!==safe)}
  return {lane,ice,lanes};
 }
+// Independently telegraphed raid strikes. Reserve a reachable adjacent safe lane.
+function raidCastProfile(e,tier,x){
+ const all=bossLanes(),lane=Math.max(all[0],Math.min(all.at(-1),Math.round(x))),adj=lane===all.at(-1)?lane-1:lane+1;
+ const pair=[lane,all.find(l=>l!==lane&&l!==adj)],triple=all.filter(l=>l!==adj),follow=!!e.raidFollow;
+ if(tier===1)return {lanes:pair,name:'裂界震荡',color:'#ffae74',total:1.6,raidFollow:false};
+ if(tier===2)return {lanes:lane===all[0]||lane===all.at(-1)?[all[0],all.at(-1)]:all.slice(1,-1),name:'双域封锁',color:'#ff9575',total:1.7,raidFollow:false};
+ if(tier===3)return follow?{lanes:triple,name:'裂界追击',color:'#ef9bff',total:1.8,raidFollow:true}:{lanes:pair,name:'裂界连震 · 第一击',color:'#ffb17c',total:1.6,raidFollow:false};
+ return follow?{lanes:pair,name:'终焉连击 · 第二击',color:'#ef9bff',total:1.7,raidFollow:true}:{lanes:triple,name:'终焉封锁 · 第一击',color:'#ff756b',total:1.9,raidFollow:false};
+}
 function updateBossSkills(state,dt){
  for(const e of state.enemies){if(!e.fixed||e.dead||e.z>.520001)continue;
   const ratio=e.hp/e.max, next=ratio<=.1?4:ratio<=.4?3:ratio<=.7?2:1;
   if(next>(e.combatPhase||1)){e.combatPhase=next;if(recordBossDuel(state,e,next))sound(next===2?'bossPhase':next===3?'bossRage':'bossFinal',e.lane,e.z);announce(['','', '首领 · 召唤援军','首领 · 狂暴领域','首领 · 终极攻势'][next]);if(next===2){for(const l of bossLanes().slice(0,3))enemy(false,0,l,Math.min(1.1,e.z+.22));}}
   const tier=e.combatPhase||1;
-  if(e.cast){e.cast.left-=dt;if(e.cast.left<=0){const c=e.cast;const hit=c.lanes.some(l=>Math.abs(state.x-l)<.47);themedImpact(e,c,state,hit);if(hit){hurtArmy(state,state.maxHp*c.power*(1-state.armor)*(1+.08*(state.vulnerability||0)));burst(state.x,.05,c.color,15);sound('hurt')}else if(typeof bossWindow==='function'){bossWindow(state,e);if(typeof heroCounter==='function')heroCounter(state);announce('闪避成功 · 首领虚弱 2.5秒')}e.impact={...c,left:.3};e.cast=null;e.skillTimer=Math.min(e.stage===2?2.8:4.2,[4.2,3.5,2.8,2.1][tier-1]);}}
+  if(e.cast){e.cast.left-=dt;if(e.cast.left<=0){const c=e.cast;const hit=c.lanes.some(l=>Math.abs(state.x-l)<.47);themedImpact(e,c,state,hit);if(hit){hurtArmy(state,state.maxHp*c.power*(1-state.armor)*(1+.08*(state.vulnerability||0)));burst(state.x,.05,c.color,15);sound('hurt')}else if(typeof bossWindow==='function'){bossWindow(state,e,e.raid?3.5:2.5);if(typeof heroCounter==='function')heroCounter(state);announce(e.raid?'闪避成功 · 世界首领虚弱 3.5秒':'闪避成功 · 首领虚弱 2.5秒')}e.impact={...c,left:.3};e.cast=null;e.skillTimer=Math.min(e.stage===2?2.8:4.2,[4.2,3.5,2.8,2.1][tier-1]);if(e.raid){e.raidFollow=tier>=3&&!c.raidFollow;e.skillTimer=e.raidFollow?.45:e.skillTimer;}}}
   else{e.skillTimer=(e.skillTimer??(e.siegeGuard?1.2:2.5))-dt;if(e.skillTimer<=0){const {lane,ice,lanes:baseLanes}=bossCastLanes(e,tier,state.x);let lanes=baseLanes;
  if(bossLanes().length===4&&!e.worldBoss&&tier>=2&&baseLanes.length===2&&Math.random()<.35){const options=bossLanes().filter(l=>l!==lane&&Math.abs(l-lane)===1);if(options.length)lanes=[lane,options[Math.floor(Math.random()*options.length)]]}
- const occupied=new Set(state.enemies.filter(o=>o!==e&&o.fixed&&!o.dead&&o.cast).flatMap(o=>o.cast.lanes)); if(new Set([...occupied,...lanes]).size>=bossLanes().length){e.skillTimer=.25;continue;} e.cast=themedCast(e,{lane:ice?99:lane,lanes,left:lanes.length===3?1.8:ice?1.5:1.25,total:lanes.length===3?1.8:ice?1.5:1.25,color:ice?'#75dcff':'#ff704e',name:e.worldBoss?'世界震荡':tier===4?'终极冲击':ice?'冰晶封锁':'深渊烈焰',power:(e.worldBoss?.32:ice?.18:.25)*[1,1.1,1.2,1.35][tier-1]*Math.min(3,1+Math.floor(e.bossAge/15)*.25)},state);}}
+ const raid=e.raid&&bossLanes().length===4?raidCastProfile(e,tier,state.x):null;if(raid)lanes=raid.lanes;
+ const occupied=new Set(state.enemies.filter(o=>o!==e&&o.fixed&&!o.dead&&o.cast).flatMap(o=>o.cast.lanes)); if(new Set([...occupied,...lanes]).size>=bossLanes().length){e.skillTimer=.25;continue;} e.cast=themedCast(e,{lane:ice?99:lane,lanes,left:lanes.length===3?1.8:ice?1.5:1.25,total:lanes.length===3?1.8:ice?1.5:1.25,color:ice?'#75dcff':'#ff704e',name:e.worldBoss?'世界震荡':tier===4?'终极冲击':ice?'冰晶封锁':'深渊烈焰',power:(e.worldBoss?.32:ice?.18:.25)*[1,1.1,1.2,1.35][tier-1]*Math.min(3,1+Math.floor(e.bossAge/15)*.25)},state);if(raid){Object.assign(e.cast,raid,{left:raid.total,power:e.cast.power*(raid.raidFollow?.6:1)});}}}
   if(e.impact){e.impact.left-=dt;if(e.impact.left<=0)e.impact=null}
  }
 }
