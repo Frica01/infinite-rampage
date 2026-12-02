@@ -2,7 +2,7 @@ const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/st
 const src=['visuals.js','boss-skills.js','game.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
 assert(!/id="blink(?:Left|Right)"/.test(fs.readFileSync('index.html','utf8')));
 for(const four of [false,true]){
- const els={},globalEvents={},audio=[],el=()=>({style:{},value:'0',hidden:false,children:[],events:{},classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(t,fn){this.events[t]=fn},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
+ const els={},globalEvents={},audio=[],el=()=>({style:{},value:'0',hidden:false,children:[],events:{},classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},click(){this.onclick?.({detail:0})},addEventListener(t,fn){this.events[t]=fn},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
  const c=vm.createContext({__rampageFourLanes:four,document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(t,fn){globalEvents[t]=fn},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console,battleAudio:{play(t){audio.push(t);return true}}});
  vm.runInContext(src,c);
  const run=x=>vm.runInContext(x,c),n=four?4:3,at=i=>(i+.5)*390/n;
