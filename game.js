@@ -487,13 +487,13 @@ const qualities=[['普通',1,'#b9c6d4'],['稀有',1.25,'#69baff'],['史诗',1.6,
 
 // V2.4.4: presentation only; capture actual rewards and starting historical record.
 const growthFeedback=new WeakMap();
-function growthState(a){let r=growthFeedback.get(a);if(!r){r={baseline:Math.max(0,Number(best.kills)||0),record:false,reward:null};growthFeedback.set(a,r)}return r}
+function growthState(a){let r=growthFeedback.get(a);if(!r){r={baseline:Math.max(0,Number(best.kills)||0),baselineLevel:Math.max(0,Number(best.level)||0),record:false,reward:null};growthFeedback.set(a,r)}return r}
 function showGrowthReward(a,o,oldQuality,oldWeapon){
  const q=qualities[a.quality],upgrade=a.quality>oldQuality,legend=upgrade&&a.quality>=3;
  const title=o.trap?'陷阱触发':o.rescue?'救援成功':legend?q[0]+'武器觉醒':upgrade?'品质跃迁 · '+q[0]:'武器强化';
- const detail=o.trap?'攻速 −20% / 6秒':o.rescue?'援军 +3':q[0]+' '+weapons[a.weapon].name+' +'+a.weaponLevel+(a.weapon!==oldWeapon?' · 新武器':'');
+ const detail=o.trap?'攻速 −20% / 6秒':o.rescue?'援军 +3':q[0]+' '+weapons[a.weapon].name+' +'+a.weaponLevel+(a.weapon!==oldWeapon?' · 新武器':'')+(upgrade?' · '+qualities[oldQuality][0]+' → '+q[0]:'');
  const color=o.trap?'#ff657c':o.rescue?'#83e6b5':q[2],r=growthState(a),priority=legend?3:upgrade&&!o.trap&&!o.rescue?2:1;
- const duration=legend?2.2:1.45,old=r.reward;
+ const duration=legend?2.2:upgrade&&!o.trap&&!o.rescue?1.8:1.45,old=r.reward;
  // Traps remain explicit in the original notice, and cannot falsely show a quality gain.
  if(!old||a.t>=old.until||priority>=old.priority)r.reward={at:a.t,until:a.t+duration,title,detail,color,priority,style:legend?'legend':o.trap?'trap':o.rescue?'rescue':'reward',lane:o.lane,z:o.z};
  sound(o.trap?'hurt':o.rescue?'reward0':legend?'rewardLegend':upgrade?'rewardUpgrade':'reward0',o.lane,o.z);
@@ -957,6 +957,27 @@ function roundAdvice(a,win,cause){
  if(r.trap&&!win)next+=' 本局触发过陷阱，注意红箱预警。';
  return [facts,next];
 }
+// Settlement uses the records captured at the start of this run, not the just-updated save.
+function roundMoments(a){
+ const r=growthState(a),items=[];
+ const kills=Math.max(0,Math.floor(a.kills||0)),level=Math.max(0,Math.floor(a.level||0));
+ if(r.baseline>0&&kills>r.baseline)items.push('击杀新纪录 '+kills.toLocaleString()+'（+'+(kills-r.baseline).toLocaleString()+'）');
+ else if(r.baseline>0&&kills===r.baseline)items.push('追平个人击杀纪录');
+ else if(r.baseline===0&&kills>0)items.push('首次击杀纪录 '+kills.toLocaleString());
+ if(r.baselineLevel>0&&level>r.baselineLevel)items.push('等级新纪录 Lv.'+level);
+ if(a.secretFusion)items.push('秘境融合达成');
+ else if(Number.isFinite(a.firstFusionAt))items.push('流派融合达成');
+ else if(Number.isFinite(a.firstEvolutionAt))items.push('流派进化达成');
+ else if(Number.isFinite(a.firstAwakenAt))items.push('流派觉醒达成');
+ if(a.cleanBoss)items.push('无伤首领挑战完成');
+ return items.slice(0,3);
+}
+function showRoundMoments(a){
+ const items=roundMoments(a),r=growthState(a),gap=Math.max(0,r.baseline+1-(a.kills||0));
+ $('reportMoments').hidden=!items.length;$('reportMoments').textContent=items.join(' · ');
+ $('reportRecordTarget').hidden=!(r.baseline>0&&gap>0&&gap<=Math.max(5,Math.ceil(r.baseline*.25)));
+ $('reportRecordTarget').textContent=$('reportRecordTarget').hidden?'':'距刷新原击杀纪录还差 '+gap.toLocaleString()+' 只';
+}
 function showGrowthReport(a,win,cause){
  sampleRoundGrowth(a,armyDps(a),true);const r=roundRecord(a),samples=r.samples,first=samples[0],last=samples.at(-1),peak=Math.max(1,...samples.map(p=>p.dps));
  const fmt=n=>Math.round(n).toLocaleString();
@@ -989,7 +1010,7 @@ function showRoundReport(a,win,cause){setPanelMood(win?'victory':'defeat');
  $('reportLevel').textContent=num(a.level);$('reportCombo').textContent=num(a.peakCombo);$('reportIntercepts').textContent=num(a.intercepts);$('reportTeam').textContent=num(a.peakTeam||a.team);$('reportLosses').textContent=num(a.casualties);$('reportDps').textContent=num(a.peakDps);
  $('reportBuild').textContent=`${qualities[a.quality][0]} · ${weapons[a.weapon].name} +${a.weaponLevel}`;$('reportBuild').style.color=qualities[a.quality][2];$('reportEvolution').textContent=buildSummary(a,true)+growthTimeline(a)+(mysteryText(a)?' / '+mysteryText(a):'');$('reportTalent').textContent=heroTalentText(a,true)+' / '+epicProgress(a)+(a.heroEpic?' · '+heroEpics[a.role].perk:'');$('reportAchievements').textContent=a.newAchievements?.length?'新成就 · '+a.newAchievements.map(d=>d.name+'（'+d.reward+'）').join(' / '):'探索进度已记录 · '+explorationDefs.filter(d=>explorationUnlocked(d.id)).length+'/'+explorationDefs.length;refreshExploration();
  $('reportBestiary').textContent=catalogRun(a).newCount?'图鉴新增 '+catalogRun(a).newCount+' 种敌人':'图鉴遭遇与击败记录已保存';$('reportHealth').textContent=`生命 ${hp}%`;$('reportHealthBar').style.width=hp+'%';$('reportDefense').textContent=`防线 ${defense}%`;$('reportDefenseBar').style.width=defense+'%';
- showGrowthReport(a,win,cause);$('reportEvents').textContent='战场见闻 · '+(fieldEvents.filter((_,i)=>eventRun(a).mask&(1<<i)).map(d=>d.name).join(' · ')||'本局无特殊事件')+(eventRun(a).hunts?' · 猎手击破 '+eventRun(a).hunts:'');$('hud').hidden=true;$('resultReport').hidden=false;$('retry').hidden=false;$('overlay').classList.toggle('roundResult',true);$('perfInfo').hidden=true;$('reportDiagnostics').textContent='展开性能详情';$('reportDiagnostics').setAttribute?.('aria-expanded','false');
+ showRoundMoments(a);showGrowthReport(a,win,cause);$('reportEvents').textContent='战场见闻 · '+(fieldEvents.filter((_,i)=>eventRun(a).mask&(1<<i)).map(d=>d.name).join(' · ')||'本局无特殊事件')+(eventRun(a).hunts?' · 猎手击破 '+eventRun(a).hunts:'');$('hud').hidden=true;$('resultReport').hidden=false;$('retry').hidden=false;$('retry').textContent=a.mode==='campaign'?'再战本关':'再战一次';$('overlay').classList.toggle('roundResult',true);$('perfInfo').hidden=true;$('reportDiagnostics').textContent='展开性能详情';$('reportDiagnostics').setAttribute?.('aria-expanded','false');
 }
 function announce(t){s.notice=t;s.noticeTime=2.2}function finish(win,cause=null){if(phase==='end')return;cancelGesture();phase='end';$('heroHealth').hidden=true;setHudDetails(false);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(false);$('sortieGuide').hidden=true;if(s.mysteryTrial?.status==='active')s.mysteryTrial.status='expired';s.won=win;s.breach=cause==='breach'?s.breach:null;settleExploration(s,win);settleCatalog(s);settleVariants(s);settleFieldEvents(s);settleHeroEpic(s);const hasNext=win&&s.mode==='campaign'&&s.campaignStage+1<campaignStages.length;if(hasNext)best.campaignUnlocked=Math.max(campaignUnlocked(),s.campaignStage+1);$('nextStage').hidden=!hasNext;best.kills=Math.max(best.kills||0,s.kills);best.level=Math.max(best.level||1,s.level);if(win)best.wins=(best.wins||0)+1;try{localStorage.setItem('rampage-v01',JSON.stringify(best))}catch{}$('overlay').hidden=false;$('resume').hidden=true;$('combatDetails').hidden=true;$('pauseStats').hidden=true;$('perfInfo').hidden=false;$('bossPanel').hidden=true;$('notice').textContent='';$('result').textContent=win?'通关成功！':cause==='breach'?'防线失守':'暴走终止';showRoundReport(s,win,cause)}
 function rangedBoltHp(e){return Math.max(45,e.max*.18*projectileBaseHp/(enemyBaseHp*normalHpGrowth(e.bornWave)))}
@@ -1290,9 +1311,9 @@ function showPerformance(p){
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine}${p.fallbackReason?' ('+p.fallbackReason+')':''} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''}${p.gpuMs!=null?' · GPU '+p.gpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.6.5',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.6.6',recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download='rampage-v265-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const a=document.createElement('a');a.href=url;a.download='rampage-v266-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('perfExport').onclick=exportPerformance;
 function frame(now){

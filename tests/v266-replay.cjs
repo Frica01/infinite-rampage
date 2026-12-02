@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const els={},writes=[],el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
+const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(k,v){writes.push([k,v])}},Math,console});
+for(const file of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
+const run=x=>vm.runInContext(x,c);
+run('best.kills=100;best.level=8;start("endless");s.kills=98;s.level=7;finish(false)');
+assert.equal(els.reportMoments.hidden,true);assert.equal(els.reportRecordTarget.hidden,false);assert(els.reportRecordTarget.textContent.includes('3'));
+const saved=writes.length;run('finish(false)');assert.equal(writes.length,saved);
+els.retry.onclick();assert(run('phase==="play"&&s.kills===0&&growthState(s).baseline===100'));
+run('s.kills=101;s.level=9;s.firstEvolutionAt=2;finish(false)');
+assert(els.reportMoments.textContent.includes('击杀新纪录 101')&&els.reportMoments.textContent.includes('等级新纪录 Lv.9')&&els.reportMoments.textContent.includes('流派进化达成'));assert(els.reportRecordTarget.hidden);assert.equal(run('best.kills'),101);
+els.retry.onclick();run('s.kills=101;finish(false)');assert(els.reportMoments.textContent.includes('追平'));assert(!els.reportMoments.textContent.includes('新纪录'));
+run('start("campaign");s.t=2;lootHit({hp:1,z:.3,lane:0,quality:2},{damage:10});refreshGrowthHUD(s)');
+assert(els.growthReward.textContent.includes('普通 → 史诗'));assert.equal(run('s.weaponLevel'),1);
+run('finish(false)');assert.equal(els.retry.textContent,'再战本关');els.retry.onclick();assert(run('phase==="play"&&s.mode==="campaign"&&s.campaignStage===0&&s.weaponLevel===0'));
+assert(!run('JSON.stringify(best).includes("baselineLevel")'));console.log('PASS: pre-run records, exact gap, ties, real chest upgrade, one-click retry, settlement idempotence, no save schema changes');
