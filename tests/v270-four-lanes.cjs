@@ -8,7 +8,9 @@ for(const four of [false,true]){
  run('start("endless");s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.crit=0');
  assert.equal(run('evolutionGateIds(s).length'),four?4:3);
  for(let i=0;i<30;i++)assert(run('s.gateRows++;var ids=evolutionGateIds(s);ids.length===laneCount&&ids.every(id=>Number.isInteger(id)&&buffs[id])'));
- run('move(99)');assert.equal(run('s.lane'),four?2:1);run('move(-99)');assert.equal(run('s.lane'),-1);
+ assert.equal(run('laneClamp(99)'),four?2:1);assert.equal(run('laneClamp(-99)'),-1);
+ run('move(99)');assert.equal(run('s.lane'),four?2:1);run('move(-99)');assert.equal(run('s.lane'),four?1:-1);
+ if(four){assert.equal(run('s.playerBlinkReady'),8);run('s.t=s.playerBlinkReady;move(-99)');assert.equal(run('s.lane'),-1);assert.equal(run('s.x'),-1);assert.equal(run('s.playerBlinkReady'),16);}
  assert.equal(run('laneAtScreen(389,390)'),four?2:1);
  run('s.lane=s.x=laneMax;s.gates=[{z:.06001,ids:battleLanes.map((l,i)=>i===laneCount-1?0:1),born:0,reveal:1}];var old=s.damage;update(.01)');
  assert(run('s.damage>old&&s.gates.length===0'));
