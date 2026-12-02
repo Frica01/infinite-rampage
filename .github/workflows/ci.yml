@@ -20,7 +20,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
+      - name: Install locked dependencies and verify native build modules
+        run: sh scripts/install-build-deps.sh
       - run: npm test
       - run: npm run build
       - run: npm run test:ui

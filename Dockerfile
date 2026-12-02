@@ -1,7 +1,8 @@
 FROM node:22-alpine AS build
 WORKDIR /game
 COPY package.json package-lock.json ./
-RUN npm ci
+COPY scripts/install-build-deps.sh ./scripts/install-build-deps.sh
+RUN sh scripts/install-build-deps.sh
 COPY . .
 RUN npm run build
 

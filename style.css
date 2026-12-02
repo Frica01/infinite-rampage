@@ -193,11 +193,11 @@ main,#overlay,#codexPanel{touch-action:pan-y;overscroll-behavior:contain}
 @media(max-height:450px){#overlay.roundResult{padding:12px 16px;max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)))}.roundResult .reportGrid{gap:5px}.roundResult .reportGrid>div{padding:5px 7px}.roundResult .roundActions{padding-top:5px}}
 
 /* Four-lane active skill: isolated touch surface, no interference with canvas swipes. */
-#blinkControls{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(72px,calc(env(safe-area-inset-bottom) + 60px));display:grid;gap:4px;pointer-events:none;color:var(--blink-accent,#78e8ff);font-size:11px;font-weight:700;text-align:center;text-shadow:0 1px 4px #07121e;z-index:2}#blinkControls[hidden]{display:none}.blinkButtons{display:flex;gap:6px}.blinkButtons button{pointer-events:auto;touch-action:manipulation;min-width:46px;min-height:44px;margin:0;padding:5px 8px;border:1px solid var(--blink-accent,#78e8ff);border-radius:12px;background:#142c3cea;color:var(--blink-accent,#78e8ff);font-weight:800}.blinkButtons button:disabled{opacity:.4;border-color:#728795;color:#b1bec8}.blinkButtons button:focus-visible{outline:2px solid #fff;outline-offset:2px}@media(max-height:480px){#blinkControls{bottom:max(12px,env(safe-area-inset-bottom))}}
 
 /* Release candidate: mode switch is only in the lobby; keep the same local save. */
 #laneSwitch{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;margin-top:5px;border-radius:8px;border:1px solid #78d5c680;color:#b1f1dd;font-size:12px;text-decoration:none;background:#203c49}#laneSwitch[hidden]{display:none}#laneSwitch:focus-visible{outline:2px solid #fff;outline-offset:2px}
-@media(max-width:480px){#blinkControls{bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px))}#livePerf:not([hidden]){bottom:max(154px,calc(env(safe-area-inset-bottom) + 146px));max-width:90vw;text-align:right}}@media(max-height:480px){#blinkControls{bottom:max(12px,env(safe-area-inset-bottom))}#livePerf:not([hidden]){bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));right:max(12px,env(safe-area-inset-right))}}
 
 /* Release controls: direction is readable without a keyboard; keep touch targets stable. */
-.blinkButtons button{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;user-select:none;-webkit-user-select:none}.blinkButtons kbd{font:10px system-ui;opacity:.7}@media(pointer:coarse){.blinkButtons kbd{display:none}.blinkButtons button{min-width:56px}}@media(max-width:360px){.blinkButtons button{padding-inline:6px}}
+
+/* Passive flash status only; never intercepts any battle gesture. */
+#blinkControls{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(48px,calc(env(safe-area-inset-bottom) + 40px));pointer-events:none;color:var(--blink-accent,#78e8ff);font-size:11px;font-weight:700;text-shadow:0 1px 4px #07121e}#blinkControls[hidden]{display:none}

@@ -834,7 +834,7 @@ function visibleDamageFloats(a,quality){
  return floats.slice().sort((x,y)=>(y.priority-x.priority)||(y.at-x.at)||Math.abs(x.lane-a.x)-Math.abs(y.lane-a.x)).slice(0,cap);
 }
 function ageDamageFloats(dt){if(phase==='play')for(const f of floats)f.life-=dt;compactLive(floats,f=>f.life>0)}
-let W,H,D=1,selected=0,s=null,phase='menu',last=0,ambient=0,particles=[],best={},gesture=null;try{best=JSON.parse(localStorage.getItem('rampage-v01')||'{}')}catch{};if(!best||typeof best!=='object'||Array.isArray(best))best={};
+let W,H,D=1,selected=0,s=null,phase='menu',last=0,ambient=0,particles=[],best={},gesture=null,lastTouchTap=null;try{best=JSON.parse(localStorage.getItem('rampage-v01')||'{}')}catch{};if(!best||typeof best!=='object'||Array.isArray(best))best={};
 // V2.4 Alpha 6: exploration records are committed once, on round settlement.
 const explorationDefs=[
  {id:'collector',name:'命运收藏家',goal:'跨局完成四种交叉融合',reward:'解锁配方研究：可选目标融合，增加对应成长机会',max:4,progress:e=>bitCount(e.fusions)},
@@ -950,7 +950,7 @@ function sortieGuideText(a){
  if(a.firstAwakenAt!=null)return '同一流派达到 4/4 即完成进化。留意防线与敌方预警。';
  if(a.firstGateAt!=null)return '选择同一流派光幕：2/4 觉醒，4/4 进化。';
  if(a.t>=3)return '移动到有利光幕所在轨道，红色代价看清再选。';
- return laneCount===4?'自动射击 · 滑动换道 · Q/E 或闪现按钮跨轨。':'自动射击 · 滑动 / 鼠标拖动 / A、D 换道。';
+ return laneCount===4?'自动射击 · 滑动换道 · 双击方向轨道 / Q、E 闪现。':'自动射击 · 滑动 / 鼠标拖动 / A、D 换道。';
 }
 function updateSortieGuide(){if(!guideEnabled)return;const el=$('sortieGuide');const text=phase==='play'?sortieGuideText(s):'';if(el.textContent!==text)el.textContent=text;if(el.hidden!==!text)el.hidden=!text;if(phase==='play'&&!text)setGuideEnabled(false)}
 $('guideToggle').onclick=()=>setGuideEnabled(!guideEnabled);
@@ -1004,11 +1004,10 @@ function refreshBlinkHUD(a){
  const panel=$('blinkControls'),visible=laneCount===4&&phase==='play'&&!!a;if(panel.hidden===visible)panel.hidden=!visible;if(!visible)return;
  const cd=Math.max(0,(a.playerBlinkReady??0)-a.t),route=blinkRoute(a),label=cd>0?'闪现 '+Math.ceil(cd)+'s':'闪现就绪',status=$('blinkStatus');
  if(status.textContent!==label)status.textContent=label;
- const title=route>=0?blinkSpecials[route]:'跨两轨 · 8秒冷却 · 无无敌';if(panel.title!==title)panel.title=title;
+ const title=route>=0?blinkSpecials[route]:'双击方向轨道 / Q、E · 8秒冷却 · 无无敌';if(panel.title!==title)panel.title=title;
  const accent=route>=0?buildRoutes[route].color:'#78e8ff';if(panel.blinkAccent!==accent){panel.blinkAccent=accent;panel.style.setProperty?.('--blink-accent',accent)}
- for(const [id,d] of [['blinkLeft',-1],['blinkRight',1]]){const button=$(id),target=laneClamp(laneNearest(a.x)+d*2);const disabled=cd>0||Math.abs(target-a.x)<.15||Math.sign(target-a.x)!==d;if(button.disabled!==disabled)button.disabled=disabled;}
 }
-function move(n){if(phase==='play')s.lane=laneClamp(s.lane+n)}
+function move(n){lastTouchTap=null;if(phase==='play')s.lane=laneClamp(s.lane+n)}
 function handleBattleKey(e){
  if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
  // Keep native keyboard controls in the lobby, forms and focused editable fields.
@@ -1022,19 +1021,29 @@ function handleBattleKey(e){
  if(['ArrowLeft','a','A'].includes(key))move(-1);else if(['ArrowRight','d','D'].includes(key))move(1);else changeFormation();
 }
 addEventListener('keydown',handleBattleKey);
-function cancelGesture(){const old=gesture;gesture=null;if(old){try{if(canvas.hasPointerCapture?.(old.id))canvas.releasePointerCapture?.(old.id)}catch{}}}
+function cancelGesture(){lastTouchTap=null;const old=gesture;gesture=null;if(old){try{if(canvas.hasPointerCapture?.(old.id))canvas.releasePointerCapture?.(old.id)}catch{}}}
 function validGesture(e){return gesture&&gesture.id===e.pointerId&&gesture.state===s&&phase==='play'}
 function swipeDirection(e){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;return Math.abs(dx)>=gesture.threshold&&Math.abs(dx)>Math.abs(dy)*1.2?Math.sign(dx):0}
 canvas.addEventListener('pointerdown',e=>{
- if(phase!=='play'||gesture||e.isPrimary===false||e.button!==0)return;
+ if(phase!=='play'||gesture||e.isPrimary===false||e.button!==0){if(e.isPrimary===false)lastTouchTap=null;return}
  gesture={id:e.pointerId,state:s,x:e.clientX,y:e.clientY,threshold:e.pointerType==='touch'?16:22,handled:false};
  try{canvas.setPointerCapture?.(e.pointerId)}catch{}
 });
 canvas.addEventListener('pointermove',e=>{if(!validGesture(e)||gesture.handled)return;const direction=swipeDirection(e);if(direction){gesture.handled=true;move(direction)}});
 canvas.addEventListener('pointerup',e=>{
  if(!validGesture(e)){if(gesture?.id===e.pointerId)cancelGesture();return}
- if(!gesture.handled){const direction=swipeDirection(e);if(direction)move(direction);else if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<gesture.threshold)s.lane=laneAtScreen(e.clientX,W)}
+ const old=gesture,previous=lastTouchTap,direction=old.handled?0:swipeDirection(e),tap=!old.handled&&!direction&&Math.hypot(e.clientX-old.x,e.clientY-old.y)<old.threshold;
  cancelGesture();
+ if(direction){move(direction);return}
+ if(!tap)return;
+ const lane=laneAtScreen(e.clientX,W),touch=laneCount===4&&e.pointerType==='touch',now=Number.isFinite(e.timeStamp)?e.timeStamp:Date.now();
+ // First tap is always immediate. Second same-region tap within 280ms uses the original direction.
+ if(touch&&previous?.state===s&&previous.lane===lane&&now>=previous.at&&now-previous.at<=280){
+  if(previous.direction&&playerBlink(s,previous.direction))return;
+  s.lane=lane;return;
+ }
+ const toward=Math.sign(lane-laneNearest(s.x));s.lane=lane;
+ if(touch&&toward)lastTouchTap={state:s,lane,direction:toward,at:now};
 });
 for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(gesture?.id===e.pointerId)cancelGesture()});
 addEventListener('blur',cancelGesture);
@@ -1461,9 +1470,9 @@ function showPerformance(p){
  $('perfInfo').textContent=`最近战斗：${short} · ${p.engine}${p.fallbackReason?' ('+p.fallbackReason+')':''} · 逻辑CPU P95 ${p.simP95.toFixed(1)}ms · 完整绘制CPU P95 ${p.drawP95.toFixed(1)}ms${p.renderCpuMs!=null?' · 渲染CPU '+p.renderCpuMs.toFixed(1)+'ms':''}${p.gpuMs!=null?' · GPU '+p.gpuMs.toFixed(1)+'ms':''} · 绘制 ${p.calls??'—'} · 三角面 ${p.triangles??'—'} · 远景批量 ${p.farInstanced} · 敌 ${p.enemies} / 弹 ${p.bullets} / 敌弹 ${p.hostile}`;
 }
 function exportPerformance(){
- const data={version:'2.8.2',laneCount,recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
+ const data={version:'2.8.3',laneCount,recordedAt:new Date().toISOString(),viewport:{width:W,height:H,dpr:devicePixelRatio||1},settings:{...graphics},samples:perfHistory.slice()};
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download='rampage-v282-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const a=document.createElement('a');a.href=url;a.download='rampage-v283-performance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('perfExport').onclick=exportPerformance;
 function frame(now){
@@ -1492,5 +1501,5 @@ function frame(now){
  requestAnimationFrame(frame);
 }
 $('formation').onclick=changeFormation;
-$('blinkLeft').onclick=()=>playerBlink(s,-1);$('blinkRight').onclick=()=>playerBlink(s,1);
+
 $('codexOpen').onclick=()=>{$('codexPanel').hidden=false;$('codexContent').textContent='';for(const [title,items] of [['流派进化',buildRoutes.map(r=>`${r.name} · 2次：${r.perks[0]} · 4次：${r.perks[1]}`)],['交叉融合',fusionRecipes.map(r=>`${r.name} · ${r.routes.map(i=>buildRoutes[i].short).join(' + ')}（任一4点、另一至少2点） · ${r.desc}`)],['命运光幕',[...Array.from(riskGates,id=>'契约：'+buffs[id][0]+'（不可净化）'),'稀有进化：指定流派进度 +2，不附送普通属性或援军。']],['武器',weapons.map(w=>`${w.name} · 伤害 ×${w.damage} · 攻速 ×${w.rate} · 穿透 ${w.pierce}${w===weapons[4]?" · 巨兽破甲效率 +50%":w===weapons[5]?" · 拦截伤害 +50%":w===weapons[7]?" · 破盾伤害 +20%":w===weapons[8]?" · 破盾 +50% / 拦截 +20% / 巨兽破甲效率 +25%":""}`)],['怪物',kinds.map(k=>`${k.name} · 基础血量 ${Math.round(enemyBaseHp*k.hp)} · 移速 ×${k.speed}${k.name==='机械无人机'?' · 45%护盾 / 可拦截远程弹':k.name==='骷髅法师'?' · 可拦截魔法弹':k.name==='晶盾守卫'?' · 115%护盾 / 为附近3名怪物提供一次15%护盾':''}`)],['战场见闻图鉴',fieldAtlasLines()],['世界规则',worldRules.map((w,i)=>`${worlds[i][0]} · ${w.name} · ${w.weather}`)]]){let h=document.createElement('h3');h.textContent=title;$('codexContent').append(h);for(const item of items){let p=document.createElement('p');p.textContent=item;$('codexContent').append(p)}}};$('codexClose').onclick=()=>{$('codexPanel').hidden=true};menu();requestAnimationFrame(frame);

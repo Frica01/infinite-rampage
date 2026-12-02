@@ -143,10 +143,10 @@ try{
  const four=await fourPage.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.gates=[{z:.42,ids:evolutionGateIds(s),born:s.t,reveal:0}];phase='pause';draw(0);return {count:laneCount,ids:s.gates[0].ids.length,regions:[.125,.375,.625,.875].map(x=>laneAtScreen(x*innerWidth,innerWidth))}});
  assert.deepEqual(four,{count:4,ids:4,regions:[-1,0,1,2]});await fourPage.screenshot({path:resolve(out,'four-lanes-390-canvas.png')});
  await fourPage.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=0;draw(0)});
- await fourPage.locator('#blinkRight').click();
+ await fourPage.keyboard.press('e');
  const right=await fourPage.evaluate(()=>({x:s.x,lane:s.lane,ready:s.playerBlinkReady> s.t}));
  assert.deepEqual(right,{x:2,lane:2,ready:true});
- assert(await fourPage.locator('#blinkLeft').isDisabled());
+ assert.equal(await fourPage.locator('#blinkRight,#blinkLeft').count(),0);assert.match(await fourPage.locator('#blinkStatus').textContent(),/闪现 [1-8]s/);
  await fourPage.evaluate(()=>{s.playerBlinkReady=s.t;draw(0)});
  await fourPage.keyboard.press('q');assert.equal(await fourPage.evaluate(()=>s.x),0);
  await fourPage.evaluate(()=>{toggle();draw(0)});assert(await fourPage.locator('#blinkControls').isHidden());
@@ -164,11 +164,13 @@ try{
  for(const [width,height] of [[320,568],[844,390]]){
    await touch.setViewportSize({width,height});
    await touch.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.lane=s.x=0;draw(0)});
-   const b=await touch.locator('#blinkRight').boundingBox();assert(b&&b.width>=44&&b.height>=44&&b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<=height+1,JSON.stringify(b));
-   assert.match(await touch.locator('#blinkRight').textContent(),/右闪/);assert.match(await touch.locator('#blinkLeft').textContent(),/左闪/);
-   await touch.locator('#blinkRight').tap();assert.equal(await touch.evaluate(()=>s.x),2);
+   assert.equal(await touch.locator('#blinkRight,#blinkLeft').count(),0);
+   const x=Math.round(width*.625),y=Math.round(height*.65);
+   await touch.touchscreen.tap(x,y);assert.equal(await touch.evaluate(()=>s.lane),1);
+   await touch.touchscreen.tap(x,y);assert.equal(await touch.evaluate(()=>s.x),2);
+   assert.match(await touch.locator('#blinkStatus').textContent(),/闪现 [1-8]s/);
    await touch.locator('#pause').tap();assert(await touch.locator('#blinkControls').isHidden());
-   await touch.locator('#resume').tap();assert(await touch.locator('#blinkLeft').isDisabled());
+   await touch.locator('#resume').tap();assert.match(await touch.locator('#blinkStatus').textContent(),/闪现 [1-8]s/);
    await touch.evaluate(()=>{s.kills=8;finish(false)});
    await touch.locator('#retry').tap();assert(await touch.evaluate(()=>s.x===0&&s.playerBlinkReady==null));
    await touch.screenshot({path:resolve(out,'v277-touch-'+width+'.png')});
