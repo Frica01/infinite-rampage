@@ -1017,7 +1017,7 @@ function refreshBlinkHUD(a){
  const panel=$('blinkControls'),visible=laneCount===4&&phase==='play'&&!!a;if(panel.hidden===visible)panel.hidden=!visible;if(!visible)return;
  const {remaining,ready,percent}=blinkCharge(a),route=blinkRoute(a),label=ready?'闪现就绪':'闪现 '+Math.ceil(remaining)+'s',status=$('blinkStatus');
  if(status.textContent!==label)status.textContent=label;
- const count=$('blinkChargeCount'),countLabel=ready?'1/1':'0/1';if(count.textContent!==countLabel){count.textContent=countLabel;panel.classList.toggle('charged',ready)}
+ const count=$('blinkChargeCount'),countLabel=ready?'1/1':'0/1';if(count.textContent!==countLabel)count.textContent=countLabel;if(panel.chargeReady!==ready){panel.chargeReady=ready;panel.classList.toggle('charged',ready)}
  if(panel.chargePercent!==percent){panel.chargePercent=percent;$('blinkChargeFill').style.width=percent+'%';$('blinkChargeTrack').setAttribute?.('aria-valuenow',String(percent))}
  const title='双击方向轨道 / Q、E · 单次充能'+(route===5?'6':'8')+'秒 · 无无敌'+(route>=0?' · '+blinkSpecials[route]:'');if(panel.title!==title)panel.title=title;
  const accent=route>=0?buildRoutes[route].color:'#78e8ff';if(panel.blinkAccent!==accent){panel.blinkAccent=accent;panel.style.setProperty?.('--blink-accent',accent)}
