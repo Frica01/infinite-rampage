@@ -451,6 +451,11 @@ export function createBattleRenderer(canvas, adapters) {
     readiness: battleModelReadiness,
     suspendTiming,
     project: view.project,
+    projectHero(state) {
+      const actor=actors.get(slots[0]);
+      const height=(actor?.root.scale.y??(state.heroRide?1.88:1.68))*(actor?.pose.scale.y??1)+(actor?.pose.position.y??0)+.18;
+      return view.project(state.x+(actor?.offsetX??0)/laneWidth,actor?.offsetZ??.045,height)
+    },
     projectEnemy(enemy) {
       return view.project(enemy.lane + (actors.get(enemy)?.separation ?? 0), enemy.z, enemyAppearance(enemy).height + .25)
     },

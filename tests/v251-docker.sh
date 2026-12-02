@@ -10,10 +10,10 @@ until [ "$(docker inspect -f '{{.State.Health.Status}}' "$name")" = healthy ]; d
 done
 base=http://127.0.0.1:18088
 curl --fail --silent "$base/healthz" | grep -qx ok
-curl --fail --silent "$base/" | grep -q 'V2.5.1 RC 1'
+curl --fail --silent "$base/" | grep -q 'V2.5.1 正式版'
 curl -fsSI "$base/" | tr -d '\r' | grep -qi '^cache-control: no-cache'
 asset=$(curl -fsS "$base/" | grep -oE '(\./|/)?assets/[^"]+\.js' | head -1 | sed 's#^\./##;s#^/##')
 test -n "$asset"
 curl -fsSI "$base/$asset" | tr -d '\r' | grep -qi '^cache-control: public, max-age=31536000, immutable'
 test "$(curl -s -o /dev/null -w '%{http_code}' "$base/assets/not-real.glb")" = 404
-echo 'PASS: Docker image, Nginx health, RC HTML, immutable hashed assets and missing asset 404'
+echo 'PASS: Docker image, Nginx health, release HTML, immutable hashed assets and missing asset 404'
