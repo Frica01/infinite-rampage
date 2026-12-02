@@ -206,8 +206,10 @@ try{
   const set=async(id,value)=>{await page.locator('#'+id).evaluate((e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}))},value)};
   await set('audioMasterLobby',60);await set('audioMusicLobby',50);await set('audioSfxLobby',80);
   await page.waitForFunction(()=>Math.abs(__qaAudio[0].gains[0].gain.value-.3456)<.003&&Math.abs(__qaAudio[1].gains[0].gain.value-.066)<.003&&__qaAudio[1].notes>0);
+  const checkSilent=async(label)=>{try{await page.waitForFunction(()=>__qaAudio.every(a=>Math.abs(a.gains[0].gain.value)<.001),null,{timeout:5000})}catch(error){console.error(label,await page.evaluate(()=>({prefs:JSON.parse(localStorage.getItem('rampage-audio-v1')),phase,audio:__qaAudio.map(a=>({gain:a.gains[0]?.gain.value,state:a.context.state,time:a.context.currentTime,notes:a.notes}))})));throw error}};
   await set('audioMasterLobby',0);
-  await page.waitForFunction(()=>__qaAudio.every(a=>Math.abs(a.gains[0].gain.value)<.001));
+  assert.equal(await page.evaluate(()=>audioPrefs.values.master),0);
+  await checkSilent('master zero');
   assert.equal(await page.locator('#audioMasterPause').inputValue(),'0');
   await set('audioMasterLobby',60);
   await page.locator('#campaignStage').selectOption('7');
@@ -219,7 +221,7 @@ try{
   assert.equal(await page.locator('#audioMasterPause').inputValue(),'60');
   assert.equal(await page.locator('#audioMusicPause').inputValue(),'50');
   await set('audioSfxPause',0);assert.equal(await page.locator('#audioSfxLobby').inputValue(),'0');
-  await page.waitForFunction(()=>__qaAudio.every(a=>Math.abs(a.gains[0].gain.value)<.001));
+  await checkSilent('pause and effects zero');
   await set('audioSfxPause',80);await page.locator('#resume').click();
   await page.waitForFunction(()=>phase==='play'&&Math.abs(__qaAudio[0].gains[0].gain.value-.3456)<.003&&Math.abs(__qaAudio[1].gains[0].gain.value-.066)<.003);
   await page.evaluate(()=>{s.hp=0;finish(false)});

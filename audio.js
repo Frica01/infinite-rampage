@@ -5,6 +5,13 @@ const audioPrefs=(()=>{
  function set(k,v){if(!Object.hasOwn(values,k)||typeof v!==typeof values[k])return false;if(typeof v==='number'){if(!Number.isFinite(v))return false;v=Math.max(0,Math.min(1,v))}values[k]=v;try{localStorage.setItem(key,JSON.stringify(values))}catch{}return true}
  return {values,set};
 })();
+// Explicit zero bypasses a pending ramp and remains zero even when the graph is idle.
+// A nonzero level retains a short fade to avoid clicks.
+function setMixGain(p,t,value,seconds){
+ p.cancelScheduledValues?.(t);
+ if(value===0){p.value=0;p.setValueAtTime(0,t);return}
+ p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(value,t+seconds);
+}
 /* V2.4.2 — original layered procedural audio, independent of combat RNG. */
 const battleAudio=(()=>{
  let a=null,bus=null,muted=!audioPrefs.values.sfxOn,noise=null,voices=0,shotVoices=0,active=false,lastHaptic=-Infinity,hapticPriority=0;
@@ -120,7 +127,7 @@ const battleAudio=(()=>{
  }
  function syncVibration(){const b=document.getElementById('vibration');if(!b)return;b.disabled=!supports();b.textContent=b.disabled?'震动不可用':'震动'+(vibration?'开':'关');b.setAttribute?.('aria-pressed',String(vibration&&!b.disabled))}
  function toggleVibration(){if(!supports())return false;vibration=!vibration;if(!vibration){try{navigator.vibrate(0)}catch{}}try{localStorage.setItem(key,vibration?'1':'0')}catch{}syncVibration();return vibration}
- return {unlock,play,begin(){if(!active){active=true;lastHaptic=-Infinity;hapticPriority=0}},stopHaptics,toggleVibration,syncVibration,stats(){return {voices,shotVoices}},syncVolume(){if(bus){const p=bus.gain,t=a.currentTime;p.cancelScheduledValues?.(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx,t+.035)}},toggle(){muted=!muted;audioPrefs.set('sfxOn',!muted);this.syncVolume();return muted}};
+ return {unlock,play,begin(){if(!active){active=true;lastHaptic=-Infinity;hapticPriority=0}},stopHaptics,toggleVibration,syncVibration,stats(){return {voices,shotVoices}},syncVolume(){if(bus){const p=bus.gain,t=a.currentTime;setMixGain(p,t,muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx,.035)}},toggle(){muted=!muted;audioPrefs.set('sfxOn',!muted);this.syncVolume();return muted}};
 })();
 document.addEventListener('pointerdown',()=>battleAudio.unlock());document.addEventListener('keydown',()=>battleAudio.unlock());
 document.getElementById('sound').onclick=()=>{battleAudio.unlock();battleAudio.toggle();syncAudioControls()};
@@ -129,7 +136,7 @@ const vibrationButton=document.getElementById('vibration');if(vibrationButton){v
 const battleMusic=(()=>{
  let a=null,bus=null,enabled=audioPrefs.values.musicOn,next=0,step=0,scene='',run=null,tension=0,lastTick=0,target=0,nextScan=0,duckUntil=0,ducked=false;
  const live=new Set(),patterns={menu:[0,4,7,11,7,4,2,7],battle:[0,0,7,3,5,0,10,7],boss:[0,0,1,7,0,6,3,1]};
- function fade(value){if(!bus)return;const t=a.currentTime,p=bus.gain;p.cancelScheduledValues?.(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(value*audioPrefs.values.master*audioPrefs.values.music,t+.12)}
+ function fade(value){if(!bus)return;const t=a.currentTime,p=bus.gain;setMixGain(p,t,value*audioPrefs.values.master*audioPrefs.values.music,.12)}
  function unlock(){try{a??=new(window.AudioContext||window.webkitAudioContext)();if(!bus){bus=a.createGain();bus.gain.value=0;bus.connect(a.destination)}if(a.state!=='running')a.resume()?.catch?.(()=>{})}catch{}}
  function clear(){if(!a)return;for(const v of live){try{const t=a.currentTime;v.g.gain.cancelScheduledValues?.(t);v.g.gain.setValueAtTime(v.g.gain.value,t);v.g.gain.linearRampToValueAtTime(.0001,t+.06);v.o.stop(t+.07)}catch{}}next=0;step=0}
  function note(freq,t,dur,volume,type){if(live.size>=16)return;const o=a.createOscillator(),g=a.createGain(),v={o,g};o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(volume,t+.014);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(bus);live.add(v);o.onended=()=>{live.delete(v);o.disconnect();g.disconnect()};o.start(t);o.stop(t+dur+.01)}

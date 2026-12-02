@@ -11,3 +11,5 @@ advance(131,'a1.enemies=[{fixed:true,z:.52}];battleMusic.tick("play",a1)');asser
 assert(osc.filter(o=>!o.disconnected).length<=16);console.log('PASS: bounded music voices');
 
 advance(135,'battleMusic.tick("play",a1)');run('audioPrefs.set("master",.5);audioPrefs.set("music",.5);battleMusic.syncVolume();syncAudioControls()');assert(Math.abs(gains[0].gain.value-.055)<1e-8);assert.equal(els.audioMusicLobby.value,'50');els.audioMusicPause.value='0';els.audioMusicPause.oninput();assert.equal(gains[0].gain.value,0);const zero=osc.length;advance(136,'battleMusic.tick("play",a1)');assert.equal(osc.length,zero);assert.equal(els.audioMusicLobby.value,'0');console.log('PASS: linked master/music volume and zero-volume scheduling');
+
+run('audioPrefs.set("master",0);audioPrefs.set("music",1);battleMusic.syncVolume()');advance(137,'battleMusic.tick("play",a1)');assert.equal(gains[0].gain.value,0);assert.equal(osc.length,zero);run('audioPrefs.set("master",1);battleMusic.syncVolume()');advance(138,'battleMusic.tick("play",a1)');assert(osc.length>zero);console.log('PASS: zero master holds music silent until restored');
