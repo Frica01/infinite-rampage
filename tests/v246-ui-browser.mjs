@@ -147,7 +147,15 @@ try{
  const right=await fourPage.evaluate(()=>({x:s.x,lane:s.lane,ready:s.playerBlinkReady> s.t}));
  assert.deepEqual(right,{x:2,lane:2,ready:true});
  assert.equal(await fourPage.locator('#blinkRight,#blinkLeft').count(),0);assert.match(await fourPage.locator('#blinkStatus').textContent(),/闪现 [1-8]s/);
- await fourPage.evaluate(()=>{s.playerBlinkReady=s.t;draw(0)});
+ assert.equal(await fourPage.locator('#blinkChargeCount').textContent(),'0/1');
+ assert.equal(await fourPage.locator('#blinkControls button').count(),0);
+ assert.equal(await fourPage.locator('#blinkControls').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
+ await fourPage.evaluate(()=>{s.t=s.playerBlinkReady-4;draw(0)});
+ const progress=Number(await fourPage.locator('#blinkChargeTrack').getAttribute('aria-valuenow'));assert(progress>=50&&progress<55);
+ await fourPage.keyboard.press('q');assert(await fourPage.evaluate(()=>s.x===2&&s.playerBlinkReady>s.t));
+ await fourPage.evaluate(()=>{s.t=s.playerBlinkReady;settleBlinkCharge(s);draw(0)});
+ assert.equal(await fourPage.locator('#blinkChargeCount').textContent(),'1/1');
+ assert.equal(await fourPage.locator('#blinkChargeTrack').getAttribute('aria-valuenow'),'100');
  await fourPage.keyboard.press('q');assert.equal(await fourPage.evaluate(()=>s.x),0);
  await fourPage.evaluate(()=>{toggle();draw(0)});assert(await fourPage.locator('#blinkControls').isHidden());
  await fourPage.keyboard.press('e');assert.equal(await fourPage.evaluate(()=>s.x),0);
@@ -169,6 +177,9 @@ try{
    await touch.touchscreen.tap(x,y);assert.equal(await touch.evaluate(()=>s.lane),1);
    await touch.touchscreen.tap(x,y);assert.equal(await touch.evaluate(()=>s.x),2);
    assert.match(await touch.locator('#blinkStatus').textContent(),/闪现 [1-8]s/);
+   assert.equal(await touch.locator('#blinkChargeCount').textContent(),'0/1');
+   const fitCharge=await touch.locator('#blinkControls').evaluate(e=>{const b=e.getBoundingClientRect();return b.x>=0&&b.y>=0&&b.right<=innerWidth&&b.bottom<=innerHeight&&getComputedStyle(e).pointerEvents==='none'});assert(fitCharge);
+   await touch.screenshot({path:resolve(out,'blink-charge-'+width+'x'+height+'.png')});
    await touch.locator('#pause').tap();assert(await touch.locator('#blinkControls').isHidden());
    await touch.locator('#resume').tap();assert.match(await touch.locator('#blinkStatus').textContent(),/闪现 [1-8]s/);
    await touch.evaluate(()=>{s.kills=8;finish(false)});

@@ -68,6 +68,7 @@ const battleAudio=(()=>{
   enemyDrone:[.12,0,[[760,310,.19,.032,'triangle']]],
   hunterBlink:[.18,1,[[240,1120,.14,.045,'triangle'],[880,330,.20,.025,'sine',.07]]],
   playerBlink:[.18,2,[[190,1450,.13,.055,'triangle'],[980,460,.18,.035,'sine',.05]]],
+  blinkReady:[.25,2,[[660,880,.10,.043,'sine'],[880,1320,.16,.032,'triangle',.085]]],
   enemyMage:[.16,0,[[360,680,.28,.035,'sine']]],
   enemyBoss:[.22,1,[[110,45,.29,.055,'sawtooth']]],
   intercept:[.10,1,[[950,260,.10,.032,'triangle']]]

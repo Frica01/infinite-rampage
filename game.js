@@ -993,11 +993,20 @@ function advanceLane(a,dt){
 const blinkSpecials=['火力 · 直射+12% / 2秒','雷霆 · 连锁附伤+15% / 2秒','冰霜 · 落点最多3敌减速1.2秒','军团 · 临时援军+2','堡垒 · 战斗承伤−15% / 1.5秒','虚空 · 冷却6秒'];
 function blinkRoute(a){return laneCount===4?(a.blinkRouteLock??(a.buildPoints??[]).findIndex(p=>p>=4)):-1}
 function blinkBuff(a,route){return laneCount===4&&a.blinkSpecial===route&&a.t<(a.blinkSpecialUntil??0)}
+// One charge per run; the duration is latched when spent, even if a route evolves mid-charge.
+function blinkCharge(a){
+ const remaining=Math.max(0,(a.playerBlinkReady??0)-a.t),duration=a.playerBlinkDuration??(blinkRoute(a)===5?6:8);
+ return {remaining,ready:remaining===0,percent:remaining===0?100:Math.max(0,Math.min(99,Math.floor((1-remaining/duration)*100)))};
+}
+function settleBlinkCharge(a){
+ if(laneCount!==4||phase!=='play'||!a.playerBlinkCharging||a.t<a.playerBlinkReady)return;
+ a.playerBlinkCharging=false;sound('blinkReady');
+}
 function playerBlink(a,direction){
  if(laneCount!==4||phase!=='play'||a!==s||![-1,1].includes(direction)||a.t<(a.playerBlinkReady??0))return false;
  const from=a.x,to=laneClamp(laneNearest(from)+direction*2);
  if(Math.abs(to-from)<.15||Math.sign(to-from)!==direction)return false;
- const route=blinkRoute(a);cancelGesture();a.x=a.lane=to;a.laneVelocity=0;a.playerBlinkReady=a.t+(route===5?6:8);
+ const route=blinkRoute(a);cancelGesture();a.x=a.lane=to;a.laneVelocity=0;a.playerBlinkDuration=route===5?6:8;a.playerBlinkReady=a.t+a.playerBlinkDuration;a.playerBlinkCharging=true;
  a.blinkSpecial=route;a.blinkSpecialUntil=a.t+(route===4?1.5:2);
  a.playerBlinkFX={from,to,z:.04,at:a.t,duration:.42,player:true,color:route>=0?buildRoutes[route].color:'#78e8ff'};
  if(route===2){const targets=a.enemies.filter(e=>!e.dead&&!e.fixed&&Math.abs(e.lane-to)<.48&&e.z>.06&&e.z<.55).sort((x,y)=>x.z-y.z).slice(0,3);for(const e of targets)e.slow=Math.max(e.slow||0,1.2)}
@@ -1006,9 +1015,11 @@ function playerBlink(a,direction){
 }
 function refreshBlinkHUD(a){
  const panel=$('blinkControls'),visible=laneCount===4&&phase==='play'&&!!a;if(panel.hidden===visible)panel.hidden=!visible;if(!visible)return;
- const cd=Math.max(0,(a.playerBlinkReady??0)-a.t),route=blinkRoute(a),label=cd>0?'闪现 '+Math.ceil(cd)+'s':'闪现就绪',status=$('blinkStatus');
+ const {remaining,ready,percent}=blinkCharge(a),route=blinkRoute(a),label=ready?'闪现就绪':'闪现 '+Math.ceil(remaining)+'s',status=$('blinkStatus');
  if(status.textContent!==label)status.textContent=label;
- const title=route>=0?blinkSpecials[route]:'双击方向轨道 / Q、E · 8秒冷却 · 无无敌';if(panel.title!==title)panel.title=title;
+ const count=$('blinkChargeCount'),countLabel=ready?'1/1':'0/1';if(count.textContent!==countLabel)count.textContent=countLabel;if(panel.chargeReady!==ready){panel.chargeReady=ready;panel.classList.toggle('charged',ready)}
+ if(panel.chargePercent!==percent){panel.chargePercent=percent;$('blinkChargeFill').style.width=percent+'%';$('blinkChargeTrack').setAttribute?.('aria-valuenow',String(percent))}
+ const title='双击方向轨道 / Q、E · 单次充能'+(route===5?'6':'8')+'秒 · 无无敌'+(route>=0?' · '+blinkSpecials[route]:'');if(panel.title!==title)panel.title=title;
  const accent=route>=0?buildRoutes[route].color:'#78e8ff';if(panel.blinkAccent!==accent){panel.blinkAccent=accent;panel.style.setProperty?.('--blink-accent',accent)}
 }
 function move(n){lastTouchTap=null;if(phase==='play')s.lane=laneClamp(s.lane+n)}
@@ -1255,7 +1266,7 @@ function compactLive(items,keep,limit=Infinity){let write=0;for(let read=0;read<
 const enemyBins=battleLanes.map(()=>[]),hostileBins=battleLanes.map(()=>[]);
 function clearCollisionBins(){for(let i=0;i<laneCount;i++){enemyBins[i].length=0;hostileBins[i].length=0}}
 function depthLowerBound(items,z,old=false){let lo=0,hi=items.length;while(lo<hi){const mid=(lo+hi)>>>1;if((old?items[mid].oldZ:items[mid].z)<z)lo=mid+1;else hi=mid;}return lo;}
-function update(dt){syncArmy(s);s.t+=dt;if(s.blinkEffects)compactLive(s.blinkEffects,e=>s.t-e.at<e.duration);if(s.playerBlinkFX&&s.t-s.playerBlinkFX.at>=s.playerBlinkFX.duration)s.playerBlinkFX=null;updateSupport(s);healArmy(s,dt);const dps=armyDps(s);if(phase==='play')sampleRoundGrowth(s,dps);s.peakTeam=Math.max(s.peakTeam||1,s.team);s.peakDps=Math.max(s.peakDps||0,dps);if(s.parasiteUntil>s.t)hurtArmy(s,s.maxHp*.025*dt);compactLive(s.defeated,e=>s.t-e.deathTime<1.65);let locked=s.enemies.some(e=>e.fixed&&!e.dead);s.heroRide=locked?s.enemies.some(e=>!e.dead&&e.fixed&&e.z<=.62):false;if(locked)s.lockedTime+=dt;updateWorld(s,dt,locked);updateBattleEvent(s,dt,locked);updateMysteryTrial(s,dt,locked);s.nestTimer-=locked?0:dt;if(s.nestTimer<=0){spawnNest();s.nestTimer=30}s.wave=Math.max(s.wave,s.mode==='campaign'?Math.min(campaignFinalWave,1+Math.floor((s.t-s.lockedTime+1e-8)/22)):1+Math.floor((s.t-s.lockedTime+1e-8)/22));advanceLane(s,dt);s.noticeTime-=dt;s.spawn-=dt;if(!s.gates.length)s.gate-=dt;s.fire-=dt;s.lootTimer-=locked?0:dt;if(s.lootTimer<=0){spawnLoot();s.lootTimer=13+Math.random()*5}
+function update(dt){syncArmy(s);s.t+=dt;settleBlinkCharge(s);if(s.blinkEffects)compactLive(s.blinkEffects,e=>s.t-e.at<e.duration);if(s.playerBlinkFX&&s.t-s.playerBlinkFX.at>=s.playerBlinkFX.duration)s.playerBlinkFX=null;updateSupport(s);healArmy(s,dt);const dps=armyDps(s);if(phase==='play')sampleRoundGrowth(s,dps);s.peakTeam=Math.max(s.peakTeam||1,s.team);s.peakDps=Math.max(s.peakDps||0,dps);if(s.parasiteUntil>s.t)hurtArmy(s,s.maxHp*.025*dt);compactLive(s.defeated,e=>s.t-e.deathTime<1.65);let locked=s.enemies.some(e=>e.fixed&&!e.dead);s.heroRide=locked?s.enemies.some(e=>!e.dead&&e.fixed&&e.z<=.62):false;if(locked)s.lockedTime+=dt;updateWorld(s,dt,locked);updateBattleEvent(s,dt,locked);updateMysteryTrial(s,dt,locked);s.nestTimer-=locked?0:dt;if(s.nestTimer<=0){spawnNest();s.nestTimer=30}s.wave=Math.max(s.wave,s.mode==='campaign'?Math.min(campaignFinalWave,1+Math.floor((s.t-s.lockedTime+1e-8)/22)):1+Math.floor((s.t-s.lockedTime+1e-8)/22));advanceLane(s,dt);s.noticeTime-=dt;s.spawn-=dt;if(!s.gates.length)s.gate-=dt;s.fire-=dt;s.lootTimer-=locked?0:dt;if(s.lootTimer<=0){spawnLoot();s.lootTimer=13+Math.random()*5}
 const d=campaignRhythm(s,difficulty(s.wave,Math.max(0,s.t-s.lockedTime)));
 if(!locked&&s.spawn<=0){
  const plan=spawnRhythm(s,d,dps),{count,batches,spacing}=plan;
