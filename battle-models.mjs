@@ -344,6 +344,33 @@ export function setWeapon(actor, index, recoil, alternate, pose) {
   }
 }
 
+
+// Shared finite quality palette: never mutate source GLB materials or per-frame clone.
+// Weak keys retain at most four variants per source material. Hero/support can share safely.
+const qualityMaterials=new WeakMap(),qualityOriginals=new WeakMap();
+const qualityPalette=['#b9c6d4','#69baff','#bf8aff','#ffd36a','#ff729d'];
+function weaponQualityMaterial(material,quality){
+ const base=qualityOriginals.get(material)??material;
+ if(!quality||!base.color)return base;
+ let variants=qualityMaterials.get(base);if(!variants)qualityMaterials.set(base,variants=[]);
+ if(!variants[quality]){
+  const m=base.clone(),tint=new Color(qualityPalette[quality]);
+  m.color.lerp(tint,.36+.06*quality);
+  if(m.emissive){m.emissive.copy(tint);m.emissiveIntensity=.035+quality*.045}
+  variants[quality]=m;qualityOriginals.set(m,base);
+ }
+ return variants[quality];
+}
+export function applyWeaponQuality(actor,quality){
+ const q=Number.isInteger(quality)&&quality>=0&&quality<=4?quality:0;
+ if(!actor.weapon||actor.weaponQualityModel===actor.weapon&&actor.weaponQuality===q)return;
+ actor.weaponQualityModel=actor.weapon;actor.weaponQuality=q;
+ for(const root of [actor.weapon,actor.secondWeapon])root?.traverse(node=>{
+  if(!node.isMesh)return;
+  node.material=Array.isArray(node.material)?node.material.map(m=>weaponQualityMaterial(m,q)):weaponQualityMaterial(node.material,q);
+ });
+}
+
 export function preloadBattleModels() {
   preload(...requiredBattleModels, 'StreetLights', 'TrafficBarrier_1', 'Container_Green', 'WaterTower')
 }
