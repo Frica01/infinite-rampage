@@ -13,7 +13,7 @@ export function startHeroPreview() {
   const skin = document.getElementById('skin')
   const context = canvas.getContext('webgl2', { antialias: true, alpha: false })
   const selected = () => Math.max(0, Array.from(characters.children).findIndex(item => item.classList.contains('active')))
-  if (!context) {
+  function staticPreview() {
     const image = document.createElement('img')
     image.className = 'portraitFallback'
     image.alt = '角色预览'
@@ -24,9 +24,10 @@ export function startHeroPreview() {
     choose()
     characters.addEventListener('click', choose)
     status.textContent = '静态角色预览'
-    return
   }
-  const renderer = new T.WebGLRenderer({ canvas, context, antialias: true })
+  if (!context) { staticPreview(); return }
+  let renderer
+  try { renderer = new T.WebGLRenderer({ canvas, context, antialias: true }) } catch(error) { console.warn('Hero preview fallback',error); staticPreview(); return }
   renderer.toneMapping = T.ACESFilmicToneMapping
   const scene = new T.Scene()
   scene.background = new T.Color('#233c49')
@@ -58,10 +59,16 @@ export function startHeroPreview() {
     pointer = event.clientX
   })
   for (const event of ['pointerup', 'lostpointercapture']) canvas.addEventListener(event, () => { pointer = undefined })
-  let nextFrame
+  let nextFrame, fallback=false
+  function failPreview(error) {
+    if(fallback)return; fallback=true;
+    console.warn('Hero preview fallback',error);
+    actor?.dispose(); actor=null; renderer.dispose(); staticPreview();
+  }
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();failPreview('context lost')})
   function frame(now) {
     nextFrame = undefined
-    if (menu.hidden) return
+    if (menu.hidden || fallback) return
     // Preview simulation and drawing share the same 30 Hz budget; no hidden extra mixer updates.
     if (document.hidden || (last !== undefined && now-last<28)) {
       if(document.hidden)lastTick=undefined
@@ -79,6 +86,7 @@ export function startHeroPreview() {
         battleAssets.preload(heroModels[role])
         status.textContent = '正在加载角色模型'
       }
+      if(battleAssets.failed(heroModels[role])) { failPreview('asset failed'); return }
       actor = createModelActor(heroModels[role])
       if (actor) {
         scene.add(actor.root)
@@ -97,7 +105,7 @@ export function startHeroPreview() {
       renderer.setSize(w, h, false)
       framePortrait(w/h)
     }
-    renderer.render(scene, camera)
+    try { renderer.render(scene, camera) } catch(error) { failPreview(error); return }
     last = now
     nextFrame = requestAnimationFrame(frame)
   }
@@ -109,7 +117,7 @@ export function startHeroPreview() {
       actor = null
       last = lastTick = undefined
       angle=targetAngle=-.42;pointer=undefined
-    } else if (nextFrame === undefined) nextFrame = requestAnimationFrame(frame)
+    } else if (!fallback && nextFrame === undefined) nextFrame = requestAnimationFrame(frame)
   })
   observeMenu.observe(menu, { attributes: true, attributeFilter: ['hidden'] })
   nextFrame = requestAnimationFrame(frame)

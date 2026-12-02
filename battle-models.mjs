@@ -7,7 +7,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 const urls = import.meta.glob(['./assets/art/*.glb', './assets/glb/weapon{1,2,6,7,8}.glb'], { eager: true, import: 'default', query: '?url&no-inline' })
 const loader = new GLTFLoader()
 const models = new Map()
-const queued = new Set()
+const queued = new Set(), failedKeys = new Set()
 const queue = []
 let pending = 0, failed = 0
 
@@ -41,7 +41,7 @@ function pump() {
       frame.add(scene)
       models.set(key, { frame, animations })
     }).catch(error => {
-      failed++
+      failed++; failedKeys.add(key)
       console.warn('GLB 加载失败', key, error)
     }).finally(() => { pending--; pump() })
   }
@@ -76,9 +76,21 @@ const clipNames = {
   death: ['Death'],
 }
 
+// Only combat-critical assets gate the 3D renderer; missing scenery is nonfatal.
+const requiredBattleModels = [...new Set([...heroModels, ...supportHumanModels, ...enemyModels,
+  'Chest', 'Vehicle_Pickup_Armored', 'Vehicle_Truck_Armored', 'Mech_FinnTheFrog', ...weaponModels])]
+let battleReadiness = 'asset-loading'
+export function battleModelReadiness() {
+  if (battleReadiness !== 'asset-loading') return battleReadiness
+  if (requiredBattleModels.some(key => failedKeys.has(key))) battleReadiness = 'asset-failed'
+  else if (requiredBattleModels.every(key => models.has(key))) battleReadiness = 'ready'
+  return battleReadiness
+}
+
 export const battleAssets = {
   preload,
   ready(key) { return models.has(key) },
+  failed(key) { return failedKeys.has(key) },
   staticModel(key) {
     preload(key)
     return models.get(key)?.frame.clone()
@@ -333,7 +345,5 @@ export function setWeapon(actor, index, recoil, alternate, pose) {
 }
 
 export function preloadBattleModels() {
-  preload(heroModels[0], 'Zombie_Basic', 'Characters_GermanShepherd', 'Pistol', 'Vehicle_Pickup_Armored', 'StreetLights', 'TrafficBarrier_1',
-    'Container_Green', 'WaterTower', ...heroModels.slice(1), ...supportHumanModels, ...enemyModels, 'Chest',
-    'Vehicle_Truck_Armored', ...weaponModels)
+  preload(...requiredBattleModels, 'StreetLights', 'TrafficBarrier_1', 'Container_Green', 'WaterTower')
 }

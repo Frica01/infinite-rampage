@@ -1,0 +1,40 @@
+// Production build acceptance; requires local Chrome with real WebGL2.
+import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import {createReadStream} from 'node:fs'
+import {mkdir,stat,writeFile} from 'node:fs/promises'
+import {resolve,sep,extname} from 'node:path'
+import {chromium} from 'playwright-core'
+const root=resolve('dist'),out=resolve('tests/rc1-webgl-evidence')
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary'}
+await mkdir(out,{recursive:true})
+const server=createServer(async(req,res)=>{
+ const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname.replace(/^\/$/,'/index.html'))
+ if(!path.startsWith(root+sep)){res.writeHead(403).end();return}
+ try{if(!(await stat(path)).isFile())throw Error('not file');res.writeHead(200,{'content-type':mime[extname(path)]||'application/octet-stream'});createReadStream(path).pipe(res)}catch{res.writeHead(404).end()}
+})
+await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser
+const results=[]
+try{
+ browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})})
+ for(const [width,height] of [[390,844],[1280,720]]){
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1}),errors=[]
+  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  await page.goto('http://127.0.0.1:'+server.address().port)
+  await page.waitForFunction(()=>window.__battleRenderStats?.engine==='three-webgl2',undefined,{timeout:60000})
+  const gpu=await page.evaluate(()=>{const gl=document.getElementById('scene3d').getContext('webgl2'),e=gl.getExtension('WEBGL_debug_renderer_info');return e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):null})
+  assert(gpu,'Unable to identify GPU');if(process.env.ALLOW_SOFTWARE_WEBGL!=='1')assert(!/swiftshader|llvmpipe|software/i.test(gpu),'Hardware WebGL required: '+gpu)
+  for(let role=0;role<4;role++){
+   await page.evaluate(role=>{selected=role;start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;for(let i=0;i<12;i++)enemy(false,i%11,i%3-1,.42+(i%4)*.17)},role)
+   await page.waitForFunction(()=>s.t>1&&window.__battleRenderStats?.animated>0,undefined,{timeout:20000});await page.screenshot({path:resolve(out,`${width}-role${role}.png`)})
+  }
+  // Controlled stress, not a gameplay balance run. Sample the first 12 wall-clock seconds.
+  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.hp=s.maxHp=1e9;for(let i=0;i<180;i++){enemy(false,i%11,i%3-1,.55+(i%30)*.023);let e=s.enemies.at(-1);e.hp=e.max=1e9;e.speedBoost=.001}for(let i=0;i<350;i++)s.bullets.push({lane:i%3-1,z:.07+(i%25)*.004,speed:.01,damage:1,pierce:1,weapon:0,hit:new Set()});for(let i=0;i<150;i++)s.hostile.push({lane:i%3-1,z:.8,speed:0,hp:100,maxHp:100});s.defense=1e9})
+  await page.waitForTimeout(12000)
+  const samples=await page.evaluate(()=>({samples:perfHistory.slice(),stats:window.__battleRenderStats}))
+  assert(samples.samples.length>=5&&samples.samples.every(s=>s.engine==='three-webgl2'&&Number.isFinite(s.p95)&&s.calls>0));assert.equal(samples.stats.glbFailed,0);assert.deepEqual(errors,[])
+  await page.screenshot({path:resolve(out,`${width}-stress.png`)})
+  results.push({width,height,gpu,software:/swiftshader|llvmpipe|software/i.test(gpu),...samples});await page.close()
+ }
+ console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release')
+}finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

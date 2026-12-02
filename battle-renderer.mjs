@@ -5,7 +5,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { battlePosition, createBattleView, depthScale, enemyFacing, laneWidth } from './battle-view.mjs'
-import { battleAssets, createFarModelBatch, createModelActor, enemyAppearance, heroModels, supportHumanModels, preloadBattleModels, setWeapon } from './battle-models.mjs'
+import { battleAssets, createFarModelBatch, createModelActor, enemyAppearance, heroModels, supportHumanModels, preloadBattleModels, battleModelReadiness, setWeapon } from './battle-models.mjs'
 import { createBattleWorld } from './battle-world.mjs'
 import { createSupportVisuals, supportTravel } from './support-visuals.mjs'
 import { createBattleEffects } from './battle-effects.mjs'
@@ -41,7 +41,7 @@ export function createBattleRenderer(canvas, adapters) {
   let composer, bloomPass
   let width = 0, height = 0, renderedSize = 0, scale = 1
   let previousSquadDistance = 0, previousSquadX = 0
-  let pressure = 1, renderCost = 0, perfCount = 0, totalCost = 0, stableWindows = 0, lastFrame, lost = false
+  let pressure = 1, renderCost = 0, perfCount = 0, totalCost = 0, longFrames = 0, stableWindows = 0, lastFrame, lost = false
   let report = { engine: 'three-webgl2', calls: 0, objects: 0, bloom: false }
   const bins = new Map()
   const lights = new T.PointLight('#ffc886', 0, 3.2, 2)
@@ -358,7 +358,7 @@ export function createBattleRenderer(canvas, adapters) {
 
   function animatedCount(){let n=0;for(const actor of actors.values())if(actor.animated)n++;return n}
 
-  function suspendTiming(){lastFrame=undefined;perfCount=totalCost=stableWindows=0}
+  function suspendTiming(){lastFrame=undefined;perfCount=totalCost=longFrames=stableWindows=0}
 
   function render(state, time, active = true) {
     if (lost) return
@@ -368,19 +368,19 @@ export function createBattleRenderer(canvas, adapters) {
     const requested = Math.min(globalThis.devicePixelRatio || 1, settings?.scale ?? 1)
     const targetFps = settings?.fps || 60
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight)
-    if (!active || (lastFrame!==undefined && started-lastFrame>250)) suspendTiming()
+    if (!active) suspendTiming()
     if (active) {
-      if (lastFrame !== undefined) { totalCost += Math.min(60, started - lastFrame); perfCount++ }
+      if (lastFrame !== undefined) { const elapsed=started-lastFrame; totalCost += Math.min(250,elapsed); if(elapsed>1000/targetFps*1.5)longFrames++; perfCount++ }
       lastFrame = started
     }
     if (perfCount >= 45) {
       const average = totalCost / perfCount
       const budget = 1000 / targetFps
-      if (state && average > budget * 1.22) { pressure = Math.max(.62, pressure - .12); stableWindows = 0 }
-      else if (state && average < budget * 1.08 && renderCost < budget * .55) {
+      if (state && (average > budget * 1.22 || longFrames >= 5)) { pressure = Math.max(.62, pressure - .12); stableWindows = 0 }
+      else if (state && average < budget * 1.08 && longFrames <= 1 && renderCost < budget * .55) {
         if (++stableWindows >= 3) { pressure = Math.min(1, pressure + .04); stableWindows = 0 }
       } else stableWindows = 0
-      perfCount = totalCost = 0
+      perfCount = totalCost = longFrames = 0
     }
     const quality = pressure < .83 ? 'low' : selectedQuality
     const wantsBloom = allowBloom(quality,settings?.bloom,pressure)
@@ -442,6 +442,7 @@ export function createBattleRenderer(canvas, adapters) {
   canvas.addEventListener('webglcontextrestored', () => { lost = false })
   return {
     render,
+    readiness: battleModelReadiness,
     suspendTiming,
     project: view.project,
     projectEnemy(enemy) {

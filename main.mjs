@@ -20,8 +20,11 @@ function loadClassic(src) {
 }
 
 try {
-  await Promise.all([audio, visuals, bossSkills, game].map(loadClassic))
-  startHeroPreview()
+  for (const src of [audio, visuals, bossSkills, game]) await loadClassic(src)
+  try { startHeroPreview() } catch (error) {
+    document.getElementById('previewStatus').textContent = '角色预览不可用 · 战斗不受影响'
+    console.warn(error)
+  }
 } catch (error) {
   document.getElementById('previewStatus').textContent = '启动失败，请重新加载页面'
   console.error(error)
