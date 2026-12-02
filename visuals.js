@@ -77,7 +77,23 @@ function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1){
  ctx.globalAlpha=alpha;let scan=y+(Math.sin(t*3+i)*.5+.5)*h;let beam=ctx.createLinearGradient(x,scan-6,x,scan+6);beam.addColorStop(0,c+'00');beam.addColorStop(.5,c+'bb');beam.addColorStop(1,c+'00');ctx.fillStyle=beam;ctx.fillRect(x,scan-6,w,12);ctx.restore();
  ctx.save();ctx.strokeStyle=c;ctx.lineWidth=Math.max(1.4,w*.025);ctx.shadowColor=c;ctx.shadowBlur=0;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(d.x,d.y);ctx.lineTo(e.x,e.y);ctx.lineTo(b.x,b.y);ctx.closePath();ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#ffffffaa';ctx.lineWidth=1;ctx.stroke();ctx.restore();}
  ctx.save();
- let p=P(l,g.z,height*.54),size=Math.max(11,Math.min(25,w*.21)),lines=gateLines(name),step=size*1.15;
+ let p=P(l,g.z,height*.54);
+ if(typeof name==='object'&&name.full){
+  // At distance shorten only fusion names, never hide cost, duration or mandatory boss condition.
+  const rows=w>=64?name.full:name.compact;
+  const base=Math.max(9,Math.min(25,w*.22,Math.max(h,w*.9)/(rows.length*1.14+1)));
+  const step=base*1.18,boxH=rows.length*step+8,boxW=w*.97;
+  ctx.fillStyle='#101c28ed';ctx.fillRect(p.x-boxW/2,p.y-boxH/2,boxW,boxH);
+  ctx.fillStyle=c;ctx.fillRect(p.x-boxW/2,p.y-boxH/2,boxW,2);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=1.4;ctx.strokeStyle='#101827';
+  for(let j=0;j<rows.length;j++){
+   const {text,kind}=rows[j],size=kind==='main'?base:Math.max(9,base*.86),yy=p.y+(j-(rows.length-1)/2)*step;
+   ctx.font=`${kind==='main'||kind==='fusion'?700:550} ${size}px system-ui, sans-serif`;
+   ctx.fillStyle=kind==='cost'?'#ffaaa4':kind==='route'||kind==='fusion'?c:kind==='main'?'#f1f7fa':'#cedce5';
+   ctx.strokeText(text,p.x,yy,boxW*.94);ctx.fillText(text,p.x,yy,boxW*.94);
+  }
+ }else{
+ let size=Math.max(11,Math.min(25,w*.21)),lines=gateLines(name),step=size*1.15;
  if(labelOnly){const width=w*.97;ctx.fillStyle='#141f2bd6';ctx.fillRect(p.x-width/2,p.y-step*lines.length/2-4,width,step*lines.length+8);ctx.fillStyle=c+'bb';ctx.fillRect(p.x-width/2,p.y-step*lines.length/2-4,width,1.5);}
  const rgb=parseInt(c.slice(1),16), soften=shift=>Math.round(255*.64+((rgb>>shift)&255)*.36);
  const ink=`rgb(${soften(16)}, ${soften(8)}, ${soften(0)})`;
@@ -87,6 +103,7 @@ function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1){
   ctx.fillStyle=j===0?ink:'#dae1ec';
   if(j===1)ctx.font=`550 ${Math.max(10,size*.82)}px system-ui, sans-serif`;
   ctx.strokeText(lines[j],p.x,yy,w*.92);ctx.fillText(lines[j],p.x,yy,w*.92);
+ }
  }
  if(bad&&!locked){let progress=Math.min(1,(g.charge?.[i]||0)/(g.target||45));ctx.fillStyle='#111928';ctx.fillRect(x+w*.12,a.y-7,w*.76,4);ctx.fillStyle='#fff2b0';ctx.fillRect(x+w*.12,a.y-7,w*.76*progress,4)}ctx.restore();ctx.restore();
 }
