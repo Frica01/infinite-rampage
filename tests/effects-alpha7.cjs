@@ -91,3 +91,15 @@ fx.update({...state,enemies:[pulseEnemy]},30.08,'medium',light);
 assert.equal(bits.count,4);assert(bits.matrices[0].scale[0]<early);assert.equal(cores.count,150);
 fx.update({...state,enemies:[pulseEnemy]},30.17,'medium',light);assert.equal(bits.count,0);
 console.log('PASS: body hit spark scales with shared pulse, expires and preserves hostile cores (mock only)');
+
+// Real destruction routing in the CPU instance mock, independent of the projectile cap.
+vm.runInContext(fs.readFileSync('visuals.js','utf8')+'\nthis.deathVisualEvents=deathVisualEvents;this.deathFragment=deathFragment;this.recordCombatDeath=recordCombatDeath;',c);
+const destructionBatches=[],destruction=c.createBattleEffects({add:x=>destructionBatches.push(x)},{bulletColor:()=> '#afffff',portalFlashes:()=>[],gateColor:()=> '#fff',deathVisualEvents:c.deathVisualEvents,deathFragment:c.deathFragment});
+const crowded={...state,t:5,enemies:Array.from({length:180},(_,i)=>({kind:i%15,lane:i%3-1,z:.4,dead:false}))};
+for(let i=0;i<180;i++)c.recordCombatDeath(crowded,{kind:[3,4,2][i%3],lane:i%3-1,z:.4});
+destruction.update(crowded,5.2,'high',light);
+assert(destruction.deathFragmentCount>0&&destruction.deathFragmentCount<=24);
+for(const name of ['death-plates','death-rocks','death-drops'])assert(destructionBatches.find(x=>x.name===name).count>0);
+assert.equal(destructionBatches.find(x=>x.name==='hostile-cores').count,150);
+destruction.update(crowded,7,'high',light);assert.equal(destruction.deathFragmentCount,0);
+console.log('PASS: three independent destruction batches, stress cap and expiry, hostile projectiles preserved (mock)');

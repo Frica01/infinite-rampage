@@ -76,6 +76,9 @@ export function createBattleEffects(scene, adapters) {
   portals.name = 'gate-energy'
   const gateRims=mesh(new T.BoxGeometry(),new T.MeshBasicMaterial({transparent:true,opacity:.85,depthWrite:false,toneMapped:false}),144)
   gateRims.name='gate-rims';gateRims.renderOrder=4
+  const deathMaterial=new T.MeshBasicMaterial({vertexColors:false,toneMapped:false,transparent:true,opacity:.90,depthWrite:false})
+  const deathPlates=mesh(new T.BoxGeometry(),deathMaterial,144),deathRocks=mesh(new T.OctahedronGeometry(.7),deathMaterial,144),deathDrops=mesh(new T.SphereGeometry(.65,7,5),deathMaterial,144)
+  deathPlates.name='death-plates';deathRocks.name='death-rocks';deathDrops.name='death-drops'
   const gateShards=mesh(new T.OctahedronGeometry(.45),additive,288)
   gateShards.name='gate-shards';gateShards.renderOrder=5
   gateRipples.renderOrder = 4
@@ -234,6 +237,11 @@ export function createBattleEffects(scene, adapters) {
     }
     for (const enemy of state.enemies) if (!enemy.dead) impact(enemy)
     for (const enemy of state.defeated ?? []) impact(enemy)
+    // Separate bounded batches; death fragments never consume bullets, gate or shield capacity.
+    for(const f of adapters.deathVisualEvents?.(state,time,quality)??[]){const q=(time-f.at)/f.duration,count=quality==='low'||state.enemies.length>100?4:quality==='high'?10:7;
+      const batch=['metal','nest'].includes(f.style)?deathPlates:['jelly','dissolve','spore'].includes(f.style)?deathDrops:deathRocks;
+      for(let i=0;i<count;i++){const d=adapters.deathFragment(f,i,count,q),s=d.size*2.5;stamp(batch,f.lane+d.x/laneWidth,f.z+d.z/depthScale,d.y+.15,s*(batch===deathPlates?1.7:1),s*(batch===deathPlates?.45:1),s,d.color,d.angle,d.angle*.65,Math.max(.3,1-q*.7))}
+    }
     const contactWidth = state.heroRide ? .87 : .49
     const contactLength = state.heroRide ? 1.15 : .43
     if(squadContacts.length) {
@@ -295,5 +303,5 @@ export function createBattleEffects(scene, adapters) {
       }
     }
   }
-  return { update, get gateCount(){return portals.count},get gateShardCount(){return gateShards.count}, get count() { return owned.reduce((total, item) => total + item.count, 0) } }
+  return { update, get gateCount(){return portals.count},get gateShardCount(){return gateShards.count},get deathFragmentCount(){return deathPlates.count+deathRocks.count+deathDrops.count}, get count() { return owned.reduce((total, item) => total + item.count, 0) } }
 }
