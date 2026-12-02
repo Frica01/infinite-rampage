@@ -569,10 +569,17 @@ function refreshBattleHeader(a,d,locked){
  $('hudLevel').textContent='LV.'+a.level;
  refreshDefenseAlert(a);
 }
+// Actual near-front threat, not a guessed lane. Ignore dead enemies and fixed bosses.
+function nearestBreachThreat(a){
+ let threat=null;
+ for(const e of a.enemies??[])if(!e.dead&&!e.boss&&e.z>.06&&e.z<=.22&&(!threat||e.z<threat.z))threat=e;
+ return threat;
+}
 function refreshDefenseAlert(a){
  const el=$('lowDefense'),low=Number.isFinite(a.defense)&&a.defense<=30;
  el.hidden=!low||!$('hudDetails').hidden;
- const label=low?'防线告急 · '+Math.max(0,Math.ceil(a.defense))+'%':'';
+ const urgent=low&&fourEndless(a)?nearestBreachThreat(a):null;
+ const label=low?'防线告急 · '+Math.max(0,Math.ceil(a.defense))+'%'+(urgent?' · '+laneName(urgent.lane)+'道':''):'';
  if(el.textContent!==label)el.textContent=label;
 }
 function heroHealthLayout(a,p,w,h){
@@ -938,6 +945,7 @@ let guideEnabled=true;try{guideEnabled=localStorage.getItem('rampage-guide-v24')
 function setGuideEnabled(value){guideEnabled=Boolean(value);try{localStorage.setItem('rampage-guide-v24',guideEnabled?'on':'off')}catch{}$('guideToggle').textContent='新手提示：'+(guideEnabled?'开':'关');if(!guideEnabled)$('sortieGuide').hidden=true}
 function sortieGuideText(a){
  if(!a||a.t>=42||a.firstEvolutionAt!=null&&a.t>=a.firstEvolutionAt+3)return '';
+ if(fourEndless(a)&&a.wave<=3&&a.defense<=70){const threat=nearestBreachThreat(a);if(threat)return '先拦截'+laneName(threat.lane)+'道近处敌人 · 再选光幕。';if(a.weaponLevel===0)return '防线受损 · 优先攻击或武器进阶，再追求流派。';}
  if(a.firstEvolutionAt!=null)return '流派成型！试着搭配另一种流派，探索融合。';
  if(a.firstAwakenAt!=null)return '同一流派达到 4/4 即完成进化。留意防线与敌方预警。';
  if(a.firstGateAt!=null)return '选择同一流派光幕：2/4 觉醒，4/4 进化。';
@@ -1051,6 +1059,7 @@ function roundAdvice(a,win,cause){
  let next='';
  if(p[strong]<4)next=`下局可优先选择${buildRoutes[strong].name}光幕，先达2点觉醒，再达4点进化。`;
  else{let choice=null;for(const [i,f] of fusionRecipes.entries()){if(fusionActive(a,i))continue;const [x,y]=f.routes;for(const [u,v] of [[x,y],[y,x]]){const need=Math.max(0,4-p[u])+Math.max(0,2-p[v]);if(!choice||need<choice.need)choice={need,u,v,name:f.name}}}next=choice?`下局可尝试${choice.name}：${buildRoutes[choice.u].short}4点 + ${buildRoutes[choice.v].short}至少2点。`:'四种交叉融合均已激活，下一局可尝试其他英雄或挑战。'}
+ if(!win&&cause==='breach'&&fourEndless(a)&&a.wave<=4){const lane=a.breach&&Number.isFinite(a.breach.lane)?'最后漏怪：'+laneName(a.breach.lane)+'道。':'';next=lane+(a.weaponLevel===0?'武器仍未进阶；下局先补攻击、攻速或武器，再追求流派。':p[strong]<4?'流派尚未成型；先保证近处敌人被清理，再考虑凑齐4点。':'已完成流派进化；优先拦截近处敌人，保留闪现处理侧翼。');}
  if(r.trap&&!win)next+=' 本局触发过陷阱，注意红箱预警。';
  return [facts,next];
 }
