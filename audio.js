@@ -29,6 +29,10 @@ const battleAudio=(()=>{
   gate:[.12,1,[[540,880,.18,.045,'sine']]],
   reward0:[.15,1,[[440,660,.12,.045,'triangle'],[660,880,.13,.035,'sine',.07]]],
   rewardUpgrade:[.2,2,[[440,660,.16,.05,'triangle'],[660,880,.19,.045,'sine',.08],[880,1109,.22,.04,'sine',.16]]],
+  heroEpic0:[.35,3,[[330,660,.18,.05,'triangle'],[440,880,.22,.05,'sine',.09],[660,1320,.32,.045,'triangle',.18]]],
+  heroEpic1:[.35,3,[[110,55,.32,.08,'triangle'],[220,330,.23,.05,'triangle',.11],[440,660,.3,.05,'sine',.22]]],
+  heroEpic2:[.35,3,[[392,784,.24,.05,'sine'],[587,1175,.26,.04,'triangle',.08],[784,1568,.35,.04,'sine',.18]]],
+  heroEpic3:[.35,3,[[65,38,.38,.08,'sawtooth'],[180,90,.2,.06,'triangle',.08],[330,660,.32,.05,'triangle',.19]]],
   rewardLegend:[.3,3,[[196,294,.4,.06,'triangle'],[392,523,.25,.05,'triangle',.06],[523,784,.25,.045,'sine',.15],[784,1175,.35,.04,'sine',.25]]],
   hurt:[.12,1,[[180,55,.22,.06,'triangle']]],
   shieldBreak:[.14,1,[[1250,180,.24,.055,'triangle'],[1900,600,.11,.035,'noise']]],
@@ -72,7 +76,7 @@ const battleAudio=(()=>{
   if(type==='tank'||type==='charged')pattern=12;
   else if(type==='hitHeavy'||type==='shieldBreak')pattern=18;
   else if(type==='bossIntro'||type==='boss'){pattern=[45,35,65];priority=3}
-  else if(type.startsWith('fusion')||type.startsWith('evolve')){pattern=[25,30,40];priority=3}
+  else if(type.startsWith('heroEpic')||type.startsWith('fusion')||type.startsWith('evolve')){pattern=[25,30,40];priority=3}
   else if(type.startsWith('combo')||type.startsWith('awaken')){pattern=[15,25,24];priority=2}
   if(!pattern)return;
   const now=typeof performance!=='undefined'?performance.now():Date.now();

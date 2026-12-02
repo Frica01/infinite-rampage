@@ -1,4 +1,4 @@
-import { softenActorMaterial } from './cartoon-style.mjs'
+import { softenActorMaterial, boostEnemyVertexColors } from './cartoon-style.mjs'
 import { simplifyFarIndices } from './far-lod.mjs'
 import { AnimationMixer, Box3, Color, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedMesh, LoopOnce, LoopRepeat, Object3D, Quaternion, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -6,7 +6,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 
 const urls = import.meta.glob(['./assets/art/*.glb', './assets/glb/weapon{1,2,6,7,8}.glb'], { eager: true, import: 'default', query: '?url&no-inline' })
 const loader = new GLTFLoader()
-const models = new Map()
+const models = new Map(), candyGeometries=new WeakSet()
 const queued = new Set(), failedKeys = new Set()
 const queue = []
 let pending = 0, failed = 0
@@ -23,6 +23,7 @@ function pump() {
         if (node.isMesh) {
           node.castShadow = node.receiveShadow = true
           if (node.isSkinnedMesh) node.frustumCulled = false
+          if(enemyModels.includes(key)&&node.geometry&&!candyGeometries.has(node.geometry)){boostEnemyVertexColors(node.geometry.attributes.color);candyGeometries.add(node.geometry)}
           if (cartoonActor) for (const material of Array.isArray(node.material)?node.material:[node.material]) softenActorMaterial(material)
         }
       })
@@ -354,25 +355,28 @@ export function preloadBattleModels() {
 // Weak keys retain at most four variants per source material. Hero/support can share safely.
 const qualityMaterials=new WeakMap(),qualityOriginals=new WeakMap();
 const qualityPalette=['#b9c6d4','#69baff','#bf8aff','#ffd36a','#ff729d'];
-function weaponQualityMaterial(material,quality){
+function weaponQualityMaterial(material,quality,epic=-1){
  const base=qualityOriginals.get(material)??material;
- if(!quality||!base.color)return base;
+ if((!quality&&epic<0)||!base.color)return base;
+ const index=quality+(epic+1)*5;
  let variants=qualityMaterials.get(base);if(!variants)qualityMaterials.set(base,variants=[]);
- if(!variants[quality]){
+ if(!variants[index]){
   const m=base.clone(),tint=new Color(qualityPalette[quality]);
-  m.color.lerp(tint,.36+.06*quality);
-  if(m.emissive){m.emissive.copy(tint);m.emissiveIntensity=.035+quality*.045}
-  variants[quality]=m;qualityOriginals.set(m,base);
+  if(quality)m.color.lerp(tint,.36+.06*quality);
+  if(epic>=0){tint.copy(new Color(['#25f1bd','#ffad40','#b67aff','#30caff'][epic]));m.color.lerp(tint,.36);}
+  if(m.emissive){m.emissive.copy(tint);m.emissiveIntensity=.035+quality*.045+(epic>=0?.12:0)}
+  variants[index]=m;qualityOriginals.set(m,base);
  }
- return variants[quality];
+ return variants[index];
 }
-export function applyWeaponQuality(actor,quality){
+export function applyWeaponQuality(actor,quality,heroEpicRole=-1){
  const q=Number.isInteger(quality)&&quality>=0&&quality<=4?quality:0;
- if(!actor.weapon||actor.weaponQualityModel===actor.weapon&&actor.weaponQuality===q)return;
- actor.weaponQualityModel=actor.weapon;actor.weaponQuality=q;
+ const epic=Number.isInteger(heroEpicRole)&&heroEpicRole>=0&&heroEpicRole<4?heroEpicRole:-1;
+ if(!actor.weapon||actor.weaponQualityModel===actor.weapon&&actor.weaponQuality===q&&actor.weaponEpic===epic)return;
+ actor.weaponQualityModel=actor.weapon;actor.weaponQuality=q;actor.weaponEpic=epic;
  for(const root of [actor.weapon,actor.secondWeapon])root?.traverse(node=>{
   if(!node.isMesh)return;
-  node.material=Array.isArray(node.material)?node.material.map(m=>weaponQualityMaterial(m,q)):weaponQualityMaterial(node.material,q);
+  node.material=Array.isArray(node.material)?node.material.map(m=>weaponQualityMaterial(m,q,epic)):weaponQualityMaterial(node.material,q,epic);
  });
 }
 
