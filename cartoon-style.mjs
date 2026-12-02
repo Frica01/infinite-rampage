@@ -118,3 +118,15 @@ export function chibiMotion(target,kind,moving,phase,charge,release,winding,rang
   return target;
 }
 export function chibiDeathTilt(age){const t=Math.max(0,Math.min(1,age/.48));return t===0?0:-Math.PI*.5*t*t*(3-2*t);}
+
+
+// Lobby-only personality, independent of rotation and battle simulation.
+export function heroShowcasePose(role,time,out={}){
+ const t=Math.max(0,Number.isFinite(time)?time:0),i=Number.isInteger(role)&&role>=0&&role<4?role:0;
+ const phase=t*[2.9,1.8,1.45,1.2][i],wave=Math.sin(phase);
+ out.lift=wave*[.007,.003,.016,.002][i];
+ out.pitch=Math.cos(phase)*[.024,.009,.012,.014][i];
+ out.roll=wave*[.023,.009,.015,.006][i];
+ out.scale=1+wave*[.008,.006,.009,.004][i];
+ out.speed=[1.10,.90,.78,.70][i];return out;
+}
