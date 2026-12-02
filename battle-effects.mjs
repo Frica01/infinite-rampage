@@ -50,7 +50,7 @@ export function createBattleEffects(scene, adapters) {
         float distanceToScan=(p.y-fract(time*.32+wave*.035))*9.;
         float scan=exp(-distanceToScan*distanceToScan);
         float fade=smoothstep(0.,.12,p.y);
-        float alpha=.26+flow*.11+ribbon*.14+scan*.23+border*.26;
+        float alpha=.39+flow*.12+ribbon*.13+scan*.24+border*.22;
         vec3 light=mix(hue*(1.18+flow*.22+scan*.45),vec3(1.),clamp(border*.62+scan*.21+ribbon*.10,0.,.8));
         gl_FragColor=vec4(clamp(light,0.,1.),clamp(alpha*mix(.86,1.,fade)*reveal,0.,.94));
         #include <tonemapping_fragment>
@@ -114,7 +114,7 @@ export function createBattleEffects(scene, adapters) {
       const selected = z < .36 && Math.round(playerLane ?? 0) === lane
       const approach = Math.max(0, Math.min(1, (.36-z)/.30))
       stamp(portals, lane, z, gateHeight / 2 * rise, gateWidth * widthFactor, gateHeight * rise, 1, color,0,0,selected?1.2+approach*.45:1)
-      const rim=.035+(selected?.025*approach:0);
+      const rim=.055+(selected?.035*approach:0);
       for(const side of [-1,1])stamp(gateRims,lane+side*.44*widthFactor,z-.002,gateHeight/2*rise,rim,gateHeight*rise,.045,color,0,0,selected?1.55:1.15)
       stamp(gateRims,lane,z-.002,gateHeight*rise,gateWidth*widthFactor,rim,.045,color,0,0,selected?1.55:1.15)
       for (const side of [-1, 1]) {
