@@ -13,8 +13,14 @@ curl --fail --silent "$base/healthz" | grep -qx ok
 version=$(node -p "require('./package.json').version")
 html=$(curl --fail --silent "$base/")
 printf '%s\n' "$html" | grep -Fq "INFINITE RAMPAGE / V$version " || { echo "Expected release V$version in served HTML" >&2; exit 1; }
-curl -fsS "$base/?lanes=4" | grep -Fq "INFINITE RAMPAGE / V$version "
-curl -fsS "$base/?lanes=4&qa=1" | grep -Fq 'id="laneSwitch"'
+for query in '?lanes=3' '?lanes=4' '?lanes=4&qa=1'; do
+  legacy=$(curl -fsS "$base/$query")
+  printf '%s\n' "$legacy" | grep -Fq "INFINITE RAMPAGE / V$version "
+  test "$legacy" = "$html" || { echo "Legacy URL does not serve the same four-lane HTML: $query" >&2; exit 1; }
+done
+if printf '%s\n' "$html" | grep -Fq 'id="laneSwitch"'; then
+  echo 'Removed lane switch unexpectedly present' >&2; exit 1
+fi
 curl -fsSI "$base/" | tr -d '\r' | grep -qi '^cache-control: no-cache'
 asset=$(curl -fsS "$base/" | grep -oE '(\./|/)?assets/[^"]+\.js' | head -1 | sed 's#^\./##;s#^/##')
 test -n "$asset"
