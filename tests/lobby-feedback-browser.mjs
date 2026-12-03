@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
+import {captureDesktopWebGL} from './desktop-webgl-evidence.mjs'
 export async function lobbyFeedbackEvidence(browser,port,out,engine){
  const results=[]
  for(const [width,height] of [[320,568],[390,844],[844,390],[1280,720]]){
@@ -35,18 +36,18 @@ export async function lobbyFeedbackEvidence(browser,port,out,engine){
      const before=await page.evaluate(()=>localStorage.getItem('rampage-v01'))
      await page.locator('#outfitPreview2').click()
      const feedback=await page.locator('#outfitPreview2').evaluate(e=>{const a=e.getAnimations().find(a=>a.effect?.getTiming().duration===260);if(!a)return false;a.pause();a.currentTime=75;return true});assert(feedback,'missing click glow');
-     await page.screenshot({path:resolve(out,'dopamine-i-glow-'+width+'x'+height+'.png')});
+     await captureDesktopWebGL(page,resolve(out,'dopamine-i-glow-'+width+'x'+height+'.png'),engine,width);
      await page.locator('#outfitPreview2').evaluate(e=>e.getAnimations().forEach(a=>a.cancel()));
      if(engine==='three-webgl2')await page.waitForFunction(()=>$('heroPreview').dataset.outfitTier==='2')
      assert.equal(await page.evaluate(()=>wardrobeEntry(0).outfit),1)
      assert.equal(await page.evaluate(()=>localStorage.getItem('rampage-v01')),before)
      await page.locator('#outfitPreview1').click()
      await page.locator('#lobbyContent').evaluate(e=>e.scrollTop=0)
-     await page.screenshot({path:resolve(out,'feedback-lobby-hero-'+width+'x'+height+'.png')})
+     await captureDesktopWebGL(page,resolve(out,'feedback-lobby-hero-'+width+'x'+height+'.png'),engine,width)
      await page.locator('#train').click()
      assert.equal(await page.locator('#lobbyCoins').textContent(),'300')
      assert.equal(await page.evaluate(()=>best.training),1)
-     await page.screenshot({path:resolve(out,'feedback-lobby-training-'+width+'x'+height+'.png')})
+     await captureDesktopWebGL(page,resolve(out,'feedback-lobby-training-'+width+'x'+height+'.png'),engine,width)
      await page.locator('#characters button').nth(2).click()
      assert.equal(await page.locator('#heroMasteryProgress').evaluate(e=>e.value),8)
      await page.locator('#heroOutfit').selectOption('0')
@@ -55,7 +56,7 @@ export async function lobbyFeedbackEvidence(browser,port,out,engine){
     }else{
      if(tab==='settings'){await page.locator('#menu .quickGuide').first().locator('summary').click();assert(await page.locator('#controlGuide').isVisible());await page.locator('#qualitySetting').selectOption('low');await page.locator('#menu .volumePanel summary').click();assert(await page.locator('#audioMasterLobby').isVisible());await page.locator('#saveBackup summary').click();assert(await page.locator('#saveExport').isVisible())}
      await page.locator('#lobbyContent').evaluate(e=>e.scrollTop=0)
-     await page.screenshot({path:resolve(out,'feedback-lobby-'+tab+'-'+width+'x'+height+'.png')})
+     await captureDesktopWebGL(page,resolve(out,'feedback-lobby-'+tab+'-'+width+'x'+height+'.png'),engine,width)
     }
    }
    await page.locator('#lobbyTab-battle').click()

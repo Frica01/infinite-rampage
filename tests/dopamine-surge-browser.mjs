@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
+import {captureDesktopWebGL} from './desktop-webgl-evidence.mjs'
 export async function dopamineSurgeEvidence(browser,port,out,engine){
  const results=[];
  for(const [width,height] of [[390,844],[844,390],[1280,720]]){
@@ -9,7 +10,7 @@ export async function dopamineSurgeEvidence(browser,port,out,engine){
    await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=8;draw(0)});
    const button=page.locator('#manualSurge');await button.waitFor({state:'visible'});assert(await button.isEnabled());
    const box=await button.boundingBox();assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1)
-   await page.screenshot({path:resolve(out,'dopamine-surge-ready-'+width+'x'+height+'.png')});
+   await captureDesktopWebGL(page,resolve(out,'dopamine-surge-ready-'+width+'x'+height+'.png'),engine,width);
    if(width<900)await button.tap();else await button.click();
    assert(await button.isDisabled());assert.equal(await page.evaluate(()=>s.manualSurges),1);
    await page.evaluate(()=>{phase='pause';draw(0)});
@@ -20,7 +21,7 @@ export async function dopamineSurgeEvidence(browser,port,out,engine){
     const data=await page.evaluate(async dt=>{update(dt);for(let i=0;i<3;i++){await new Promise(r=>requestAnimationFrame(r));draw(0)}return {depths:s.enemies.map(e=>({z:e.z,base:formationDepth(e),entry:!!e.roadEntry})),engine:window.__battleRenderStats.engine}},dt)
     assert.equal(data.engine,engine);assert.equal(data.depths.length,6);
     if(name==='joined')assert(data.depths.every(e=>!e.entry&&e.z===e.base&&e.z<=1.65));
-    await page.screenshot({path:resolve(out,'dopamine-surge-'+name+'-'+width+'x'+height+'.png')});
+    await captureDesktopWebGL(page,resolve(out,'dopamine-surge-'+name+'-'+width+'x'+height+'.png'),engine,width);
    }
    await page.evaluate(()=>{start('campaign');draw(0)});assert(await button.isHidden());assert.deepEqual(errors,[]);
    results.push({mode:'DOPAMINE II physical road entry and manual wave',engine,width,height,initial})

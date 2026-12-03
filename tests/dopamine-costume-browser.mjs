@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
+import {captureDesktopWebGL} from './desktop-webgl-evidence.mjs'
 export async function dopamineCostumeEvidence(browser,port,out,engine){
  const results=[];
  for(const [width,height] of [[390,844],[844,390],[1280,720]]){
@@ -17,10 +18,10 @@ export async function dopamineCostumeEvidence(browser,port,out,engine){
     if(engine==='three-webgl2')await page.waitForFunction(i=>document.getElementById('heroPreview').dataset.funCostume===String(i),id,{timeout:30000});
     await activate('#funCostumeAction');
     assert.equal(await page.evaluate(()=>funCostumeState().equipped),id);
-    await page.screenshot({path:resolve(out,'dopamine-costume-lobby-'+id+'-'+width+'x'+height+'.png')});
+    await captureDesktopWebGL(page,resolve(out,'dopamine-costume-lobby-'+id+'-'+width+'x'+height+'.png'),engine,width);
     const evidence=await page.evaluate(async()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;phase='pause';for(let i=0;i<3;i++){await new Promise(r=>requestAnimationFrame(r));draw(0)}const st=window.__battleRenderStats;return {id:s.funCostume,rendered:st.funCostume,parts:st.funParts??null,engine:st.engine,damage:s.damage,hp:s.maxHp,coins:best.coins}});
     assert.equal(evidence.id,id);assert.equal(evidence.rendered,id);assert.equal(evidence.engine,engine);if(engine==='three-webgl2')assert(evidence.parts>=8&&evidence.parts<=12);
-    await page.screenshot({path:resolve(out,'dopamine-costume-battle-'+id+'-'+width+'x'+height+'.png')});results.push({mode:'DOPAMINE VI costume',width,height,...evidence});
+    await captureDesktopWebGL(page,resolve(out,'dopamine-costume-battle-'+id+'-'+width+'x'+height+'.png'),engine,width);results.push({mode:'DOPAMINE VI costume',width,height,...evidence});
    }
    assert.equal(await page.evaluate(()=>best.coins),290);
    assert.equal(await page.evaluate(()=>funCostumeState().mask),63);
