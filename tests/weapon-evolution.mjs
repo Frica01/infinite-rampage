@@ -27,3 +27,20 @@ for(let role=0;role<4;role++){const actor={pose:new Group()},high=updateHeroIden
 console.log('PASS: four shared-resource identity kits, bounded dimensions, retained low-quality silhouettes, no duplicated actor attachments');
 
 for(let role=0;role<4;role++){const actor={pose:new Group()};updateHeroIdentity(actor,role,'high',0);const g=actor.heroIdentity,base=g.children[1].material;updateHeroIdentity(actor,role,'high',1);const advanced=g.children[1].material;assert.notEqual(base,advanced);updateHeroIdentity(actor,role,'low',2);assert.notEqual(g.children[1].material,advanced);assert.equal(actor.pose.children.length,1);updateHeroIdentity(actor,role,'high',0);assert.equal(g.children[1].material,base)}
+
+const {updateFunCostume,fitCostumeClearance,fittedCostumeParts}=await import('../fun-costumes.mjs');
+const {Mesh,BoxGeometry,MeshBasicMaterial}=await import('three');
+for(let role=0;role<4;role++){
+ const pose=new Group(),old=new Group(),held=new Group();pose.add(old,held);
+ const actor={pose,costumeOriginals:[{node:old,kind:'costume',visible:true},{node:held,kind:'held',visible:true}]};
+ for(let id=1;id<=6;id++){
+  const count=updateFunCostume(actor,id,role,true);assert.equal(count,fittedCostumeParts(id,role).length);
+  assert(!old.visible&&!held.visible);assert.equal(actor.funCostumeGroups.length,2);
+  const groups=actor.funCostumeGroups;assert.equal(updateFunCostume(actor,id,role,true),count);assert.equal(actor.funCostumeGroups,groups);
+  const gun=new Mesh(new BoxGeometry(.22,.22,.22),new MeshBasicMaterial());gun.position.set(.18,.5,-.24);pose.add(gun);actor.weapon=gun;
+  const fit=fitCostumeClearance(actor);assert.equal(fit.sideOverlap,0);assert.equal(fit.parts,count);pose.remove(gun);actor.weapon=null;gun.geometry.dispose();gun.material.dispose();
+ }
+ updateFunCostume(actor,0,role,true);assert(old.visible&&!held.visible);assert.equal(actor.funCostumeGroups.length,0);
+ updateFunCostume(actor,0,role,false);assert(old.visible&&held.visible);
+}
+console.log('PASS: four heroes / six costumes, original layer isolation, reusable attachments, reversible visibility and bounded side clearance');

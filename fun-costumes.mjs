@@ -1,4 +1,4 @@
-import {BoxGeometry,SphereGeometry,OctahedronGeometry,Group,Mesh,MeshStandardMaterial} from 'three'
+import {BoxGeometry,SphereGeometry,OctahedronGeometry,Group,Mesh,MeshStandardMaterial,Box3,Vector3} from 'three'
 // [shape, color, x, y, z, width, height, depth]. All local to animated hero pose.
 const B='box',O='round',G='gem';
 const specs=[
@@ -20,19 +20,82 @@ const geometries={box:new BoxGeometry(1,1,1),round:new SphereGeometry(.5,10,6),g
 const materials=new Map();
 function mat(color){if(!materials.has(color))materials.set(color,new MeshStandardMaterial({color,roughness:.78,metalness:.02}));return materials.get(color)}
 export function costumeParts(id){return specs[id]??specs[0]}
-export function updateFunCostume(actor,id){
- id=Number.isInteger(id)&&id>=1&&id<=6?id:0;
- if(actor.funCostumeId===id)return actor.funCostume?.children.length??0;
- actor.funCostume?.removeFromParent();actor.funCostume=null;actor.funCostumeId=id;
- if(!id)return 0;
- const group=new Group();group.name='fun-costume-'+id;
- for(const [shape,c,x,y,z,w,h,d] of costumeParts(id)){const m=new Mesh(geometries[shape],mat(c));m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=m.receiveShadow=false;group.add(m)}
- actor.pose.add(group);actor.funCostume=group;return group.children.length
+// Fit canonical parts once per costume/hero. Face remains visible, bulky parts
+// move to the back; the hand corridor is not occupied by wide shoulder pieces.
+const fitted=Array.from({length:4},(_,role)=>specs.map(rows=>rows.map(row=>{
+ const [shape,c,x,y,z,w,h,d]=row,head=y>=.71&&Math.abs(z)<=.31,side=!head&&Math.abs(x)>.17;
+ let px=x,py=y,pz=z,ww=w,hh=h,dd=d;
+ if(head){
+  // Caps follow the actual animated head bone rather than the torso origin.
+  py+=.055+(role===2?.022:role===3?.015:0);
+  if(w>.40){ww*=1.08;hh*=1.06;dd*=1.10}
+ }else if(side){
+  px*=.72;pz=Math.min(-.24,z-.18);ww*=.78;hh*=.88;dd*=.86;
+ }else if(z<-.08){
+  pz-=role===3?.095:.065;ww=Math.min(w,.47);dd*=.88;
+ }
+ return [shape,c,px,py,pz,ww,hh,dd,head?'head':'back',side];
+})));
+export function fittedCostumeParts(id,role=0){return fitted[role]?.[id]??fitted[0][id]??[]}
+function originalVisibility(actor,id,mounted){
+ for(const o of actor.costumeOriginals??[])o.node.visible=o.visible&&!(id&&o.kind==='costume')&&!((mounted||id)&&o.kind==='held');
 }
-export function paintFunCostume(ctx,id,x,y,k,rear=true){
- const rows=costumeParts(id);if(!rows.length)return 0;
+export function updateFunCostume(actor,id,role=0,mounted=false){
+ id=Number.isInteger(id)&&id>=1&&id<=6?id:0;
+ originalVisibility(actor,id,mounted);
+ if(actor.funCostumeId===id&&actor.funCostumeRole===role)return actor.funCostumeCount??0;
+ for(const g of actor.funCostumeGroups??[])g.removeFromParent();
+ actor.funCostumeGroups=[];actor.funCostume=null;actor.funCostumeId=id;actor.funCostumeRole=role;actor.funCostumeCount=0;
+ if(!id)return 0;
+ const groups={},rows=fittedCostumeParts(id,role);
+ for(const slot of ['head','back']){
+  const group=new Group();group.name='fun-costume-'+id+'-'+slot;group.userData.funCostume=true;
+  const anchor=actor.costumeAnchors?.[slot];
+  if(anchor){group.applyMatrix4(anchor.bind);anchor.bone.add(group)}else actor.pose.add(group);
+  actor.funCostumeGroups.push(group);groups[slot]=group;
+ }
+ for(const [shape,c,x,y,z,w,h,d,slot,side] of rows){
+  const m=new Mesh(geometries[shape],mat(c));m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=m.receiveShadow=false;
+  m.userData.side=side;m.userData.fitZ=z;m.userData.fitWidth=w;groups[slot].add(m)
+ }
+ actor.funCostume=groups.back;actor.funCostumeCount=rows.length;
+ return rows.length
+}
+// AABB is a conservative screening proxy, not a mesh-intersection certification.
+// Only discretionary side pieces are tucked/hidden when the current held weapon overlaps.
+// Core outfit components remain; report possible core overlaps for human screenshot review.
+const weaponBoxes=[new Box3(),new Box3()],pieceBox=new Box3(),overlapBox=new Box3(),extent=new Vector3();
+function overlapRatio(box,other){
+ if(!box.intersectsBox(other))return 0;
+ overlapBox.copy(box).intersect(other).getSize(extent);
+ const intersection=extent.x*extent.y*extent.z;
+ box.getSize(extent);return intersection/Math.max(1e-9,extent.x*extent.y*extent.z);
+}
+export function fitCostumeClearance(actor){
+ let hidden=0,tucked=0,sideOverlap=0,coreOverlap=0;
+ const groups=actor.funCostumeGroups??[],guns=[actor.weapon,actor.secondWeapon];let n=0;
+ if(groups.length){for(const gun of guns)if(gun){gun.updateWorldMatrix(true,true);weaponBoxes[n++].setFromObject(gun)}}
+ for(const group of groups){
+  group.updateWorldMatrix(true,true);
+  for(const mesh of group.children){
+   mesh.visible=true;
+   if(mesh.userData.side){mesh.position.z=mesh.userData.fitZ;mesh.scale.x=mesh.userData.fitWidth}
+   mesh.updateWorldMatrix(true,false);pieceBox.setFromObject(mesh);
+   let overlap=0;for(let i=0;i<n;i++)overlap=Math.max(overlap,overlapRatio(pieceBox,weaponBoxes[i]));
+   if(mesh.userData.side&&overlap>.15){
+    mesh.position.z-=.09;mesh.scale.x*=.82;mesh.updateWorldMatrix(true,false);pieceBox.setFromObject(mesh);tucked++;
+    overlap=0;for(let i=0;i<n;i++)overlap=Math.max(overlap,overlapRatio(pieceBox,weaponBoxes[i]));
+    if(overlap>.15){mesh.visible=false;hidden++;overlap=0}
+   }
+   if(overlap>.15){if(mesh.userData.side)sideOverlap++;else coreOverlap++}
+  }
+ }
+ return {parts:actor.funCostumeCount??0,hidden,tucked,sideOverlap,coreOverlap,headBound:Boolean(actor.costumeAnchors?.head),originalHidden:(actor.costumeOriginals??[]).filter(o=>o.kind==='costume'&&!o.node.visible).length,heldVisible:(actor.costumeOriginals??[]).filter(o=>o.kind==='held'&&o.node.visible).length}
+}
+export function paintFunCostume(ctx,id,x,y,k,rear=true,role=0){
+ const rows=fittedCostumeParts(id,role);if(!rows.length)return 0;
  ctx.save();ctx.translate(x,y);ctx.scale(42*k,42*k);
- const sorted=[...rows].sort((a,b)=>rear?b[4]-a[4]:a[4]-b[4]);
+ const sorted=rows.slice().sort((a,b)=>rear?b[4]-a[4]:a[4]-b[4]);
  for(const [shape,c,px,py,pz,w,h] of sorted){if(rear?pz>.16:pz<-.16)continue;const sx=rear?-px:px,sy=-py;ctx.fillStyle=c;ctx.strokeStyle='#26364555';ctx.lineWidth=.025;
   if(shape===B){ctx.fillRect(sx-w/2,sy-h/2,w,h);ctx.strokeRect(sx-w/2,sy-h/2,w,h)}
   else{ctx.beginPath();if(shape===G){ctx.moveTo(sx,sy-h/2);ctx.lineTo(sx+w/2,sy);ctx.lineTo(sx,sy+h/2);ctx.lineTo(sx-w/2,sy);ctx.closePath()}else ctx.ellipse(sx,sy,w/2,h/2,0,0,Math.PI*2);ctx.fill();ctx.stroke()}

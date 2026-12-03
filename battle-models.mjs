@@ -30,6 +30,16 @@ function pump() {
           if (cartoonActor) for (const material of Array.isArray(node.material)?node.material:[node.material]) softenActorMaterial(material)
         }
       })
+      if(heroModels.includes(key)){
+        const role=heroModels.indexOf(key),body=scene.getObjectByName(['Sam','Matt','Lis','Shaun'][role]),parts=[];
+        body?.traverse(n=>{if(n.isSkinnedMesh)parts.push(n)});
+        // Never hide the base skinned body. Only the second, independently authored costume primitive.
+        if(parts.length===2)parts[1].userData.rampageOriginalLayer='costume';
+        for(const name of ['Pistol','Knife','WoodenBat_Saw','Guitar','SMG','Shoulder']){
+          const node=scene.getObjectByName(name);
+          if(node)node.userData.rampageOriginalLayer=name==='Shoulder'?'costume':'held';
+        }
+      }
       if (key.startsWith('Characters_') && key.endsWith('_SingleWeapon')) {
         for (const name of ['Knife', 'WoodenBat_Saw', 'Guitar', 'Pistol', 'SMG']) scene.getObjectByName(name)?.removeFromParent()
       }
@@ -208,7 +218,18 @@ export function createModelActor(key, animated = true) {
     model.traverse(node => { if (node.isSkinnedMesh) node.skeleton.dispose() })
     root.removeFromParent()
   }
-  return { root, pose, model, key, color, animate, shadows, reset, dispose, animated: Boolean(mixer), hasDeath:Boolean(mixer&&asset.animations.some(a=>a.name==='Death')), weapon: null, weaponIndex: -1 }
+  const actor={ root, pose, model, key, color, animate, shadows, reset, dispose, animated: Boolean(mixer), hasDeath:Boolean(mixer&&asset.animations.some(a=>a.name==='Death')), weapon: null, weaponIndex: -1 };
+  if(heroModels.includes(key)){
+    pose.updateWorldMatrix(true,true);
+    actor.costumeAnchors={};
+    for(const [slot,name] of [['head','Head'],['back','Spine1']]){
+      const bone=model.getObjectByName(name);
+      if(bone?.isBone)actor.costumeAnchors[slot]={bone,bind:bone.matrixWorld.clone().invert().multiply(pose.matrixWorld)};
+    }
+    actor.costumeOriginals=[];
+    model.traverse(n=>{if(n.userData.rampageOriginalLayer)actor.costumeOriginals.push({node:n,kind:n.userData.rampageOriginalLayer,visible:n.visible})});
+  }
+  return actor
 }
 
 // Low-quality far-field fallback: bake two poses of the ORIGINAL asset, then instance them.

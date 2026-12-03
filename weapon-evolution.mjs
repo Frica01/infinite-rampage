@@ -23,7 +23,13 @@ export function createWeaponOrnament(index,size,center,quality,rank){
  const group=new Group(),q=quality,staff=[2,6,7].includes(index),bow=index===1
  const x=Math.max(.025,size.x),y=Math.max(.025,size.y),z=Math.max(.025,size.z)
  const add=(geometry,material,px,py,pz,sx,sy,sz,yaw=0)=>{
-  const m=new Mesh(geometry,material);m.position.set(center.x+px,center.y+py,center.z+pz);m.scale.set(sx,sy,sz);m.rotation.y=yaw;group.add(m)
+  // Rotating a long, thin rail can violate the short-axis envelope on real GLBs.
+  // Fit each component conservatively in the original 135% local envelope.
+  const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw));
+  const hx=(c*sx+s*sz)/2,hy=sy/2,hz=(s*sx+c*sz)/2;
+  const fit=Math.min(1,.674*x/Math.max(.0001,hx),.674*y/Math.max(.0001,hy),.674*z/Math.max(.0001,hz));
+  const clamp=(p,half,limit)=>Math.max(-limit+half,Math.min(limit-half,p));
+  const m=new Mesh(geometry,material);m.position.set(center.x+clamp(px,hx*fit,.674*x),center.y+clamp(py,hy*fit,.674*y),center.z+clamp(pz,hz*fit,.674*z));m.scale.set(sx*fit,sy*fit,sz*fit);m.rotation.y=yaw;group.add(m)
  }
  // Each weapon keeps its authored silhouette and gets a distinct upgrade kit.
  const shape=[
