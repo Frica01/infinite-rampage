@@ -11,7 +11,7 @@ run('globalThis.prepare=()=>{start("endless");s.spawn=s.gate=s.lootTimer=s.nestT
 const groups=new Set()
 for(let w=0;w<4;w++){
  run('prepare();s.world='+w+';s.wave=6;s.t=120')
- const types=run('endlessEcologySquad(s,3,{rest:false,surge:false})')
+ const types=run('(()=>{const rng=Math.random;try{Math.random=()=>.1;return endlessEcologySquad(s,3,{rest:false,surge:false})}finally{Math.random=rng}})()')
  groups.add(JSON.stringify(types));assert.equal(types.length,3)
  assert.equal(run('spawnCampaignSquad(s,endlessEcologySquad(s,3,{}),[-1,0,1],.05)'),3)
  assert(run('s.enemies.length===3&&s.enemies.every(e=>e.squadId===1)&&s.enemies.every((e,i)=>e.squadRank===i)'))

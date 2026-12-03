@@ -7,7 +7,7 @@ class Attribute {constructor(count,itemSize){this.count=count;this.itemSize=item
 class InstancedMesh {constructor(geometry,material,count){this.material=material;this.instanceMatrix=new Attribute(count,16);this.instanceColor=new Attribute(count,3);this.matrices=[];this.colors=[];}setMatrixAt(i,m){this.matrices[i]=m;}setColorAt(i,c){this.colors[i]=c.value;}}
 class Resource {constructor(...args){Object.assign(this,args[0]);}}
 const T={Object3D,Color,InstancedMesh};for(const name of ['ShaderMaterial','MeshBasicMaterial','MeshStandardMaterial','PlaneGeometry','BoxGeometry','CylinderGeometry','OctahedronGeometry','RingGeometry','SphereGeometry','CircleGeometry'])T[name]=Resource;
-const c=vm.createContext({T,depthScale:48,laneWidth:2.15,battlePosition:(p,l,z,y)=>p.set(l*2.15,y,-z*48),enemyAppearance:()=>({height:2})});
+const c=vm.createContext({T,depthScale:48,laneWidth:2.15,battlePosition:(p,l,z,y)=>p.set((l-.5)*2.15,y,-z*48),enemyAppearance:()=>({height:2})});
 vm.runInContext(fs.readFileSync('cartoon-style.mjs','utf8').replace(/\bexport /g,''),c);
 vm.runInContext(fs.readFileSync('battle-effects.mjs','utf8').replace(/^import .*$/gm,'').replace(/\bexport /g,'')+'\nthis.createBattleEffects=createBattleEffects;',c);
 vm.runInContext(fs.readFileSync('visuals.js','utf8')+'\nthis.projectileDetail=projectileDetail;this.weaponVisualProfile=weaponVisualProfile;',c);
@@ -58,7 +58,7 @@ console.log('PASS: 24 gate flashes + active gate row survive 350 player/150 host
 const soft=batches.find(b=>b.name==='soft-contact-shadows');
 const armyContacts=Array.from({length:24},(_,i)=>({root:{position:{x:i*.04,z:-2-i*.2},scale:{x:1.5}},contactVehicle:i%4===0}));
 fx.update({...state,enemies:Array.from({length:180},(_,i)=>({lane:i%3-1,z:.7,kind:0}))},11,'low',light,armyContacts);
-assert.equal(soft.count,204);assert.equal(soft.matrices[180].position[2],-2);assert.equal(soft.matrices[181].position[0],.04);assert.equal(cores.count,150);assert.equal(soft.instanceMatrix.ranges[0][1],204*16);
+assert.equal(soft.count,204);assert.equal(soft.matrices[180].position[2],-2);assert(Math.abs(soft.matrices[181].position[0]-.04)<1e-9);assert.equal(cores.count,150);assert.equal(soft.instanceMatrix.ranges[0][1],204*16);
 fx.update(state,12,'low',light,[]);assert.equal(soft.count,1);fx.update(null,12,'low',light);assert.equal(soft.count,0);
 console.log('PASS: 180 enemies + 24 rendered squad shadows fit original batch; aligned transforms, hostile capacity and cleanup (mock only)');
 // Beta 8: a maximum lightning volley used to fill the shared cylinder batch
@@ -67,11 +67,11 @@ const playerBolts=batches.find(b=>b.name==='player-bolts');
 const mixed=Array.from({length:350},(_,i)=>({lane:i===349?1:-1,z:.3+i*.001,weapon:i===349?0:7}));
 fx.update({...state,bullets:mixed,ultimateFlash:{kind:'orbital',lane:0,z:.4,until:20.65}},20,'medium',light);
 assert(playerBolts.count>=351&&playerBolts.count<=351+64*3);
-assert.equal(playerBolts.matrices[349].position[0],2.15);
+assert.equal(playerBolts.matrices[349].position[0],1.075);
 assert.equal(playerBolts.matrices[350].position[1],12); // orbital beam before decorative trails
 assert.equal(cores.count,150);
 fx.update({...state,bullets:mixed},20,'low',light);
-assert.equal(playerBolts.count,350);assert.equal(playerBolts.matrices[349].position[0],2.15);
+assert.equal(playerBolts.count,350);assert.equal(playerBolts.matrices[349].position[0],1.075);
 console.log('PASS: all 350 primary player shots and orbital beam precede bounded optional trails; 150 hostile cores retained (mock)');
 // Beta 9: decoration stays behind the primary bolt and has bounded lateral sway.
 const lightning={lane:0,z:.4,weapon:7};
@@ -79,7 +79,7 @@ for(let i=0;i<120;i++){
  fx.update({...state,bullets:[lightning],hostile:[]},i/120,'medium',light);
  assert.equal(playerBolts.count,4);
  for(const m of playerBolts.matrices.slice(1,4)){
-  assert(Math.abs(m.position[0])<=.035*2.15+1e-9);
+  assert(Math.abs(m.position[0]+1.075)<=.035*2.15+1e-9);
   assert(m.position[2]>-.4*48);
  }
 }

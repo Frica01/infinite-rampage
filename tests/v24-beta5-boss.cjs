@@ -17,8 +17,8 @@ assert(run(`bossDangerMask({enemies:[{fixed:true,cast:{lanes:[-1]}},{fixed:true,
 console.log('PASS: multi-boss danger union ignores defeated and resolved casts');
 // Execute the actual overlay with a recording canvas, including labelOnly Three HUD path.
 const records=[];const ctx=new Proxy({}, {get(o,k){if(k==='fillText')return (t,x,y)=>records.push(t);return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});c.mock=ctx;
-for(const labels of [false,true]){records.length=0;run(`drawBossSkills(mock,(l,z,y=0)=>({x:400+l*100,y:600-z*200-y*20,k:1,visible:true}),{t:2,enemies:[{fixed:true,lane:0,z:.52,cast:{lanes:[-1,0],left:.5,total:1.25,color:'#ffaabb',name:'星界断层'}}],defeated:[]},${labels})`);assert.equal(records.filter(x=>x==='技能安全道').length,1);assert.equal(records.filter(x=>x==='星界断层').length,1);assert.equal(records.filter(x=>x==='0.5s').length,2);}
-console.log('PASS: shared Canvas/Three HUD overlay, one skill title and one safe-lane marker, exact timers');
+for(const labels of [false,true]){records.length=0;run(`drawBossSkills(mock,(l,z,y=0)=>({x:400+l*100,y:600-z*200-y*20,k:1,visible:true}),{t:2,enemies:[{fixed:true,lane:0,z:.52,cast:{lanes:[-1,0],left:.5,total:1.25,color:'#ffaabb',name:'星界断层'}}],defeated:[]},${labels})`);assert.equal(records.filter(x=>x==='技能安全道').length,2);assert.equal(records.filter(x=>x==='星界断层').length,1);assert.equal(records.filter(x=>x==='0.5s').length,2);}
+console.log('PASS: shared Canvas/Three HUD overlay, one skill title and two safe-lane markers, exact timers');
 
 assert(run("gateTiming({mode:'campaign'},true,8).rest===7&&gateTiming({mode:'endless'},true,8).rest===9&&gateTiming({mode:'campaign'},false,8).rest===3&&gateTiming({mode:'campaign'},true,8).z===gateSpawnZ"));
 console.log('PASS: campaign boss gate rest 7s, endless 9s, same travel distance and normal rhythm');

@@ -153,7 +153,7 @@ function updateSupport(a){
   const batch=a.support.shift();
   recordSupportLife(a,batch,'out');
   // Report evidence only: count natural expiry, not combat casualties or gate losses.
-  if(fourEndless(a)){const r=roundRecord(a);r.supportExpired=(r.supportExpired||0)+batch.count;r.lastSupportOut=a.t;}
+  if(isEndless(a)){const r=roundRecord(a);r.supportExpired=(r.supportExpired||0)+batch.count;r.lastSupportOut=a.t;}
   a.army[batch.type]-=batch.count;
   a.team-=batch.count;
   a.wounds[batch.type]=0;
@@ -214,25 +214,13 @@ function eventAvailable(a,id){
  return true;
 }
 // A run-local shuffled bag prevents the same easy events dominating every match.
-function chooseFourEvent(a,roll){
+function chooseFieldEvent(a,roll){
  const r=eventRun(a);
  if(!r.bag?.length)r.bag=fieldEvents.map(d=>d.id);
  let pool=r.bag.filter(id=>id!==r.last&&eventAvailable(a,id));
  if(!pool.length){r.bag=fieldEvents.map(d=>d.id);pool=r.bag.filter(id=>id!==r.last&&eventAvailable(a,id))}
  const id=pool[Math.min(pool.length-1,Math.max(0,Math.floor(roll*pool.length)))];
  r.bag=r.bag.filter(x=>x!==id);return fieldEvents.find(d=>d.id===id);
-}
-function chooseFieldEvent(a,roll){
- if(laneCount===4)return chooseFourEvent(a,roll);
- let i=Math.max(0,Math.min(5,Math.floor(roll*6))),r=eventRun(a);
- for(let n=0;n<6;n++,i=(i+1)%6){
-  const id=fieldEvents[i].id;
-  if(id===r.last)continue;
-  if(id==='hunt'&&(a.enemies.length>=MAX_ENEMIES||a.enemies.some(e=>e.rareHunt&&!e.dead)||difficulty(a.wave,Math.max(0,a.t-a.lockedTime)).rest))continue;
-  if(id==='repair'&&a.hp>=a.maxHp*.94)continue;
-  return fieldEvents[i];
- }
- return fieldEvents[3];
 }
 function beginFieldEvent(a,def){
  const r=eventRun(a);a.eventKind=def.id;a.eventLeft=10;r.last=def.id;r.mask|=1<<fieldEvents.indexOf(def);
@@ -242,14 +230,14 @@ function beginFieldEvent(a,def){
  else if(def.id==='hunt'){
   const lane=laneNearest(a.x),kind=a.world===1?3:a.world===2?6:a.world===3?9:1;
   const before=a.enemies.length;enemy(false,kind,lane,.79);
-  if(a.enemies.length>before){const e=a.enemies.at(-1);if(!e.elite){e.hp*=2.2;e.max*=2.2;e.shield*=2.2;e.shieldMax*=2.2}e.elite=true;e.rareHunt=true;e.themeColor='#e6a4ff';e.themeName='星晶猎手';if(laneCount===4)e.blinkReady=a.t+.65}
+  if(a.enemies.length>before){const e=a.enemies.at(-1);if(!e.elite){e.hp*=2.2;e.max*=2.2;e.shield*=2.2;e.shieldMax*=2.2}e.elite=true;e.rareHunt=true;e.themeColor='#e6a4ff';e.themeName='星晶猎手';e.blinkReady=a.t+.65}
  }
  announce(def.name+' · '+def.detail);
 }
 function updateBattleEvent(a,dt,locked){
  a.eventPaused=locked;if(locked)return;
- if(a.eventKind){a.eventLeft-=dt;if(a.eventLeft<=0){a.eventKind=null;a.eventWait=laneCount===4?28+Math.random()*14:35;}}
- else{a.eventWait=(a.eventWait??(laneCount===4?40+Math.random()*15:50))-dt;if(a.eventWait<=0)beginFieldEvent(a,chooseFieldEvent(a,Math.random()));}
+ if(a.eventKind){a.eventLeft-=dt;if(a.eventLeft<=0){a.eventKind=null;a.eventWait=28+Math.random()*14;}}
+ else{a.eventWait=(a.eventWait??(40+Math.random()*15))-dt;if(a.eventWait<=0)beginFieldEvent(a,chooseFieldEvent(a,Math.random()));}
 }
 function fieldEventKill(a,e){
  if(!e.rareHunt||e.huntRewarded)return;
@@ -422,7 +410,7 @@ function applyBuildGate(a,id){
  if(isSupportBuildGate(id)&&rank>0)grantSupport(a,rank);
  if((old<2&&rank===1)||(old<4&&rank===2)){
   if(old<2)a.firstAwakenAt??=a.t;
-  if(rank===2){a.firstEvolutionAt??=a.t;if(laneCount===4)a.blinkRouteLock??=route;}
+  if(rank===2){a.firstEvolutionAt??=a.t;a.blinkRouteLock??=route;}
   evolutionBanner(a,route,rank);
   const fusion=unlockFusions(a);sound((rank===2?'evolve':'awaken')+route);recordCombatMilestone(a,'evolution',buildRoutes[route].color);return fusion||`流派进化：${buildRoutes[route].name} · ${buildRoutes[route].perks[rank-1]}`;
  }
@@ -465,9 +453,9 @@ function gatePresentation(id){
  const result={key,full,compact,color:gateColor(id),risk};gatePresentationCache.set(id,result);return result;
 }
 function fusionGateHint(a,route,next){const fresh=fusionMaskFor(a,route,next)&~fusionMaskFor(a);if(!fresh)return '';const names=fusionRecipes.filter((_,i)=>fresh&(1<<i)).map(r=>r.name);return ' / 融合：'+names.join('、')}
-// V2.7.1: opt-in four-lane challenge rows, bounded frequency and real existing penalties.
+// V2.7.1: four-lane challenge rows, bounded frequency and real existing penalties.
 function debuffGateIds(a,row,locked){
- if(laneCount!==4||locked||row<6||row%7!==6)return null;
+ if(locked||row<6||row%7!==6)return null;
  const basic=Object.keys(conversions).map(Number).filter(id=>negative.has(id)&&!cursed.has(id)&&meaningfulGate(a,id));
  const heavy=[...cursed].filter(id=>['攻击 -35%','攻速 -40%','生命 -40%','武器降级','品质降级','弹道 -2'].includes(buffs[id][0])&&meaningfulGate(a,id));
  const pick=pool=>pool.splice(Math.floor(Math.random()*pool.length),1)[0];
@@ -484,7 +472,7 @@ function debuffGateStatus(g){
 // Two distinct safe paths plus one tactical choice. Special offers only occupy the third slot.
 function evolutionGateIds(a){
  const row=a.gateRows||0,n=buildRoutes.length;
- if(!row)return laneCount===4?[0,[...supportGates][1],5,1]:[0,[...supportGates][1],5];
+ if(!row)return [0,[...supportGates][1],5,1];
  const order=buildRoutes.map((_,i)=>i).sort((x,y)=>(a.buildPoints?.[y]||0)-(a.buildPoints?.[x]||0)||((x+n-row%n)%n)-((y+n-row%n)%n));
  const unfinished=order.filter(i=>(a.buildPoints?.[i]||0)<4),first=unfinished[0]??order[0];
  const candidates=Array.from({length:n},(_,i)=>(row+i)%n).filter(i=>i!==first&&(a.buildPoints?.[i]||0)<4);
@@ -513,7 +501,7 @@ function evolutionGateIds(a){
  else if(roll>=.55&&roll<(a.wave<5?.70:.75)&&bad.length)third=choose(bad);
  else third=choose(good);
  result.push(third);
- if(laneCount===4){
+ {
   const extra=good.filter(id=>!result.includes(id)),special=row>=4&&row%4===0;
   // Always retain the two route choices; vary only the fourth slot.
   const variants=special?(row%8===4?risk:rare).filter(id=>!result.includes(id)):[];
@@ -578,11 +566,11 @@ function nearestBreachThreat(a,offLane=false){
  return threat;
 }
 function earlyBreachThreat(a){
- return fourEndless(a)&&a.t<60&&a.wave<=3?nearestBreachThreat(a,true):null;
+ return isEndless(a)&&a.t<60&&a.wave<=3?nearestBreachThreat(a,true):null;
 }
 function refreshDefenseAlert(a){
  const el=$('lowDefense'),low=Number.isFinite(a.defense)&&a.defense<=30,early=phase==='play'?earlyBreachThreat(a):null;
- const urgent=low&&fourEndless(a)?nearestBreachThreat(a):null;
+ const urgent=low&&isEndless(a)?nearestBreachThreat(a):null;
  const label=phase!=='play'?'':low?'防线告急 · '+Math.max(0,Math.ceil(a.defense))+'%'+(urgent?' · '+laneName(urgent.lane)+'道':''):early?'漏怪预警 · '+laneName(early.lane)+'道 · '+Math.ceil(a.defense)+'%':'';
  // Keep the old expanded low-defense behavior; an actual early off-lane threat is useful in either layout.
  el.hidden=!label||(low&&!$('hudDetails').hidden);
@@ -595,7 +583,7 @@ function supportDeparture(a){
  return count?{count,seconds:Math.ceil(seconds)}:null;
 }
 function supportDepartureText(a){
- if(phase!=='play'||!fourEndless(a))return '';
+ if(phase!=='play'||!isEndless(a))return '';
  const d=supportDeparture(a);return d?'援军 '+d.count+' 人 · 3秒内撤离':'';
 }
 function heroHealthLayout(a,p,w,h){
@@ -708,6 +696,21 @@ const campaignTactics=[
  {bias:.54,squad:.50,heal:.09,hint:'重装治疗 · 集中输出、优先清除祭司'},
  {bias:.54,squad:.50,range:.94,aura:.18,flank:2,hint:'综合对抗 · 混合构筑、灵活换道'},
 ];
+// Scheduled challenge profiles: stage 1, all opening waves and endless are unchanged.
+const campaignChallenge=[null,{interval:.97,surge:0,lanes:3},{interval:.95,surge:0,lanes:3},{interval:.93,surge:1,lanes:3},{interval:.90,surge:1,lanes:3},{interval:.87,surge:1,lanes:4},{interval:.84,surge:1,lanes:4},{interval:.82,surge:2,lanes:4}];
+function campaignChallengeProfile(a){return a?.mode==='campaign'&&a.wave>=3?campaignChallenge[a.campaignStage]??null:null}
+function trainingAttackMultiplier(mode,stage,level){
+ const n=Math.max(0,Number(level)||0);
+ // Retain first ten training levels exactly. Late campaign training remains beneficial
+ // but returns diminish; saved level, cost and endless/first-stage bonuses are unchanged.
+ const effective=mode==='campaign'&&stage>0&&n>10?10+30*(n-10)/(30+n-10):n;
+ return 1+.05*effective;
+}
+function campaignBossChallenge(a,e){
+ if(a?.mode!=='campaign'||a.campaignStage<3||!e.fixed||e.hiddenBoss)return null;
+ const late=a.campaignStage>=6;
+ return {cap:late?.06:.08,normal:late?.045:.06,exposed:late?.20:.21,core:late?.09:.11,exposedCore:late?.25:.26,overflow:late?.01:.015,exposedOverflow:.05};
+}
 function campaignTactic(a){return a.mode==='campaign'&&a.wave>=3?campaignTactics[a.campaignStage]:null}
 function campaignAttackInterval(a,e){return (e.kind===3?2.4:3.4)*(campaignTactic(a)?.range??1)*(a.mode==='campaign'&&a.eliteChallenge&&a.wave>=3?.90:1)}
 function campaignAura(a){return (campaignTactic(a)?.aura??.15)+(a.mode==='campaign'&&a.eliteChallenge&&a.wave>=3?.03:0)}
@@ -740,7 +743,7 @@ function epochSquad(a,base,d){if(!base||a.wave<3||d.rest||d.surge||a.eventKind==
 function endlessEcologySquad(a,available,d){
  if(a.mode!=='endless'||a.wave<6||available<3||d.rest||d.surge||a.eventKind==='surge'||a.t<(a.nextEcologyAt??0))return null;
  if(a.enemies.some(e=>!e.dead&&e.squadId!=null))return null;
- return laneCount===4?ecologySquads[Math.random()<.6?a.world:Math.floor(Math.random()*ecologySquads.length)]:(ecologySquads[a.world]??ecologySquads[0]);
+ return ecologySquads[Math.random()<.6?a.world:Math.floor(Math.random()*ecologySquads.length)];
 }
 function spawnCampaignSquad(a,types,lanes,spacing){
  if(!types||a.enemies.length+types.length>MAX_ENEMIES)return 0;
@@ -784,18 +787,18 @@ function staggerArrival(a,lane,z,kind,d){
   const t=(e.z-breachZ)/arrivalSpeed(a,e.kind,d,e.speedBoost||1);if(Math.abs(t-initial)<2.5)others.push(t);
  }
  others.sort((x,y)=>x-y);
- for(const t of others)if(Math.abs(t-eta)<.65)eta=t+.65;
+ const gap=a.mode==='campaign'&&a.campaignStage>=4&&a.wave>=3&&d.surge&&!d.rest?.43:.65;
+ for(const t of others)if(Math.abs(t-eta)<gap)eta=t+gap;
  return Math.min(1.65,z+Math.min(.14,Math.max(0,eta-initial)*speed));
 }
 function flankLane(a,kind,lanes,defaultLane,index){
  if(kind!==1||a.wave<3||lanes.length<2||index%(campaignTactic(a)?.flank??3)!==0)return defaultLane;
- if(laneCount===4)return lanes.reduce((far,l)=>Math.abs(l-a.x)>Math.abs(far-a.x)?l:far,defaultLane);
- const side=a.x>=laneCenter?-1:laneMax;return lanes.includes(side)?side:defaultLane;
+ return lanes.reduce((far,l)=>Math.abs(l-a.x)>Math.abs(far-a.x)?l:far,defaultLane);
 }
 // Cross-lane targeting reuses the existing single hostile projectile and telegraph.
 function rangedTarget(a,e){
  if(e.kind===12)return laneNearest(a.x);
- if(laneCount!==4||a.wave<3||e.kind!==3&&e.kind!==11)return e.lane;
+ if(a.wave<3||e.kind!==3&&e.kind!==11)return e.lane;
  const own=laneNearest(e.lane),target=laneNearest(a.x);
  if(Math.abs(target-own)<2)return own;
  // Fire one lane inward, never retarget once the windup has started.
@@ -816,11 +819,13 @@ function spawnRhythm(a,d,dps){
  }
  let batches=rest?1:extremeSurge(a,d)?4:surging?3:a.wave===1&&travel<12?1:2;
  if(a.mode==='campaign'&&a.campaignStage>=6&&a.wave===1){count=Math.min(2,count);batches=Math.min(2,batches);}
- return {count,batches,spacing:surging?.035:.05,interval:d.interval*(rest?3.2:surging?.65:travel<8?1.15:1)/worldRules[a.world].spawn*(a.mode==='campaign'&&a.wave<3?1.10+(a.campaignStage||0)*.025+(a.campaignStage>=6&&a.wave===1?.12:0):1)};
+ const challenge=campaignChallengeProfile(a);
+ if(challenge&&!rest&&surging){count=Math.min(20,count+challenge.surge);batches=Math.max(batches,challenge.lanes);}
+ return {count,batches,spacing:surging?.035:.05,interval:d.interval*(rest?3.2:surging?.65:travel<8?1.15:1)/worldRules[a.world].spawn*(a.mode==='campaign'&&a.wave<3?1.10+(a.campaignStage||0)*.025+(a.campaignStage>=6&&a.wave===1?.12:0):1)*(challenge&&!rest?challenge.interval:1)};
 }
-function fourEndless(a){return laneCount===4&&a?.mode==='endless'}
+function isEndless(a){return a?.mode==='endless'}
 // Late surge widens the existing formation, not the existing spawn budget.
-function extremeSurge(a,d){return fourEndless(a)&&a.wave>=16&&!d.rest&&(d.surge||a.eventKind==='surge')}
+function extremeSurge(a,d){return isEndless(a)&&a.wave>=16&&!d.rest&&(d.surge||a.eventKind==='surge')}
 function extremeVanguard(a,d){return extremeSurge(a,d)&&a.extremeVanguardWave!==a.wave?[9,2,10][a.wave%3]:null}
 function markExtremeVanguard(a,e){
  if(!e||e.boss||e.dead)return false;
@@ -828,7 +833,7 @@ function markExtremeVanguard(a,e){
  e.extremeVanguard=true;a.extremeVanguardWave=a.wave;return true;
 }
 function endlessPressure(a){
- if(!fourEndless(a))return 1;
+ if(!isEndless(a))return 1;
  // Fixed wave curve, independent of live DPS, chosen rewards and hero.
  return Math.pow(1.19,Math.min(18,Math.max(0,a.wave-5)));
 }
@@ -961,7 +966,7 @@ let guideEnabled=true;try{guideEnabled=localStorage.getItem('rampage-guide-v24')
 function setGuideEnabled(value){guideEnabled=Boolean(value);try{localStorage.setItem('rampage-guide-v24',guideEnabled?'on':'off')}catch{}$('guideToggle').textContent='新手提示：'+(guideEnabled?'开':'关');if(!guideEnabled)$('sortieGuide').hidden=true}
 function sortieGuideText(a){
  if(!a)return '';
- if(fourEndless(a)){
+ if(isEndless(a)){
   if(a.t>=60)return '';
   const threat=(a.defense<=70&&a.wave<=3?nearestBreachThreat(a):null)||earlyBreachThreat(a);
   if(threat)return '先拦截'+laneName(threat.lane)+'道近处敌人 · 再选光幕。';
@@ -979,19 +984,19 @@ function sortieGuideText(a){
  if(a.firstAwakenAt!=null)return '同一流派达到 4/4 即完成进化。留意防线与敌方预警。';
  if(a.firstGateAt!=null)return '选择同一流派光幕：2/4 觉醒，4/4 进化。';
  if(a.t>=3)return '移动到有利光幕所在轨道，红色代价看清再选。';
- return laneCount===4?'自动射击 · 滑动换道 · 远点跨两格及以上 / Q、E 闪现。':'自动射击 · 滑动 / 鼠标拖动 / A、D 换道。';
+ return '自动射击 · 滑动换道 · 远点跨两格及以上 / Q、E 闪现。';
 }
 function updateSortieGuide(){if(!guideEnabled)return;const el=$('sortieGuide');const text=phase==='play'?sortieGuideText(s):'';if(el.textContent!==text)el.textContent=text;if(el.hidden!==!text)el.hidden=!text;if(phase==='play'&&!text)setGuideEnabled(false)}
 $('guideToggle').onclick=()=>setGuideEnabled(!guideEnabled);
 $('guideToggle').textContent='新手提示：'+(guideEnabled?'开':'关');
 function trainingStatus(){const level=best.training||0,coins=best.coins||0,cost=100+50*level;return {level,coins,cost,affordable:coins>=cost,bonus:level*5}}
-function refreshTraining(){const {level,coins,cost,affordable,bonus}=trainingStatus(),text=`永久攻击 +${bonus}%（Lv.${level}） · 金币 ${coins}/${cost} · `+(affordable?'可强化，下局立即生效。':`还差 ${cost-coins} 金币，继续作战即可积累。`);$('trainingHint').textContent=text;$('reportTrainHint').textContent='强化永久提高基础攻击，对所有角色与模式有效。'+text;for(const id of ['train','reportTrain']){const b=$(id);b.disabled=!affordable;b.textContent=`强化攻击 +5% · ${cost} 金币`}}
+function refreshTraining(){const {level,coins,cost,affordable,bonus}=trainingStatus(),text=`永久攻击 +${bonus}%（Lv.${level}） · 战役2–8关实际 +${Math.round((trainingAttackMultiplier('campaign',1,level)-1)*100)}% · 金币 ${coins}/${cost} · `+(affordable?'可强化，下局立即生效。':`还差 ${cost-coins} 金币，继续作战即可积累。`);$('trainingHint').textContent=text;$('reportTrainHint').textContent='强化永久提高基础攻击；战役2–8关10级后边际增益递减。'+text;for(const id of ['train','reportTrain']){const b=$(id);b.disabled=!affordable;b.textContent=`强化攻击 ${level>=10?'（战役边际递减）':'+5%'} · ${cost} 金币`}}
 function purchaseTraining(){if(phase!=='menu'&&phase!=='end')return false;const {cost,affordable,level}=trainingStatus();if(!affordable)return false;best.coins-=cost;best.training=level+1;try{localStorage.setItem('rampage-v01',JSON.stringify(best))}catch{}refreshTraining();refreshLobbyRecord();return true}
 function refreshLobbyRecord(){$('record').textContent=`无限纪录：${best.kills||0} 击杀 · ${best.level||1} 级 | 通关 ${best.wins||0} 次 | 金币 ${best.coins||0}`;}
 function menu(){$('heroHealth').hidden=true;setHudDetails(false);combatHaptics(false);$('bestiaryPanel').hidden=true;$('sortieGuide').hidden=true;cancelGesture();hideRoundReport();showRole();refreshExploration();$('achievementsPanel').hidden=true;const unlocked=campaignUnlocked();campaignOptions.forEach((option,i)=>{option.disabled=i>unlocked});$('campaignStage').value=String(unlocked);campaignHint();refreshTraining();phase='menu';s=null;refreshBlinkHUD(null);$('menu').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;refreshLobbyRecord();}
 roles.forEach((r,i)=>{let b=document.createElement('button'),img=document.createElement('img'),name=document.createElement('span'),tag=document.createElement('small');b.type='button';b.style.setProperty?.('--hero-accent',r.color);img.src=globalThis.rampageHeroPortraits?.['./assets/portraits/hero'+i+'.png']||'assets/portraits/hero'+i+'.png';img.alt='';name.textContent=r.name;tag.textContent=['策略','反击','元素','重炮'][i];b.append(img);b.append(name);b.append(tag);b.classList.toggle('active',i===selected);b.setAttribute?.('aria-pressed',String(i===selected));b.onclick=()=>{selected=i;showRole();[...$('characters').children].forEach((x,j)=>{x.classList.toggle('active',i===j);x.setAttribute?.('aria-pressed',String(i===j))})};$('characters').append(b)});
 function resetForeground(){if(typeof ctx.reset==='function')ctx.reset();else{ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height)}ctx.setTransform(D,0,0,D,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'}
-function start(mode,requestedStage=0){resetForeground();setHudDetails(false);$('heroHealth').hidden=true;$('weatherStatus').hidden=true;$('bestiaryPanel').hidden=true;cancelGesture();hideRoundReport();const campaignStage=mode==='campaign'&&Number.isInteger(requestedStage)&&requestedStage>=0&&requestedStage<=campaignUnlocked()?requestedStage:0;$('nextStage').hidden=true;$('codexPanel').hidden=true;$('achievementsPanel').hidden=true;let r=roles[selected];const research=Number($('researchRoute').value)-1,eliteChallenge=mode==='campaign'&&$('eliteMode').value==='1'&&explorationUnlocked('conqueror');floats=[];effects=[];particles.length=0;portalFlashes.length=0;s={eliteChallenge,researchRecipe:Number.isInteger(research)&&research>=0&&research<fusionRecipes.length&&explorationUnlocked('collector')?research:-1,fusionMask:0,iceStormReady:0,overclockReady:0,overclockUntil:0,talentCount:0,talentCharge:0,counterReady:0,counterUntil:0,buildPoints:buildRoutes.map(()=>0),voidReady:0,peakTeam:1,peakDps:0,defeated:[],support:[],supportIncoming:[],mode,campaignStage,world:mode==='campaign'?campaignStages[campaignStage].world:selectedWorld(),skin:selectedSkin(),role:selected,t:0,lane:0,x:0,laneVelocity:0,hp:r.hp,maxHp:r.hp,damage:r.damage*(1+.05*(best.training||0)),rate:r.rate,shots:1,team:1,army:[1,0,0,0,0,0,0,0],timers:[0,0,0,0,0,0,0,0],casualties:0,coins:0,nestTimer:30,weapon:0,weaponLevel:0,quality:0,loot:[],lootTimer:8,element:null,flame:0,chain:0,blast:0,leech:0,crit:.08,armor:0,frost:0,fusion:false,level:1,xp:0,kills:0,wave:1,enemies:[],gates:[],bullets:[],hostile:[],spawn:0,gate:.5,fire:0,bossWave:0,lockedTime:0,rageUntil:0,breach:null,defense:defenseMax,heroRide:false,notice:'',noticeTime:0};particles=[];$('defense').style.width='100%';$('defense').style.background='#64c9bd';$('defenseText').textContent='防线 100%';$('buildProgress').textContent=buildSummary(s);$('heroTalent').textContent=heroTalentText(s);refreshTacticalStrip(s);phase='play';refreshBlinkHUD(s);refreshBattleHeader(s,{surge:false,rest:false},false);$('tacticalAlert').hidden=true;$('bossPanel').hidden=true;$('hudCombatStats').textContent='击杀 0 · 金币 0';growthState(s);eventRun(s);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(true);$('menu').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;sampleRoundGrowth(s,armyDps(s));updateSortieGuide();}
+function start(mode,requestedStage=0){resetForeground();setHudDetails(false);$('heroHealth').hidden=true;$('weatherStatus').hidden=true;$('bestiaryPanel').hidden=true;cancelGesture();hideRoundReport();const campaignStage=mode==='campaign'&&Number.isInteger(requestedStage)&&requestedStage>=0&&requestedStage<=campaignUnlocked()?requestedStage:0;$('nextStage').hidden=true;$('codexPanel').hidden=true;$('achievementsPanel').hidden=true;let r=roles[selected];const research=Number($('researchRoute').value)-1,eliteChallenge=mode==='campaign'&&$('eliteMode').value==='1'&&explorationUnlocked('conqueror');floats=[];effects=[];particles.length=0;portalFlashes.length=0;s={eliteChallenge,researchRecipe:Number.isInteger(research)&&research>=0&&research<fusionRecipes.length&&explorationUnlocked('collector')?research:-1,fusionMask:0,iceStormReady:0,overclockReady:0,overclockUntil:0,talentCount:0,talentCharge:0,counterReady:0,counterUntil:0,buildPoints:buildRoutes.map(()=>0),voidReady:0,peakTeam:1,peakDps:0,defeated:[],support:[],supportIncoming:[],mode,campaignStage,world:mode==='campaign'?campaignStages[campaignStage].world:selectedWorld(),skin:selectedSkin(),role:selected,t:0,lane:0,x:0,laneVelocity:0,hp:r.hp,maxHp:r.hp,damage:r.damage*trainingAttackMultiplier(mode,campaignStage,best.training||0),rate:r.rate,shots:1,team:1,army:[1,0,0,0,0,0,0,0],timers:[0,0,0,0,0,0,0,0],casualties:0,coins:0,nestTimer:30,weapon:0,weaponLevel:0,quality:0,loot:[],lootTimer:8,element:null,flame:0,chain:0,blast:0,leech:0,crit:.08,armor:0,frost:0,fusion:false,level:1,xp:0,kills:0,wave:1,enemies:[],gates:[],bullets:[],hostile:[],spawn:0,gate:.5,fire:0,bossWave:0,lockedTime:0,rageUntil:0,breach:null,defense:defenseMax,heroRide:false,notice:'',noticeTime:0};particles=[];$('defense').style.width='100%';$('defense').style.background='#64c9bd';$('defenseText').textContent='防线 100%';$('buildProgress').textContent=buildSummary(s);$('heroTalent').textContent=heroTalentText(s);refreshTacticalStrip(s);phase='play';refreshBlinkHUD(s);refreshBattleHeader(s,{surge:false,rest:false},false);$('tacticalAlert').hidden=true;$('bossPanel').hidden=true;$('hudCombatStats').textContent='击杀 0 · 金币 0';growthState(s);eventRun(s);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(true);$('menu').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;sampleRoundGrowth(s,armyDps(s));updateSortieGuide();}
 $('train').onclick=()=>{if(phase==='menu')purchaseTraining()};$('reportTrain').onclick=()=>{if(phase==='end'&&s&&!s.won)purchaseTraining()};$('endless').onclick=()=>{if(syncLaunchReadiness())start('endless')};$('campaign').onclick=()=>{if(syncLaunchReadiness())start('campaign',Number($('campaignStage').value))};$('nextStage').onclick=()=>{if(phase==='end'&&s.won&&s.mode==='campaign'&&s.campaignStage+1<campaignStages.length)start('campaign',s.campaignStage+1)};$('retry').onclick=()=>{if(phase==='end'&&s)start(s.mode,s.campaignStage)};$('reportDiagnostics').onclick=()=>{if(phase!=='end')return;const open=$('perfInfo').hidden;$('perfInfo').hidden=!open;$('reportDiagnostics').textContent=open?'收起性能详情':'展开性能详情';$('reportDiagnostics').setAttribute?.('aria-expanded',String(open))};$('home').onclick=menu;$('resume').onclick=()=>{if(phase!=='pause')return;phase='play';refreshBlinkHUD(s);combatHaptics(true);$('overlay').hidden=true};$('pause').onclick=toggle;
 function combatDetails(a){
  const roster=a.army.flatMap((n,i)=>n?[units[i].name+' '+n]:[]).join(' · ');
@@ -1020,19 +1025,19 @@ function advanceLane(a,dt){
 }
 // Active player blink is separate from normal lane motion. All cooldowns use simulation time.
 const blinkSpecials=['火力 · 直射+12% / 2秒','雷霆 · 连锁附伤+15% / 2秒','冰霜 · 落点最多3敌减速1.2秒','军团 · 临时援军+2','堡垒 · 战斗承伤−15% / 1.5秒','虚空 · 冷却6秒'];
-function blinkRoute(a){return laneCount===4?(a.blinkRouteLock??(a.buildPoints??[]).findIndex(p=>p>=4)):-1}
-function blinkBuff(a,route){return laneCount===4&&a.blinkSpecial===route&&a.t<(a.blinkSpecialUntil??0)}
+function blinkRoute(a){return a.blinkRouteLock??(a.buildPoints??[]).findIndex(p=>p>=4)}
+function blinkBuff(a,route){return a.blinkSpecial===route&&a.t<(a.blinkSpecialUntil??0)}
 // One charge per run; the duration is latched when spent, even if a route evolves mid-charge.
 function blinkCharge(a){
  const remaining=Math.max(0,(a.playerBlinkReady??0)-a.t),duration=a.playerBlinkDuration??(blinkRoute(a)===5?6:8);
  return {remaining,ready:remaining===0,percent:remaining===0?100:Math.max(0,Math.min(99,Math.floor((1-remaining/duration)*100)))};
 }
 function settleBlinkCharge(a){
- if(laneCount!==4||phase!=='play'||!a.playerBlinkCharging||a.t<a.playerBlinkReady)return;
+ if(phase!=='play'||!a.playerBlinkCharging||a.t<a.playerBlinkReady)return;
  a.playerBlinkCharging=false;sound('blinkReady');
 }
 function playerBlink(a,direction,target=undefined){
- if(laneCount!==4||phase!=='play'||!a||a!==s||![-1,1].includes(direction)||a.t<(a.playerBlinkReady??0))return false;
+ if(phase!=='play'||!a||a!==s||![-1,1].includes(direction)||a.t<(a.playerBlinkReady??0))return false;
  // Logical lane is the previous accepted destination, not a frame-dependent interpolated position.
  const origin=laneNearest(a.lane),from=a.x,to=laneNearest(target??(origin+direction*2));
  if(Math.abs(to-origin)<2||Math.sign(to-origin)!==direction)return false;
@@ -1044,7 +1049,7 @@ function playerBlink(a,direction,target=undefined){
  sound('playerBlink',to,.04);announce(route>=0?'闪现 · '+blinkSpecials[route]:'空间闪现');refreshBlinkHUD(a);return true;
 }
 function refreshBlinkHUD(a){
- const panel=$('blinkControls'),visible=laneCount===4&&phase==='play'&&!!a;if(panel.hidden===visible)panel.hidden=!visible;if(!visible)return;
+ const panel=$('blinkControls'),visible=phase==='play'&&!!a;if(panel.hidden===visible)panel.hidden=!visible;if(!visible)return;
  const {remaining,ready,percent}=blinkCharge(a),route=blinkRoute(a),label=ready?'闪现就绪':'闪现 '+Math.ceil(remaining)+'s',status=$('blinkStatus');
  if(status.textContent!==label)status.textContent=label;
  const count=$('blinkChargeCount'),countLabel=ready?'1/1':'0/1';if(count.textContent!==countLabel)count.textContent=countLabel;if(panel.chargeReady!==ready){panel.chargeReady=ready;panel.classList.toggle('charged',ready)}
@@ -1057,7 +1062,7 @@ function moveToLane(target){
  if(phase!=='play'||!s||!Number.isFinite(target))return false;
  const origin=laneNearest(s.lane),to=laneNearest(target),delta=to-origin;
  if(!delta)return false;
- if(laneCount===4&&Math.abs(delta)>=2){
+ if(Math.abs(delta)>=2){
   if(playerBlink(s,Math.sign(delta),to))return true;
   s.lane=origin+Math.sign(delta);return false;
  }
@@ -1071,7 +1076,7 @@ function handleBattleKey(e){
  if(target?.isContentEditable||['INPUT','SELECT','TEXTAREA'].includes(target?.tagName))return;
  if(key==='Escape'&&(phase==='play'||phase==='pause')){e.preventDefault();if(!e.repeat)toggle();return}
  if(phase!=='play')return;
- if(laneCount===4&&['q','Q','e','E'].includes(key)){e.preventDefault();if(!e.repeat)move(key.toLowerCase()==='q'?-2:2);return}
+ if(['q','Q','e','E'].includes(key)){e.preventDefault();if(!e.repeat)move(key.toLowerCase()==='q'?-2:2);return}
  if(!['ArrowLeft','ArrowRight','a','d','A','D','f','F'].includes(key))return;
  e.preventDefault();if(e.repeat)return;
  if(['ArrowLeft','a','A'].includes(key))move(-1);else if(['ArrowRight','d','D'].includes(key))move(1);else changeFormation();
@@ -1116,7 +1121,7 @@ function roundAdvice(a,win,cause){
  let next='';
  if(p[strong]<4)next=`下局可优先选择${buildRoutes[strong].name}光幕，先达2点觉醒，再达4点进化。`;
  else{let choice=null;for(const [i,f] of fusionRecipes.entries()){if(fusionActive(a,i))continue;const [x,y]=f.routes;for(const [u,v] of [[x,y],[y,x]]){const need=Math.max(0,4-p[u])+Math.max(0,2-p[v]);if(!choice||need<choice.need)choice={need,u,v,name:f.name}}}next=choice?`下局可尝试${choice.name}：${buildRoutes[choice.u].short}4点 + ${buildRoutes[choice.v].short}至少2点。`:'四种交叉融合均已激活，下一局可尝试其他英雄或挑战。'}
- if(!win&&cause==='breach'&&fourEndless(a)&&a.wave<=4){
+ if(!win&&cause==='breach'&&isEndless(a)&&a.wave<=4){
   const lane=a.breach&&Number.isFinite(a.breach.lane)?'最后漏怪：'+laneName(a.breach.lane)+'道。':'';
   next=lane+(a.weaponLevel===0?'武器仍未进阶；先兼顾援军、攻击及武器，再追求流派。':p[strong]<4?'流派尚未成型；先补援军或火力、拦截近敌，再冲4点。':'已完成流派进化；续援军、稳火力，保留闪现拦截侧翼。');
   const since=(a.breach?.t??a.t)-r.lastSupportOut;
@@ -1190,7 +1195,7 @@ function rangedBoltHp(e){return Math.max(45,e.max*.18*projectileBaseHp/(enemyBas
 // from charge start, not release, so warning time does not compound every cycle.
 // One genuine, telegraphed lateral teleport per rare hunter. No damage or immunity.
 function updateHunterBlink(a,e,dt,locked){
- if(laneCount!==4||!e.rareHunt||e.dead||e.blinkSpent||locked||e.z<=.29||e.z>.78)return false;
+ if(!e.rareHunt||e.dead||e.blinkSpent||locked||e.z<=.29||e.z>.78)return false;
  if(e.blinkCast){
   const c=e.blinkCast;c.left-=dt;if(c.left>1e-9)return false;
   e.blinkCast=null;e.blinkSpent=true;
@@ -1240,7 +1245,7 @@ function meleeMotion(a,e,dt){
  if(m.state==='recover'){m.left-=dt;if(m.left>1e-9)return 0;m.state='spent';}
  return 1;
 }
-function breachLoss(a,e){const heavy=e.elite||e.kind===2||e.kind===9||e.kind===13,base=a.mode==='campaign'&&!a.eliteChallenge?(e.nest?36:heavy?28:16):(e.nest?40:heavy?35:20);return fourEndless(a)&&a.wave<=2?Math.ceil(base*(a.wave===1?.5:.75)):base}
+function breachLoss(a,e){const heavy=e.elite||e.kind===2||e.kind===9||e.kind===13,base=a.mode==='campaign'&&!a.eliteChallenge?(e.nest?36:heavy?28:16):(e.nest?40:heavy?35:20);return isEndless(a)&&a.wave<=2?Math.ceil(base*(a.wave===1?.5:.75)):base}
 function contactDamage(a,e){return (1-a.armor)*(1+.08*(a.vulnerability||0))*Math.min(a.maxHp*.35,10*Math.pow(1.09,a.wave-1)*(e.elite?1.5:1))}
 function resolveMelee(a,e){
  const m=e.melee;if(e.dead||m?.state!=='dash'||e.z>.115)return false;
@@ -1254,7 +1259,7 @@ function exoticKind(a,base,d){if(a.wave<3||d.rest||a.t<(a.nextExoticAt??0)||a.en
 function randomEnemyKind(){return (s.wave>=3&&Math.random()<.24?(Math.random()<.68?9:10):s.wave>=2&&Math.random()<.30?(s.wave>=3&&Math.random()<.4?6:3):Math.floor(Math.random()*Math.min(8,2+Math.floor(s.wave/2))))}
 function enemy(boss=false,kind=null,lane=null,z=1.18,small=false,fixed=false,mini=false){if(s.enemies.length>=MAX_ENEMIES&&!boss)return;kind=boss?8:kind??randomEnemyKind();const stageHp=campaignEnemyMultiplier(s,boss&&!mini);let d=difficulty(s.wave,s.t),elite=!boss&&!small&&Math.random()<Math.min(.27,.025*s.wave),hp=(boss?bossBaseHp(s.wave,fixed,mini):enemyBaseHp*kinds[kind].hp*normalHpGrowth(s.wave)*d.hp)*stageHp*(elite?2.2:1)*(small?.38:1)*(boss?1:worldRules[s.world].enemyHp);hp*=threatScale()*endlessPressure(s);const shield=kind===9?hp*1.15:kind===3?hp*.45:0;if(fixed)beginCleanBoss(s);s.enemies.push({lane:lane??(boss?laneCenter:laneRandom()),z,hp,max:hp,boss,fixed,mini,bornWave:s.wave,kind,elite,small,hit:0,slow:0,shot:2+Math.random(),stage:1,shield,shieldMax:shield,bossAge:0,visualBornAt:s.t,healTimer:2.5});if(s.wave>=12&&!boss&&!small&&Math.random()<Math.min(.35,.08+(s.wave-12)*.008))mutateEnemy(s.enemies.at(-1),['巨型','狂暴','晶化'][Math.floor(Math.random()*3)]);catalogQueue(s,s.enemies.at(-1));}
 
-function markGiant(e,world=false){e.giant=true;e.worldBoss=world;e.lane=world?laneCenter:(laneCenter+(Math.random()<.5?-.5:.5));e.hp*=world?3:1.7;e.max=e.hp;e.hitWidth=world?1.65:.99;return e}
+function markGiant(e,world=false){e.giant=true;e.worldBoss=world;e.lane=world?laneCenter:(Math.random()<.5?(battleLanes[0]+battleLanes[1])/2:(battleLanes[2]+battleLanes[3])/2);e.hp*=world?3:1.7;e.max=e.hp;e.hitWidth=world?1.65:.99;return e}
 function spawnNest(){if(s.enemies.length>=MAX_ENEMIES||s.enemies.some(e=>e.nest&&!e.dead))return;enemy(false,2,laneRandom(),.93);let e=s.enemies.at(-1);e.nest=true;e.mutation=null;e.speedBoost=1;e.hitWidth=undefined;e.shield=e.shieldMax=0;e.hp=e.max=nestBaseHp*difficulty(s.wave,s.t).hp*campaignEnemyMultiplier(s)*threatScale()*endlessPressure(s);e.shot=1.5}
 function burst(lane,z,color,n=9){if(particles.length>500)return;for(let i=0;i<n;i++)particles.push({lane:lane+(Math.random()-.5)*.2,z,dx:(Math.random()-.5)*2,dy:-Math.random()*2,life:.35+Math.random()*.35,color})}
 // Guardians cannot shield bosses, other guardians or targets with an existing shield.
@@ -1286,15 +1291,15 @@ function counterPower(weapon,type){if(type==='armor')return weapon===4?1.5:weapo
 function bossSiegeDamage(a,e,n,lane=null){
  const g=e.siegeGuard;if(!g||n<=0)return n;
  if(e.z>.520001){const applied=Math.min(n,Math.max(0,e.hp-e.max*.75));if(applied<n)g.blockedAt=a.t;return applied;}
- const cap=g.raid?.08:g.duel?.10:.15;
+ const challenge=campaignBossChallenge(a,e),cap=g.raid?.08:g.duel?.10:challenge?.cap??.15;
  if(g.at==null){g.at=a.t;g.budget=e.max*cap;g.overflow=0;}
  const elapsed=Math.max(0,a.t-g.at);g.at=a.t;
  const core=e.parts?.armor.hp===0&&Number.isFinite(lane)&&Math.abs(lane-e.parts.coreLane)<.48;
- const refill=g.raid?Math.max(e.exposedUntil>a.t?.13:.065,core?.16:0):g.duel?Math.max(e.exposedUntil>a.t?.15:.09,core?.17:0):Math.max(e.exposedUntil>a.t?.22:.15,core?.24:0);
+ const refill=g.raid?Math.max(e.exposedUntil>a.t?.13:.065,core?.16:0):g.duel?Math.max(e.exposedUntil>a.t?.15:.09,core?.17:0):Math.max(e.exposedUntil>a.t?(challenge?.exposed??.22):(challenge?.normal??.15),core?(challenge?(e.exposedUntil>a.t?challenge.exposedCore:challenge.core):.24):0);
  g.budget=Math.min(e.max*cap,g.budget+elapsed*e.max*refill);
  // A shared reserve converts 12% of excess (core 20%), bounded at 5% HP/s (core 8%).
  // No initial reserve and no per-hit refill: a burst cannot bypass entry protection.
- const overflowRate=g.raid?(core?.05:.025):g.duel?(core?.05:.03):(core?.08:.05);
+ const overflowRate=g.raid?(core?.05:.025):g.duel?(core?.05:.03):(challenge?(e.exposedUntil>a.t?challenge.exposedOverflow:challenge.overflow):(core?.08:.05));
  g.overflow=Math.min(e.max*overflowRate,(g.overflow||0)+elapsed*e.max*overflowRate);
  const base=Math.min(n,g.budget),extra=Math.min((n-base)*(core?.20:.12),g.overflow);
  g.budget=Math.max(0,g.budget-base);g.overflow=Math.max(0,g.overflow-extra);
@@ -1337,7 +1342,7 @@ if(!locked&&s.spawn<=0){
  s.spawn=plan.interval;
 }
 if(d.surge&&!s.surge){announce(extremeSurge(s,d)?'极限怪潮 · 四轨进攻！':'怪潮来袭！')}s.surge=d.surge;if(s.wave>=2&&s.bossWave!==s.wave&&!locked&&s.wave%5!==0&&s.enemies.some(e=>e.mini&&!e.dead))s.bossWave=s.wave;
-if(s.wave>=2&&s.bossWave!==s.wave&&!locked){s.bossWave=s.wave;let fixed=s.wave%5===0;enemy(true,8,fixed?laneCenter:laneRandom(),1.18,false,fixed,!fixed);if(fixed&&s.wave%20===0){markGiant(s.enemies.at(-1),true)}else if(fixed&&s.wave>=10){let a=s.enemies.at(-1);a.lane=laneCenter-.8;a.variant=0;enemy(true,8,laneCenter+.8,1.22,false,true,false);s.enemies.at(-1).variant=1;}if(fixed){let group=s.enemies.filter(e=>e.fixed&&!e.dead);group.forEach((e,i)=>{bossTheme(e,s.mode==='campaign'?campaignStages[s.campaignStage].theme:s.wave,i);if(s.mode==='campaign'||fourEndless(s))e.siegeGuard={at:null,budget:0,duel:fourEndless(s),raid:fourEndless(s)&&!!e.worldBoss};if(fourEndless(s)&&e.worldBoss){e.raid=true;e.themeName='世界首领 · '+['裂界巨像','磁暴主宰','深渊之王','星陨巨兽'][s.world];e.themeColor='#ffce83';}if(s.mode==='campaign'&&s.campaignStage===7){e.theme='ai';e.themeName='末日核心';e.themeColor='#75f5c4'}assignBossArt(e)});bossBanner(s,group.map(e=>e.themeName||'世界首领').join(' & '),'首领降临 · 战场封锁');sound('bossIntro');locked=true;s.lockedTime+=dt;s.eventPaused=true;announce(s.wave%20===0?'世界首领降临 · 击杀后才能继续':'首领战 · 击杀后才能继续')}else if(s.wave>=7&&s.wave%3===1){markGiant(s.enemies.at(-1));announce('双道巨兽来袭！')}else announce('大型精英来袭！')}
+if(s.wave>=2&&s.bossWave!==s.wave&&!locked){s.bossWave=s.wave;let fixed=s.wave%5===0;enemy(true,8,fixed?laneCenter:laneRandom(),1.18,false,fixed,!fixed);if(fixed&&s.wave%20===0){markGiant(s.enemies.at(-1),true)}else if(fixed&&s.wave>=10){let a=s.enemies.at(-1);a.lane=laneCenter-.8;a.variant=0;enemy(true,8,laneCenter+.8,1.22,false,true,false);s.enemies.at(-1).variant=1;}if(fixed){let group=s.enemies.filter(e=>e.fixed&&!e.dead);group.forEach((e,i)=>{bossTheme(e,s.mode==='campaign'?campaignStages[s.campaignStage].theme:s.wave,i);if(s.mode==='campaign'||isEndless(s))e.siegeGuard={at:null,budget:0,duel:isEndless(s),raid:isEndless(s)&&!!e.worldBoss};if(isEndless(s)&&e.worldBoss){e.raid=true;e.themeName='世界首领 · '+['裂界巨像','磁暴主宰','深渊之王','星陨巨兽'][s.world];e.themeColor='#ffce83';}if(s.mode==='campaign'&&s.campaignStage===7){e.theme='ai';e.themeName='末日核心';e.themeColor='#75f5c4'}assignBossArt(e)});bossBanner(s,group.map(e=>e.themeName||'世界首领').join(' & '),'首领降临 · 战场封锁');sound('bossIntro');locked=true;s.lockedTime+=dt;s.eventPaused=true;announce(s.wave%20===0?'世界首领降临 · 击杀后才能继续':'首领战 · 击杀后才能继续')}else if(s.wave>=7&&s.wave%3===1){markGiant(s.enemies.at(-1));announce('双道巨兽来袭！')}else announce('大型精英来袭！')}
 for(let o of s.loot)o.z-=locked?0:dt*roadSpeed/48;compactLive(s.loot,o=>!o.dead&&o.z>.045);
 if(!s.gates.length&&s.gate<=0){const row=s.gateRows||0,timing=gateTiming(s,locked,row);const challenge=debuffGateIds(s,row,locked);s.gates.push({z:timing.z,ids:challenge??evolutionGateIds(s),born:s.t,reveal:0,row,debuffRow:!!challenge});if(challenge)announce('全负面光幕来袭 · 提前射击净化');s.gate=timing.rest;s.gateRows=row+1}
 for(let g of s.gates){if(g.born==null){g.born=s.t-2;g.reveal=1}g.reveal=Math.min(1,Math.max(0,(s.t-g.born)/1.15));g.z-=dt*gateFlowSpeed;if(g.z<=.060000001&&!g.used){g.used=true;s.gate=gateTiming(s,locked,g.row??openingGateRows).rest;s.firstGateAt??=s.t;const gateLane=laneNearest(s.x);let id=g.ids[laneIndex(gateLane)];const title=gateTitle(id);buffs[id][1](s);const evolution=applyBuildGate(s,id);const flashKind=negative.has(id)||riskGates.has(id)?'bad':rareEvolutionGates.has(id)||mysteryGates.has(id)||evolution?'rare':'normal';portalFlash(gateLane,.06,s.t,gateColor(id),false,flashKind,flashKind==='rare'?'能量觉醒':gateLines(title)[0]);sound(flashKind==='bad'?'hurt':flashKind==='rare'?'gateRare':'gate');syncArmy(s);announce(evolution||title.replace(' / ',' · '));if(!s.fusion&&heroFusionReady(s)){s.fusion=true;sound('fusion5');recordCombatMilestone(s,'fusion','#bfadff');if(s.role===2)s.talentCount++;announce(evolution.startsWith('融合觉醒')?evolution+' · 雷霆爆破':'技能进化：雷霆爆破！')}tryHeroEpic(s);burst(gateLane,.06,gateColor(id),16)}}compactLive(s.gates,g=>g.z>-.05&&!g.used);
@@ -1345,7 +1350,7 @@ for(let i=0;i<8;i++){s.timers[i]-=dt;if(!s.army[i]||s.timers[i]>0)continue;let u
 
 const squadFront=squadPredecessors(s.enemies);
 catalogFlush(s);for(let ei=0,initialEnemies=s.enemies.length;ei<initialEnemies;ei++){const e=s.enemies[ei];if(e.dead)continue;if(e.targetLane!=null){let delta=e.targetLane-e.lane;e.lane+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.8)}if(e.boss&&(!e.fixed||e.z<=.520001))e.bossAge=(e.bossAge||0)+dt;if(e.kind===5&&s.wave>=6){e.feedTimer=(e.feedTimer??3)-dt;if(e.feedTimer<=0){e.feedTimer=3;let prey=s.enemies.find(o=>o!==e&&!o.dead&&!o.boss&&!o.nest&&!o.elite&&o.kind===0&&Math.abs(o.z-e.z)<.12&&Math.abs(o.lane-e.lane)<.4);if(prey&&(e.feeds||0)<4){prey.dead=true;recordEcology(s,e,prey,'feed');e.feeds=(e.feeds||0)+1;let gain=e.max*.2;e.max+=gain;e.hp+=gain;burst(e.lane,e.z,'#bd78ff',12)}}}if(e.kind===9)shieldAllies(s,e,dt);if(e.kind===10){e.healTimer-=dt;if(e.healTimer<=0){e.healTimer=2.5;for(let o of s.enemies){if(o!==e&&!o.dead&&o.hp<o.max&&Math.abs(o.z-e.z)<.23&&(o.boss||Math.abs(o.lane-e.lane)<=1.05)){if((o.boss||campaignTactic(s)?.heal)&&s.t<(o.nextPriestHeal??0))continue;if(o.boss||campaignTactic(s)?.heal)o.nextPriestHeal=s.t+2.5;o.hp=Math.min(o.max,o.hp+o.max*(o.boss?.01:campaignTactic(s)?.heal??.07));recordEcology(s,e,o,'heal');if(effects.length<70)effects.push({a:e.lane,b:o.lane,z:e.z,z2:o.z,life:.3,heal:true})}}}}if(e.burn>0){e.burn-=dt;e.burnTick=(e.burnTick||0)+dt;if(e.burnTick>=.25){damage(e,e.burnDps*e.burnTick);e.burnTick=0;}if(e.dead)continue}e.slow-=dt;if(e.nest){e.shot-=dt;if(e.shot<=0&&e.z>.12){e.shot=1.5;enemy(false,0,e.lane,Math.max(.08,e.z-.05));enemy(false,1,e.lane,Math.max(.08,e.z-.02))}}if(e.blinkCast&&e.z<=.29){e.blinkCast=null;e.blinkSpent=true;}updateHunterBlink(s,e,dt,locked);const previousZ=e.z;const approach=e.fixed?(e.siegeGuard?.at===null ? .10 : .07):e.nest?0:e.boss?.035:(.040*d.speed)*worldRules[s.world].enemySpeed*kinds[e.kind].speed*(e.speedBoost||1)*(s.rageUntil>s.t?1.5:1);
-const meleeSpeed=e.blinkCast?0:meleeMotion(s,e,dt),walk=approach*(e.slow>0&&!e.fixed?.55:1)*meleeSpeed,advance=locked?0:roadSpeed/48,step=dt*(walk+advance);e.z-=e.squadId!=null?squadAdvance(e,squadFront?.get(e),step):step;if(e.melee?.state==='dash'&&previousZ>.115)e.z=Math.max(.115,e.z);if(e.boss)e.z=Math.max(e.fixed?.52:.23,e.z);e.walkSpeed=dt>0?Math.max(0,(previousZ-e.z)*48/dt-(locked?0:roadSpeed)):0;e.hit-=dt;e.shot-=dt;if(e.boss&&e.hp<e.max*.5&&e.stage===1){e.stage=2;sound('bossRage',e.lane,e.z);announce('首领狂暴！');for(let i=0;i<6;i++)enemy(false,i%2,battleLanes[i%laneCount],Math.min(1.1,e.z+.22))}if([3,6,11,12,14].includes(e.kind))updateRangedAttack(s,e,dt);if((e.boss||![3,6,11,12,14].includes(e.kind))&&e.z<.75&&e.z>.16&&e.shot<=0&&(!e.fixed||e.z<=.520001)){e.shot=e.boss?(e.stage===2?1.15:2.2)/Math.min(3,1+Math.floor(e.bossAge/15)*.22):2.8;if(e.boss){e.lastAttack=s.t;sound('enemyBoss',e.lane,e.z);if(e.z<=.24&&(!e.giant||Math.abs(e.lane-s.x)<e.hitWidth)){hurtArmy(s,s.maxHp*(e.giant?.18:.12)*(1-s.armor)*(1+.08*(s.vulnerability||0)));announce("首领压制！")}for(let l of (e.stage===2?(laneCount===4?(Math.random()<.5?[-1,0]:[1,2]):(Math.random()<.5?[-1,0]:[0,1])):[laneRandom()]))s.hostile.push({kind:"boss",lane:l,z:e.z,power:(e.fixed?.18:e.mini?.12:.07)*Math.min(3,1+Math.floor(e.bossAge/15)*.25)*(e.variant===1?1.2:1)*bossBoltPower(e)})}else if(e.kind===5)e.targetLane=laneClamp(laneNearest(e.lane)+(Math.random()<.5?-1:1));}}
+const meleeSpeed=e.blinkCast?0:meleeMotion(s,e,dt),walk=approach*(e.slow>0&&!e.fixed?.55:1)*meleeSpeed,advance=locked?0:roadSpeed/48,step=dt*(walk+advance);e.z-=e.squadId!=null?squadAdvance(e,squadFront?.get(e),step):step;if(e.melee?.state==='dash'&&previousZ>.115)e.z=Math.max(.115,e.z);if(e.boss)e.z=Math.max(e.fixed?.52:.23,e.z);e.walkSpeed=dt>0?Math.max(0,(previousZ-e.z)*48/dt-(locked?0:roadSpeed)):0;e.hit-=dt;e.shot-=dt;if(e.boss&&e.hp<e.max*.5&&e.stage===1){e.stage=2;sound('bossRage',e.lane,e.z);announce('首领狂暴！');for(let i=0;i<6;i++)enemy(false,i%2,battleLanes[i%laneCount],Math.min(1.1,e.z+.22))}if([3,6,11,12,14].includes(e.kind))updateRangedAttack(s,e,dt);if((e.boss||![3,6,11,12,14].includes(e.kind))&&e.z<.75&&e.z>.16&&e.shot<=0&&(!e.fixed||e.z<=.520001)){e.shot=e.boss?(e.stage===2?1.15:2.2)/Math.min(3,1+Math.floor(e.bossAge/15)*.22):2.8;if(e.boss){e.lastAttack=s.t;sound('enemyBoss',e.lane,e.z);if(e.z<=.24&&(!e.giant||Math.abs(e.lane-s.x)<e.hitWidth)){hurtArmy(s,s.maxHp*(e.giant?.18:.12)*(1-s.armor)*(1+.08*(s.vulnerability||0)));announce("首领压制！")}for(let l of (e.stage===2?(Math.random()<.5?[-1,0]:[1,2]):[laneRandom()]))s.hostile.push({kind:"boss",lane:l,z:e.z,power:(e.fixed?.18:e.mini?.12:.07)*Math.min(3,1+Math.floor(e.bossAge/15)*.25)*(e.variant===1?1.2:1)*bossBoltPower(e)})}else if(e.kind===5)e.targetLane=laneClamp(laneNearest(e.lane)+(Math.random()<.5?-1:1));}}
 if(typeof updateBossSkills==='function')updateBossSkills(s,dt);if(locked){for(const e of s.enemies)if(e.fixed&&!e.dead)bossParts(e);bossSupport(s)}else{s.bossSupplyAt=null;s.bossIntercepts=0;}
 // Move hostile bolts first, but defer player damage until interception resolves.
 for(const b of s.hostile){if(b.dead)continue;b.oldZ=b.z;b.z-=dt*(b.speed??.42);b.hp??=Math.max(45,projectileBaseHp*.18*d.hp);b.maxHp??=b.hp;}
@@ -1382,12 +1387,12 @@ if(phase==='play')for(const e of s.enemies){if(e.dead||e.z>=breachZ)continue;
  if(e.kind===7&&!e.boss&&effects.length<70)effects.push({a:e.lane,z:.06,life:.25,ring:true});
  e.dead=true;if(e.boss)continue;
  const loss=breachLoss(s,e);
- s.defense=Math.max(0,s.defense-loss);s.breach={lane:e.lane,z:e.z,kind:e.kind,t:s.t};burst(e.lane,.06,'#ff526a',20);sound('hurt');announce('防线受损 −'+loss+'%'+(fourEndless(s)&&s.wave<=2?' · 换道拦截漏怪':''));
+ s.defense=Math.max(0,s.defense-loss);s.breach={lane:e.lane,z:e.z,kind:e.kind,t:s.t};burst(e.lane,.06,'#ff526a',20);sound('hurt');announce('防线受损 −'+loss+'%'+(isEndless(s)&&s.wave<=2?' · 换道拦截漏怪':''));
  if(s.defense<=0){finish(false,'breach');break}
 }
 compactLive(s.bullets,b=>!b.dead&&b.z<1.52);compactLive(s.enemies,e=>!e.dead);let need=40+s.level*12;while(s.xp>=need){s.xp-=need;s.level++;s.damage*=1.09;s.maxHp*=1.04;s.hp=Math.min(s.maxHp,s.hp+s.maxHp*.1);announce('LEVEL UP · '+s.level);need=40+s.level*12}if(s.hp<=0&&phase==='play')finish(false);
 if(dt<=1/60+1e-9&&phase==='play'&&s.t<(s.hudAt??0))return;s.hudAt=s.t+.10;updateSortieGuide();
-$('formation').textContent=formation(s).name;$('formation').title='切换阵型 · '+formation(s).name+(['',' · 输出+25% / 承伤+15%',' · 输出−20% / 承伤−35%'][s.formation||0]);refreshWeatherStatus(s,locked);$('worldRule').textContent=worlds[s.world][0]+(s.weatherWarn?' · '+worldRules[s.world].weather:'')+' · 拦截 '+(s.intercepts||0)+(s.mode==='campaign'?' · '+campaignStages[s.campaignStage].focus:'');$('hud').classList.toggle('riding',Boolean(s.heroRide));refreshBattleHeader(s,d,locked);$('kills').textContent=`击杀 ${s.kills} · 拦截 ${s.intercepts||0} · 怪物 ${s.enemies.length}${s.t-(s.lastKill??-100)<=2.5&&s.combo>=2?' · '+s.combo+'连杀':''}`;$('power').textContent=`DPS ${Math.round(armyDps(s)).toLocaleString()}`;if(!$('hudDetails').hidden)$('hudCombatStats').textContent=$('kills').textContent+' · '+$('power').textContent+' · 金币 '+s.coins;$('hp').style.width=Math.max(0,s.hp/s.maxHp*100)+'%';$('healthText').textContent='生命 '+Math.max(0,Math.ceil(s.hp))+'/'+Math.ceil(s.maxHp);$('xp').style.width=s.xp/need*100+'%';$('defense').style.width=s.defense+'%';$('defense').style.background=s.defense<=40?'#ef7775':s.defense<=60?'#e8ba6c':'#64c9bd';$('defenseText').textContent='防线 '+s.defense+'%';const support=supportCount(s),supportLeft=s.support.length?Math.max(0,Math.ceil(s.support[0].until-s.t)):0,departure=fourEndless(s)?supportDeparture(s):null;$('build').style.color=qualities[s.quality][2];refreshFieldHUD(s);refreshGrowthHUD(s);$('build').textContent=`人数 ${permanentTeam}${support?' · 支援 '+support+' ('+supportLeft+'秒'+(departure?' · '+departure.count+'人3秒内撤离':supportLeft<=3?' · 即将撤离':'')+')':s.supportIncoming.length?' · 支援在途':''} · ${weapons[s.weapon].name}${s.weaponLevel?' +'+s.weaponLevel:''} · ${qualities[s.quality][0]}`;$('buildProgress').textContent=buildSummary(s)+(mysteryText(s)?' / '+mysteryText(s):'');refreshTacticalStrip(s);$('heroTalent').textContent=heroTalentText(s);$('notice').textContent=phase!=='end'&&s.noticeTime>0?s.notice:'';let bosses=s.enemies.filter(e=>e.fixed&&!e.dead),boss=bosses[0];$('bossPanel').hidden=phase==='end'||!boss;if(boss&&phase!=='end'){let hp=bosses.reduce((n,e)=>n+e.hp,0),max=bosses.reduce((n,e)=>n+e.max,0);$('bossText').textContent=`${bosses.map(e=>e.themeName||(e.worldBoss?'世界首领':'关卡首领')).join(' & ')} · ${Math.ceil(hp).toLocaleString()} / ${Math.ceil(max).toLocaleString()} · ${bosses.map(e=>'阶段 '+(e.combatPhase||1)+'/4 '+bossDuelStatus(e,s.t)).join(' / ')}${s.bossSupplyAt!=null?" · 补给 "+Math.max(0,Math.ceil(s.bossSupplyAt-s.t))+"s":""} · 狂暴 ${Math.floor(boss.bossAge/15)}${boss.siegeGuard?(boss.z>.520001?' · 入场装甲':boss.parts?.armor.hp===0?' · 核心暴露':' · 过载护甲'):''}`;$('bossHp').style.width=Math.max(0,hp/max*100)+'%';$('bossParts').textContent=bosses.filter(e=>e.parts).map(e=>{const p=e.parts,ln=laneName,pct=x=>Math.ceil(x.hp/x.max*100)+'%';return `${bosses.length>1?ln(Math.round(e.lane))+'首领 · ':''}武器(${ln(p.weapon.lane)}) ${p.weapon.hp>0?pct(p.weapon):'已毁'} · 装甲(${ln(p.armor.lane)}) ${p.armor.hp>0?pct(p.armor):'已破'}${p.armor.hp===0?' · 核心('+ln(p.coreLane)+') +20%':''}`}).join(' / ')}
+$('formation').textContent=formation(s).name;$('formation').title='切换阵型 · '+formation(s).name+(['',' · 输出+25% / 承伤+15%',' · 输出−20% / 承伤−35%'][s.formation||0]);refreshWeatherStatus(s,locked);$('worldRule').textContent=worlds[s.world][0]+(s.weatherWarn?' · '+worldRules[s.world].weather:'')+' · 拦截 '+(s.intercepts||0)+(s.mode==='campaign'?' · '+campaignStages[s.campaignStage].focus:'');$('hud').classList.toggle('riding',Boolean(s.heroRide));refreshBattleHeader(s,d,locked);$('kills').textContent=`击杀 ${s.kills} · 拦截 ${s.intercepts||0} · 怪物 ${s.enemies.length}${s.t-(s.lastKill??-100)<=2.5&&s.combo>=2?' · '+s.combo+'连杀':''}`;$('power').textContent=`DPS ${Math.round(armyDps(s)).toLocaleString()}`;if(!$('hudDetails').hidden)$('hudCombatStats').textContent=$('kills').textContent+' · '+$('power').textContent+' · 金币 '+s.coins;$('hp').style.width=Math.max(0,s.hp/s.maxHp*100)+'%';$('healthText').textContent='生命 '+Math.max(0,Math.ceil(s.hp))+'/'+Math.ceil(s.maxHp);$('xp').style.width=s.xp/need*100+'%';$('defense').style.width=s.defense+'%';$('defense').style.background=s.defense<=40?'#ef7775':s.defense<=60?'#e8ba6c':'#64c9bd';$('defenseText').textContent='防线 '+s.defense+'%';const support=supportCount(s),supportLeft=s.support.length?Math.max(0,Math.ceil(s.support[0].until-s.t)):0,departure=isEndless(s)?supportDeparture(s):null;$('build').style.color=qualities[s.quality][2];refreshFieldHUD(s);refreshGrowthHUD(s);$('build').textContent=`人数 ${permanentTeam}${support?' · 支援 '+support+' ('+supportLeft+'秒'+(departure?' · '+departure.count+'人3秒内撤离':supportLeft<=3?' · 即将撤离':'')+')':s.supportIncoming.length?' · 支援在途':''} · ${weapons[s.weapon].name}${s.weaponLevel?' +'+s.weaponLevel:''} · ${qualities[s.quality][0]}`;$('buildProgress').textContent=buildSummary(s)+(mysteryText(s)?' / '+mysteryText(s):'');refreshTacticalStrip(s);$('heroTalent').textContent=heroTalentText(s);$('notice').textContent=phase!=='end'&&s.noticeTime>0?s.notice:'';let bosses=s.enemies.filter(e=>e.fixed&&!e.dead),boss=bosses[0];$('bossPanel').hidden=phase==='end'||!boss;if(boss&&phase!=='end'){let hp=bosses.reduce((n,e)=>n+e.hp,0),max=bosses.reduce((n,e)=>n+e.max,0);$('bossText').textContent=`${bosses.map(e=>e.themeName||(e.worldBoss?'世界首领':'关卡首领')).join(' & ')} · ${Math.ceil(hp).toLocaleString()} / ${Math.ceil(max).toLocaleString()} · ${bosses.map(e=>'阶段 '+(e.combatPhase||1)+'/4 '+bossDuelStatus(e,s.t)).join(' / ')}${s.bossSupplyAt!=null?" · 补给 "+Math.max(0,Math.ceil(s.bossSupplyAt-s.t))+"s":""} · 狂暴 ${Math.floor(boss.bossAge/15)}${boss.siegeGuard?(boss.z>.520001?' · 入场装甲':boss.parts?.armor.hp===0?' · 核心暴露':' · 过载护甲'):''}`;$('bossHp').style.width=Math.max(0,hp/max*100)+'%';$('bossParts').textContent=bosses.filter(e=>e.parts).map(e=>{const p=e.parts,ln=laneName,pct=x=>Math.ceil(x.hp/x.max*100)+'%';return `${bosses.length>1?ln(Math.round(e.lane))+'首领 · ':''}武器(${ln(p.weapon.lane)}) ${p.weapon.hp>0?pct(p.weapon):'已毁'} · 装甲(${ln(p.armor.lane)}) ${p.armor.hp>0?pct(p.armor):'已破'}${p.armor.hp===0?' · 核心('+ln(p.coreLane)+') +20%':''}`}).join(' / ')}
 }
 function project(l,z){return canvasRoadPoint(l,z,W,H,s?combatShake(s,s.t)*Math.min(W,H)*.18:0)}
 function poly(points,fill){ctx.fillStyle=fill;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill()}
@@ -1395,7 +1400,7 @@ function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}function circle(x
 function selectedWorld(){return +$('world').value||0}
 function drawLegacy(dt){let index=s?.world??selectedWorld(),w=worlds[index],t=s?.t??ambient,roadTime=s?t-s.lockedTime:t;drawBattleBackdrop2d(ctx,W,H,w,index,roadTime);
 drawBattleRoad2d(ctx,project,W,H,index,roadTime);drawWorldRoadside(ctx,project,index,roadTime,t,graphics.preset,Boolean(s?.enemies.some(e=>e.fixed&&!e.dead)),Boolean(s?.weatherActive),s?Math.min(1,.3+s.t/.75):1);
-if(!s)return;let projectileIndex=0;const bulletTotal=s.bullets.length,enemyTotal=s.enemies.length,healthTargets=crowdHealthTargets(s,graphics.preset);let objects=[...s.gates.map(g=>({type:'gate',z:g.z,g})),...s.enemies.map(e=>({type:'enemy',z:e.z,e})),...s.defeated.filter(e=>!e.boss&&!e.nest&&t-e.deathTime<deathProfile(e).duration).slice(-12).map(e=>({type:'corpse',z:e.z,e})),...s.bullets.map(b=>({type:'bullet',z:b.z,b}))].sort((a,b)=>b.z-a.z);for(let o of objects){if(o.type==='enemy'&&(o.e.dead||o.e.z>1.5))continue;if(o.type==='gate'){o.g.ids.forEach((id,i)=>{const P=(l,z,y=0)=>{let p=project(l,z);return {...p,y:p.y-y*24*p.k}};if(typeof gateVisual==='function')gateVisual(ctx,P,o.g,i,t,gateColor(id),gatePresentation(id),negative.has(id),cursed.has(id),false,o.g.reveal,s.x,false)})}else if(o.type==='corpse'){const e=o.e,p=project(e.lane,e.z),d=deathBodyPose(e,t-e.deathTime),size=enemyCanvasMetrics(e,p.k,Math.abs(project(e.lane+.5,e.z).x-project(e.lane-.5,e.z).x));ctx.save();ctx.globalAlpha=Math.min(.85,d.scale);ctx.translate(p.x,p.y-d.lift*24*p.k);ctx.rotate(d.tilt*.5);ctx.scale(d.width,d.height);drawChibiEnemy2d(ctx,e,{x:0,y:0,k:p.k},size.r*d.scale,t,deathProfile(e).color,false,size.horizontal);ctx.restore()}else if(o.type==='bullet'){if(typeof projectileVisual==='function')projectileVisual(ctx,(l,z,y=0)=>{let p=project(l,z);return {...p,y:p.y-y*24*p.k}},o.b,t,bulletColor(o.b),projectileDetail(projectileIndex++,bulletTotal,graphics.preset,enemyTotal));}else{let e=o.e,p=project(e.lane,e.z),size=enemyCanvasMetrics(e,p.k,Math.abs(project(e.lane+.5,e.z).x-project(e.lane-.5,e.z).x)),k=size.k,r=size.r,rw=r*size.horizontal,warning=e.cast||e.rangedCast||(e.melee?.state==='windup'||e.melee?.state==='dash'||e.melee?.state==='armed')||e.impact,c=e.cast||e.impact?(e.themeColor||(e.cast??e.impact).color):warning?'#ffad80':t-(e.lastShieldHit??-100)<.12?'#a9e8ff':t-(e.lastBodyHit??-100)<.16?'#ffd2a0':e.themeColor||kinds[e.kind].color;drawChibiEnemy2d(ctx,e,p,r,t,c,Boolean(warning),size.horizontal);if(e.shield>0){ctx.strokeStyle='#80eaff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y-r*1.2,rw*1.18,r*1.5,0,0,Math.PI*2);ctx.stroke();}if(e.slow>0){ctx.strokeStyle='#8ee9ff';ctx.lineWidth=2;ctx.strokeRect(p.x-rw,p.y-r*2.3,2*rw,2*r)}if((!healthTargets||healthTargets.has(e))&&(e.boss||e.z<=.85||e.hit>0||crowdRole(e)>=3)){rect(p.x-rw,p.y-r*2.85,rw*2,4*k,'#492b39');rect(p.x-rw,p.y-r*2.85,rw*2*Math.max(0,e.hp/e.max),4*k,'#ff657c');}if(e.boss){ctx.fillStyle=e.themeColor||'#ffd17e';ctx.font=`bold ${Math.max(11,Math.min(16,12*k))}px sans-serif`;ctx.textAlign='center';ctx.fillText(e.themeName||'BOSS',p.x,p.y-r*3.1)}}}
+if(!s)return;let projectileIndex=0;const bulletTotal=s.bullets.length,enemyTotal=s.enemies.length,healthTargets=crowdHealthTargets(s,graphics.preset);let objects=[...s.gates.map(g=>({type:'gate',z:g.z,g})),...s.enemies.map(e=>({type:'enemy',z:e.z,e})),...s.defeated.filter(e=>!e.boss&&!e.nest&&t-e.deathTime<deathProfile(e).duration).slice(-12).map(e=>({type:'corpse',z:e.z,e})),...s.bullets.map(b=>({type:'bullet',z:b.z,b}))].sort((a,b)=>b.z-a.z);for(let o of objects){if(o.type==='enemy'&&(o.e.dead||o.e.z>1.65))continue;if(o.type==='gate'){o.g.ids.forEach((id,i)=>{const P=(l,z,y=0)=>{let p=project(l,z);return {...p,y:p.y-y*24*p.k}};if(typeof gateVisual==='function')gateVisual(ctx,P,o.g,i,t,gateColor(id),gatePresentation(id),negative.has(id),cursed.has(id),false,o.g.reveal,s.x,false)})}else if(o.type==='corpse'){const e=o.e,p=project(e.lane,e.z),d=deathBodyPose(e,t-e.deathTime),size=enemyCanvasMetrics(e,p.k,Math.abs(project(e.lane+.5,e.z).x-project(e.lane-.5,e.z).x));ctx.save();ctx.globalAlpha=Math.min(.85,d.scale);ctx.translate(p.x,p.y-d.lift*24*p.k);ctx.rotate(d.tilt*.5);ctx.scale(d.width,d.height);drawChibiEnemy2d(ctx,e,{x:0,y:0,k:p.k},size.r*d.scale,t,deathProfile(e).color,false,size.horizontal);ctx.restore()}else if(o.type==='bullet'){if(typeof projectileVisual==='function')projectileVisual(ctx,(l,z,y=0)=>{let p=project(l,z);return {...p,y:p.y-y*24*p.k}},o.b,t,bulletColor(o.b),projectileDetail(projectileIndex++,bulletTotal,graphics.preset,enemyTotal));}else{let e=o.e,p=project(e.lane,e.z),size=enemyCanvasMetrics(e,p.k,Math.abs(project(e.lane+.5,e.z).x-project(e.lane-.5,e.z).x)),k=size.k,r=size.r,rw=r*size.horizontal,warning=e.cast||e.rangedCast||(e.melee?.state==='windup'||e.melee?.state==='dash'||e.melee?.state==='armed')||e.impact,c=e.cast||e.impact?(e.themeColor||(e.cast??e.impact).color):warning?'#ffad80':t-(e.lastShieldHit??-100)<.12?'#a9e8ff':t-(e.lastBodyHit??-100)<.16?'#ffd2a0':e.themeColor||kinds[e.kind].color;drawChibiEnemy2d(ctx,e,p,r,t,c,Boolean(warning),size.horizontal);if(e.shield>0){ctx.strokeStyle='#80eaff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y-r*1.2,rw*1.18,r*1.5,0,0,Math.PI*2);ctx.stroke();}if(e.slow>0){ctx.strokeStyle='#8ee9ff';ctx.lineWidth=2;ctx.strokeRect(p.x-rw,p.y-r*2.3,2*rw,2*r)}if((!healthTargets||healthTargets.has(e))&&(e.boss||e.z<=.85||e.hit>0||crowdRole(e)>=3)){rect(p.x-rw,p.y-r*2.85,rw*2,4*k,'#492b39');rect(p.x-rw,p.y-r*2.85,rw*2*Math.max(0,e.hp/e.max),4*k,'#ff657c');}if(e.boss){ctx.fillStyle=e.themeColor||'#ffd17e';ctx.font=`bold ${Math.max(11,Math.min(16,12*k))}px sans-serif`;ctx.textAlign='center';ctx.fillText(e.themeName||'BOSS',p.x,p.y-r*3.1)}}}
 for(let b of s.hostile){let p=project(b.lane,b.z);circle(p.x,p.y-18*p.k,Math.max(4,7*p.k),b.kind==='mage'?'#c486ff':b.kind==='drone'?'#ffad65':'#ff536a');circle(p.x,p.y-18*p.k,3*p.k,'#fff1be')}
 drawElementalSignals(ctx,(l,z,y=0)=>{const p=project(l,z);return {...p,y:p.y-y*24*p.k}},s,graphics.preset);drawElementalEffects(ctx,(l,z,y=0)=>{const p=project(l,z);return {...p,y:p.y-y*24*p.k}},effects,dt,phase==='play',graphics.preset);
 for(let f of visibleDamageFloats(s,graphics.preset)){let a=project(f.lane,f.z);ctx.globalAlpha=Math.min(1,f.life*3);ctx.font=`bold ${Math.max(11,(f.critical?23:16)*a.k)}px sans-serif`;ctx.textAlign='center';ctx.fillStyle=f.shield?'#80eaff':f.critical?'#ffda70':'#fff';ctx.fillText((f.shield?'盾 ':'')+f.n+(f.critical?'!':''),a.x,a.y-40*a.k-(.65-f.life)*45);ctx.globalAlpha=1;}ageDamageFloats(dt);
@@ -1413,12 +1418,14 @@ if(s.heroRide){
  else if(s.role===1){rect(p.x-k,y-20*k,2*k,18*k,'#465465');rect(p.x-10*k,y-31*k,20*k,4*k,'#152333')}
  else if(s.role===2){poly([{x:p.x-10*k,y:y-18*k},{x:p.x+10*k,y:y-18*k},{x:p.x+17*k,y:y+5*k},{x:p.x-17*k,y:y+5*k}],coat);rect(p.x-13*k,y-9*k,26*k,4*k,'#527da0');circle(p.x,y-41*k,5*k,'#263f60')}
  else {for(const side of [-1,1])circle(p.x+side*12*k,y-18*k,7*k,'#779eb7');rect(p.x-8*k,y-20*k,16*k,13*k,'#294961');rect(p.x-6*k,y-17*k,12*k,3*k,'#9defff')}
- if(pose.staff){ctx.save();ctx.translate(p.x+14*k,y-7*k);ctx.rotate(-.22-pose.cast*.25);rect(-1.5*k,-16*k,3*k,16*k,'#526e96');circle(0,-18*k,4*k,weapons[s.weapon].color);if(pose.flash>0){ctx.globalAlpha=pose.flash*.75;circle(0,-18*k,6*k,weapons[s.weapon].color);ctx.globalAlpha=1}ctx.restore()}else{for(const side of s.weapon===3?[-1,1]:[1]){const active=s.weapon!==3||(side===-1)===pose.left,wx=p.x+side*16*k,wy=y-25*k+(active?pose.recoil*4*k:0);rect(wx-3*k,wy,6*k,23*k,'#c7e7f5');if(active&&pose.flash>0){ctx.globalAlpha=pose.flash;circle(wx,wy-2*k,3*k,weapons[s.weapon].color);ctx.globalAlpha=1}}}ctx.restore();ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y+8,25*k,9*k,0,0,Math.PI*2);ctx.stroke();}
+ if(pose.staff){ctx.save();ctx.translate(p.x+14*k,y-7*k);ctx.rotate(-.22-pose.cast*.25);rect(-1.5*k,-16*k,3*k,16*k,'#526e96');circle(0,-18*k,4*k,weapons[s.weapon].color);if(s.quality){ctx.strokeStyle=qualities[s.quality][2];ctx.lineWidth=1.8*k;ctx.strokeRect(-4*k,-21*k,8*k,7*k);if(s.quality>=3){circle(-4*k,-18*k,2*k,qualities[s.quality][2]);circle(4*k,-18*k,2*k,qualities[s.quality][2])}}for(let mark=0;mark<Math.min(3,Math.floor(s.weaponLevel/3));mark++)rect(-2.5*k,(-12+mark*3)*k,5*k,1.2*k,qualities[s.quality][2]);if(pose.flash>0){ctx.globalAlpha=pose.flash*.75;circle(0,-18*k,6*k,weapons[s.weapon].color);ctx.globalAlpha=1}ctx.restore()}else{for(const side of s.weapon===3?[-1,1]:[1]){const active=s.weapon!==3||(side===-1)===pose.left,wx=p.x+side*16*k,wy=y-25*k+(active?pose.recoil*4*k:0);if(s.weapon===1){ctx.strokeStyle=qualities[s.quality][2];ctx.lineWidth=2.4*k;ctx.beginPath();ctx.moveTo(wx-8*k,wy+5*k);ctx.quadraticCurveTo(wx,wy-7*k,wx+8*k,wy+5*k);ctx.stroke();rect(wx-1.5*k,wy-2*k,3*k,17*k,'#c7e7f5')}else{const wide=s.weapon===4||s.weapon===8?9:6;rect(wx-wide*k/2,wy,wide*k,23*k,'#c7e7f5')}
+ if(s.quality>0){const q=s.quality;rect(wx-5*k,wy+8*k,10*k,Math.min(7,2+q)*k,qualities[q][2]);if(q>=3){circle(wx-5*k,wy+5*k,2*k,qualities[q][2]);circle(wx+5*k,wy+5*k,2*k,qualities[q][2])}}
+ for(let mark=0;mark<Math.min(3,Math.floor(s.weaponLevel/3));mark++)rect(wx-2*k,wy+(12+mark*3)*k,4*k,1.2*k,qualities[s.quality][2]);if(active&&pose.flash>0){ctx.globalAlpha=pose.flash;circle(wx,wy-2*k,3*k,weapons[s.weapon].color);ctx.globalAlpha=1}}}ctx.restore();ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y+8,25*k,9*k,0,0,Math.PI*2);ctx.stroke();}
 for(let i=1;i<Math.min(s.team,24);i++){let o=formationOffset(s,i,Math.min(s.team,24)),q=project(s.x+o.x/2.15,.04+o.z*.018),r=9*q.k;q.y+=Math.sin(roadTime*6+i*.8)*r*.08;circle(q.x,q.y,r,'#0006');rect(q.x-r,q.y-r*2,r*2,r*1.6,c);circle(q.x,q.y-r*2.1,r*.82,'#dec09f');rect(q.x-r*.8,q.y-r*2.8,r*1.6,r*.65,'#28394c')}for(let q of particles){let a=project(q.lane,q.z);ctx.globalAlpha=Math.max(0,q.life);circle(a.x+q.dx*20*(1-q.life),a.y+q.dy*25*(1-q.life),3*a.k,q.color);ctx.globalAlpha=1;if(phase==='play')q.life-=dt}compactLive(particles,q=>q.life>0);
 }
 let renderer=null;try{if(typeof createBattleRenderer==='function')renderer=createBattleRenderer($('scene3d'),{gateColor,bulletColor,projectileDetail,weaponVisualProfile,formationOffset,selectedWorld,units,roadDistance,visualShot,combatPose,lifePose,combatShake,renderScaleBudget,elasticImpact,elasticDeath,deathBodyPose,deathVisualEvents,deathFragment,portalFlashes:()=>portalFlashes,debugWeapon:globalThis.__debugWeapon===true})}catch(e){console.warn('WebGL fallback',e)}
 // Bounded far-enemy ground cues; dangerous roles first, nearest in each lane otherwise.
-function enemyCueTargets(enemies){const cues=[];for(const e of enemies){if(e.dead||e.z<.72||e.z>1.5)continue;const priority=crowdRole(e);const lane=laneIndex(e.lane);const key=lane+(priority?laneCount:0);if(!cues[key]||priority>crowdRole(cues[key])||priority===crowdRole(cues[key])&&e.z<cues[key].z)cues[key]=e}return cues.filter(Boolean)}
+function enemyCueTargets(enemies){const cues=[];for(const e of enemies){if(e.dead||e.z<.72||e.z>1.65)continue;const priority=crowdRole(e);const lane=laneIndex(e.lane);const key=lane+(priority?laneCount:0);if(!cues[key]||priority>crowdRole(cues[key])||priority===crowdRole(cues[key])&&e.z<cues[key].z)cues[key]=e}return cues.filter(Boolean)}
 function drawEnemyCues(P){for(const e of enemyCueTargets(s.enemies)){const p=P(e.lane,e.z,.025);if(p.visible===false||p.x<8||p.x>W-8||p.y<8||p.y>H-8)continue;const r=Math.max(6,Math.min(15,20*p.k)),color=e.boss||e.elite?'#f2be84':e.shield>0?'#82dafa':e.rangedCast||e.melee?'#ffad80':e.kind===10?'#9cddb1':'#e4b0a0';ctx.save();ctx.globalAlpha=.8;ctx.strokeStyle='#101e28';ctx.lineWidth=3.5;ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.35,0,0,Math.PI*2);ctx.stroke();ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke();if(e.extremeVanguard){ctx.globalAlpha=.9;ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillStyle='#ffcc83';ctx.strokeStyle='#14202a';ctx.lineWidth=3;ctx.strokeText('极限先锋',p.x,p.y+14);ctx.fillText('极限先锋',p.x,p.y+14)}ctx.restore()}}
 // Thin warning marks do not obscure player bullets or gate labels.
 function drawShieldBreaks(P){

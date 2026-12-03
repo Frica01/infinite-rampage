@@ -1,3 +1,4 @@
+import { heroWeaponYaw } from './weapon-evolution.mjs'
 import * as T from 'three'
 import { allowBloom, bodyPoseTargets, advanceEnemyGait, squadGait, hitPulse, chibiMotion, chibiDeathTilt } from './cartoon-style.mjs'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
@@ -308,7 +309,7 @@ export function createBattleRenderer(canvas, adapters) {
       actor.squadRate=actor.start?gait.rate:T.MathUtils.damp(actor.squadRate,gait.rate,12,timing.dt)
       const targetRoll=pose.roll+(pose.idleRoll??0)+(traveling?item.id.side*.045*Math.sin(Math.PI*Math.max(0,Math.min(1,item.progress))):0)
       actor.squadRoll=actor.start?targetRoll:T.MathUtils.damp(actor.squadRoll,targetRoll,15,timing.dt)
-      const targetYaw=Math.PI+heading+(traveling?item.id.side*(item.phase==='leaving'?-1.8:.48):0)
+      const targetYaw=(isHero?heroWeaponYaw(turn,vehicle):Math.PI+heading)+(traveling?item.id.side*(item.phase==='leaving'?-1.8:.48):0)
       actor.squadYaw=actor.start?targetYaw:T.MathUtils.damp(actor.squadYaw,targetYaw,10,timing.dt)
       actor.squadPitch=actor.start?pose.pitch:T.MathUtils.damp(actor.squadPitch,pose.pitch,22,timing.dt)
       actor.root.rotation.set(actor.squadPitch, actor.squadYaw, actor.squadRoll)
@@ -326,7 +327,7 @@ export function createBattleRenderer(canvas, adapters) {
           : pose.staff&&gait.marching?'armedWalk':gait.motion
         actor.animate(motion, timing.dt, traveling ? 1.2 : vehicle ? .96 : actor.squadRate*pose.rate, actor.start ? (i * .271) % 1 : 0)
       }
-      if (!vehicle) {setWeapon(actor, equipped, recoil, pose.left, pose);applyWeaponQuality(actor,isHero?state.quality:0,isHero&&state.heroEpic?state.role:-1)}
+      if (!vehicle) {setWeapon(actor, equipped, recoil, pose.left, pose);applyWeaponQuality(actor,isHero?state.quality:0,isHero&&state.heroEpic?state.role:-1,isHero?state.weaponLevel:0)}
       actor.start = false
     }
     const hero = actors.get(slots[0])
@@ -456,7 +457,8 @@ export function createBattleRenderer(canvas, adapters) {
       } else gl.render(scene, view.camera)
     }finally{if(active)gpuTimer.end()}
     renderCost += (performance.now() - started - renderCost) * .05
-    report = { engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
+    const equippedHero=state&&!state.heroRide?actors.get(slots[0]):null;
+    report = { heroEquipment:equippedHero?.weapon?{index:equippedHero.weaponIndex,quality:equippedHero.weaponQuality,rank:equippedHero.weaponRank,extent:equippedHero.weaponExtent,yaw:equippedHero.squadYaw,parts:equippedHero.weapon.getObjectByName('weapon-ornament')?.children.length??0}:null, engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
       frame: generation, calls: gl.info.render.calls, triangles: gl.info.render.triangles,
       playerTrailCount:effects.playerTrailCount,hostileCoreCount:effects.hostileCoreCount,gateCount:effects.gateCount,warningCount:effects.warningCount,gateShardCount:effects.gateShardCount,deathFragmentCount:effects.deathFragmentCount,objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
       frameCpuMs: renderCost, ...gpuTimer.stats(), bufferResizes, selectedQuality, scale, pressure, bufferWidth:canvas.width,bufferHeight:canvas.height, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,

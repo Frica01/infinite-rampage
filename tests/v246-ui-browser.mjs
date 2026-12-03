@@ -52,12 +52,12 @@ try{
   await page.locator('#hudDetailsToggle').click();assert(await page.locator('#lowDefense').isHidden());assert(await page.locator('#defenseText').isVisible());
   await page.locator('#hudDetailsToggle').click();assert(await page.locator('#lowDefense').isVisible())
   await page.evaluate(()=>{s.defense=100;s.eventKind=null;s.weatherWarn=false;s.trapUntil=0;refreshDefenseAlert(s);refreshFieldHUD(s);refreshWeatherStatus(s,false);refreshTacticalStrip(s);$('bossPanel').hidden=true})
-  await page.mouse.click(width*.84,height*.70);assert.equal(await page.evaluate(()=>s.lane),1);
+  await page.mouse.click(width*.84,height*.70);assert.equal(await page.evaluate(()=>s.lane),2);
   await page.screenshot({path:resolve(out,width+'-hud-collapsed.png')});
   await page.evaluate(()=>{s.hp=s.maxHp*.25;s.lane=s.x=-1})
   await page.waitForFunction(()=>{const e=document.getElementById('heroHealth'),r=e.getBoundingClientRect();return !e.hidden&&e.getAttribute('aria-valuenow')==='25'&&r.x+r.width/2<innerWidth*.46})
   const left=await fit('#heroHealth')
-  await page.evaluate(()=>{s.lane=s.x=1})
+  await page.evaluate(()=>{s.lane=s.x=2})
   await page.waitForFunction(()=>{const r=document.getElementById('heroHealth').getBoundingClientRect();return r.x+r.width/2>innerWidth*.54})
   const right=await fit('#heroHealth');assert(right.x>left.x+20);assert(await page.locator('#heroHealthPct').isVisible())
   await page.evaluate(()=>{lootHit({hp:1,z:.3,lane:0,quality:3},{damage:10});refreshGrowthHUD(s);bossBanner(s,'100 连杀','火力全开')});
@@ -90,7 +90,7 @@ try{
     }
   }
   // Freeze simulation only for reproducible visual evidence; cross via real update().
-  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;s.gates=[{z:.18,ids:[9,0,[...rareEvolutionGates.keys()][0]],born:0,reveal:1}];phase='pause';draw(0)})
+  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;s.gates=[{z:.18,ids:[9,0,[...rareEvolutionGates.keys()][0],1],born:0,reveal:1}];phase='pause';draw(0)})
   // Pixel-level check of the actual foreground gate, not merely instance counts.
   const veilPixels=await page.evaluate(()=>{
     const original=s.gates.slice(),P=renderer&&window.__battleRenderStats?.engine==='three-webgl2'?renderer.project:(l,z,y=0)=>{const p=project(l,z);return {...p,y:p.y-y*24*p.k}};
@@ -110,7 +110,7 @@ try{
   await page.screenshot({path:resolve(out,width+'-energy-cross.png')})
   // Dense mixed-sized lineup immediately behind a choice row, frozen for reproducible evidence.
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;
-    s.gates=[{z:.22,ids:[9,0,[...rareEvolutionGates.keys()][0]],born:0,reveal:1}];
+    s.gates=[{z:.22,ids:[9,0,[...rareEvolutionGates.keys()][0],1],born:0,reveal:1}];
     for(const [kind,lane,z] of [[2,-1,.17],[9,1,.17],[0,0,.32],[4,-1,.37],[1,1,.37],[10,0,.55],[3,1,.67]]){enemy(false,kind,lane,z);const e=s.enemies.at(-1);e.elite=false;e.hp=e.max}
     s.enemies.find(e=>e.kind===4).small=true;phase='pause';draw(0)})
   await page.screenshot({path:resolve(out,width+'-monster-lineup.png')})
@@ -181,7 +181,8 @@ try{
  await touch.goto('http://127.0.0.1:'+server.address().port+'/?qa=1');
  await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas');
  await touch.evaluate(()=>localStorage.setItem('rampage-v01',JSON.stringify({coins:123,kills:5,level:2})));
- await touch.locator('#laneSwitch').tap();await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas'&&laneCount===4);
+ await touch.goto('http://127.0.0.1:'+server.address().port+'/?qa=1&lanes=4');await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas'&&laneCount===4);
+ assert.equal(await touch.locator('#laneSwitch').count(),0);
  assert.equal(new URL(touch.url()).searchParams.get('qa'),'1');
  assert.equal(await touch.evaluate(()=>JSON.parse(localStorage.getItem('rampage-v01')).coins),123);
  for(const [width,height] of [[320,568],[844,390]]){
@@ -224,11 +225,11 @@ try{
  await touch.setViewportSize({width:390,height:844});await touch.waitForFunction(()=>W===390&&H===844&&gesture===null);
  await touch.evaluate(()=>canvas.dispatchEvent(new PointerEvent('pointerup',{pointerId:7,isPrimary:true,button:0,clientX:380,clientY:150,pointerType:'touch'})));
  assert.equal(await touch.evaluate(()=>s.lane),0);await touch.evaluate(()=>menu());
- await touch.locator('#laneSwitch').tap();await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas'&&laneCount===3);
- assert.equal(new URL(touch.url()).searchParams.get('lanes'),null);assert(await touch.locator('#blinkControls').isHidden());assert.deepEqual(touchErrors,[]);
- results.push({mode:'V2.7.7 actual touch / mode switching / shared progress',viewports:[[320,568],[844,390]],errors:touchErrors});await touch.close();
+ await touch.goto('http://127.0.0.1:'+server.address().port+'/?qa=1&lanes=3');await touch.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas'&&laneCount===4);
+ assert.equal(await touch.locator('#laneSwitch').count(),0);assert.equal(await touch.evaluate(()=>JSON.parse(localStorage.getItem('rampage-v01')).coins),123);assert(await touch.locator('#blinkControls').isHidden());assert.deepEqual(touchErrors,[]);
+ results.push({mode:'V2.7.7 actual touch / legacy links / shared progress',viewports:[[320,568],[844,390]],errors:touchErrors});await touch.close();
  // RELEASE CHECK: native controls and real AudioContext (not an audible-device test).
- for(const [four,width,height] of [[false,390,844],[true,844,390]]){
+ for(const [four,width,height] of [[true,390,844],[true,844,390]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
@@ -248,7 +249,7 @@ try{
   await page.waitForFunction(()=>window.__qaAudio.length===2&&window.__qaAudio.every(a=>a.context.state==='running'&&a.gains.length>0));
   const set=async(id,value)=>{await page.locator('#'+id).evaluate((e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}))},value)};
   await set('audioMasterLobby',60);await set('audioMusicLobby',50);await set('audioSfxLobby',80);
-  await page.waitForFunction(()=>Math.abs(__qaAudio[0].gains[0].gain.value-.3456)<.003&&Math.abs(__qaAudio[1].gains[0].gain.value-.066)<.003&&__qaAudio[1].notes>0);
+  await page.waitForFunction(()=>Math.abs(__qaAudio[0].gains[0].gain.value-.3456)<.003&&Math.abs(__qaAudio[1].gains[0].gain.value-.165)<.003&&__qaAudio[1].notes>0);
   const checkSilent=async(label)=>{try{await page.waitForFunction(()=>__qaAudio.every(a=>Math.abs(a.gains[0].gain.value)<.001),null,{timeout:5000})}catch(error){console.error(label,await page.evaluate(()=>({prefs:JSON.parse(localStorage.getItem('rampage-audio-v1')),phase,audio:__qaAudio.map(a=>({gain:a.gains[0]?.gain.value,state:a.context.state,time:a.context.currentTime,notes:a.notes}))})));throw error}};
   await set('audioMasterLobby',0);
   assert.equal(await page.evaluate(()=>audioPrefs.values.master),0);
@@ -266,7 +267,7 @@ try{
   await set('audioSfxPause',0);assert.equal(await page.locator('#audioSfxLobby').inputValue(),'0');
   await checkSilent('pause and effects zero');
   await set('audioSfxPause',80);await page.locator('#resume').click();
-  await page.waitForFunction(()=>phase==='play'&&Math.abs(__qaAudio[0].gains[0].gain.value-.3456)<.003&&Math.abs(__qaAudio[1].gains[0].gain.value-.066)<.003);
+  await page.waitForFunction(()=>phase==='play'&&Math.abs(__qaAudio[0].gains[0].gain.value-.3456)<.003&&Math.abs(__qaAudio[1].gains[0].gain.value-.165)<.003);
   await page.evaluate(()=>{s.hp=0;finish(false)});
   assert(await page.locator('#reportTrainPanel').isVisible());
   assert.match(await page.locator('#reportTrainHint').textContent(),/400\/100/);
@@ -284,6 +285,6 @@ try{
   assert.deepEqual(errors,[]);
   results.push({mode:'RELEASE CHECK native WebAudio/range/controlled stage8 defeat-upgrade-retry/reload',four,width,height,errors});await page.close();
  }
- console.log('PASS: RELEASE CHECK native Chromium WebAudio, volume synchronization/persistence and stage 8 defeat-upgrade-retry on both lane modes');
+ console.log('PASS: RELEASE CHECK native Chromium WebAudio, volume synchronization/persistence and stage 8 defeat-upgrade-retry on both orientations');
  console.log('PASS: production browser, 3 full viewport checks plus landscape result/retry, six UI screens, real portraits, no page errors or horizontal overflow')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

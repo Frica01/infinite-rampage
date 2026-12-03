@@ -6,7 +6,7 @@ const sim="selected=scenario.role;start('endless');let peak=0,maxEnemies=0,bossS
 const rows=[];
 for(const scenario of scenarios){
  let seed=scenario.seed;const math=Object.create(Math);math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);const els={},el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});const document={getElementById(id){return els[id]??=el()},createElement:el};
- const c=vm.createContext({__rampageFourLanes:true,document,innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math:math,console,scenario});
+ const c=vm.createContext({document,innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math:math,console,scenario});
  vm.runInContext(src,c);
  const result=vm.runInContext('(()=>{'+sim+'})()',c,{timeout:120000});
  assert(result.seconds>0&&Number.isFinite(result.peak));rows.push(result);

@@ -56,20 +56,20 @@ function gateLabel(name){
 function gateLines(name){return name.split(' / ').flatMap(part=>gateLabel(part).split(' / '))}
 
 // 世界运动基准（单位/秒）：光幕、宝箱、路面使用同一速度，怪物另加自身行进速度。
-const battleLanes=Object.freeze(globalThis.__rampageFourLanes?[-1,0,1,2]:[-1,0,1]);
+const battleLanes=Object.freeze([-1,0,1,2]);
 const laneCount=battleLanes.length,laneMax=battleLanes.at(-1),laneCenter=(laneMax-1)/2;
 const laneClamp=x=>Math.max(-1,Math.min(laneMax,x));
 const laneIndex=x=>Math.round(laneClamp(x))+1;
 const laneNearest=x=>battleLanes[laneIndex(x)];
 const laneRandom=()=>battleLanes[Math.floor(Math.random()*laneCount)];
 const laneAtScreen=(x,w)=>battleLanes[Math.max(0,Math.min(laneCount-1,Math.floor(x/Math.max(1,w)*laneCount)))];
-const laneName=x=>(laneCount===4?['左外','左内','右内','右外']:['左','中','右'])[laneIndex(x)];
+const laneName=x=>['左外','左内','右内','右外'][laneIndex(x)];
 const roadSpeed=2.4;
 function roadDistance(time){return time*roadSpeed}
 
 // Continuous projective road, including the foreground behind the hero.
 function canvasRoadPoint(l,z,w,h,shake=0){
- const depth=Math.max(-.11,Math.min(1.52,z)),p=.35/(depth+.35),width=Math.min(w*.89,h*.85*(laneCount/3));
+ const depth=Math.max(-.11,Math.min(1.65,z)),p=.35/(depth+.35),width=Math.min(w*.89,h*.85*(laneCount/3));
  return {x:w/2+(l-laneCenter)*width/laneCount*p,y:h*(.07+.78*p)+shake,k:1.2/(1+depth*4.5)+.13};
 }
 function drawRoadMarkings2d(ctx,P,time){
@@ -152,12 +152,12 @@ function drawBattleRoad2d(ctx,P,w,h,index,time){
    }
   }
  }
- const roadShape=half=>[P(laneCenter-half,1.52),P(laneCenter+half,1.52),P(laneCenter+half,-.11),P(laneCenter-half,-.11)];
+ const roadShape=half=>[P(laneCenter-half,1.65),P(laneCenter+half,1.65),P(laneCenter+half,-.11),P(laneCenter-half,-.11)];
  scenePolygon2d(ctx,roadShape(laneCount/2+.19),p.curb);scenePolygon2d(ctx,roadShape(laneCount/2+.07),p.near);
  const asphalt=ctx.createLinearGradient(0,h*.34,0,h);asphalt.addColorStop(0,p.far);asphalt.addColorStop(.45,p.road);asphalt.addColorStop(1,p.road);
  scenePolygon2d(ctx,roadShape(laneCount/2),asphalt);
  // Subtle tire lanes stay below battle objects and never suggest extra playable lanes.
- for(const lane of battleLanes)scenePolygon2d(ctx,[P(lane-.13,1.52),P(lane+.13,1.52),P(lane+.13,-.11),P(lane-.13,-.11)],'#1724310d');
+ for(const lane of battleLanes)scenePolygon2d(ctx,[P(lane-.13,1.65),P(lane+.13,1.65),P(lane+.13,-.11),P(lane-.13,-.11)],'#1724310d');
  drawRoadMarkings2d(ctx,P,time);
 }
 // Screen-space energy veil: a translucent cue on the actual projected aperture.
@@ -802,7 +802,7 @@ function crowdHealthTargets(a,quality='medium'){
  if(!dense)return null;
  const picks=new Set(),regular=battleLanes.map(()=>[]),limit=quality==='low'?2:quality==='high'?5:3;
  for(const e of a.enemies){
-  if(e.dead||e.z>1.5)continue;
+  if(e.dead||e.z>1.65)continue;
   if(crowdRole(e)>=3){picks.add(e);continue}
   if(e.z>.85)continue;
   const lane=laneIndex(e.lane),list=regular[lane];

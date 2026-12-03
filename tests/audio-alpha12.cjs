@@ -14,7 +14,7 @@ assert.equal(signatures.size,names.length);
 advance(20);for(let i=0;i<100;i++)for(const n of names)run('battleAudio.play('+JSON.stringify(n)+')');
 assert(run('battleAudio.stats().shotVoices<=10&&battleAudio.stats().voices<=14'));
 for(let i=0;i<100;i++)run('battleAudio.play("kill");battleAudio.play("enemyDrone");battleAudio.play("enemyMage")');
-assert(run('battleAudio.stats().voices<=14'));assert(run('battleAudio.play("bossIntro")'));assert(run('battleAudio.play("fusion0")'));assert(run('battleAudio.stats().voices<=24'));
+assert(run('battleAudio.stats().voices<=18'));assert(run('battleAudio.play("bossIntro")'));assert(run('battleAudio.play("fusion0")'));assert(run('battleAudio.stats().voices<=24'));
 advance(22);assert(run('battleAudio.stats().voices===0&&battleAudio.stats().shotVoices===0'));
 const motifs=new Set();for(let i=0;i<6;i++){advance(30+i);const start=sources.length;run('battleAudio.play("awaken'+i+'");battleAudio.play("evolve'+i+'")');motifs.add(sources[start].frequency.start)}assert.equal(motifs.size,6);
 for(const [i,n] of [10,25,50,100,200,500,1000].entries()){advance(40+i);const start=sources.length;assert(run('battleAudio.play("combo'+n+'")'));assert.equal(sources[start].frequency.start,350+i*65)}

@@ -35,12 +35,16 @@ console.log('PASS: existing 13-18s cadence, no consecutive traps, positive event
 const source=fs.readFileSync('battle-models.mjs','utf8'),start=source.indexOf('const qualityMaterials='),end=source.length;
 assert(start>=0&&end>start);
 class Color{constructor(v){this.value=v}lerp(t){this.value=t.value;return this}copy(t){this.value=t.value;return this}}
-const m=vm.createContext({Color});
-vm.runInContext(source.slice(start,end).replace('export function','function'),m);
+class Resource{constructor(options){this.options=options}}
+class Group{constructor(){this.children=[];this.scale={setScalar(v){this.value=v}}}add(o){o.parent=this;this.children.push(o)}removeFromParent(){this.parent.children=this.parent.children.filter(o=>o!==this)}}
+class Mesh{constructor(geometry,material){this.geometry=geometry;this.material=material;this.position={set(){}};this.scale={set(){}};this.rotation={}}}
+const m=vm.createContext({Color,Group,Mesh,BoxGeometry:Resource,OctahedronGeometry:Resource,MeshStandardMaterial:Resource});
+vm.runInContext(fs.readFileSync('weapon-evolution.mjs','utf8').replace(/^import .*$/gm,'').replace(/\bexport /g,'')+'\n'+source.slice(start,end).replace('export function','function'),m);
 const base={color:new Color('original'),emissive:new Color('black'),clone(){return {color:new Color(this.color.value),emissive:new Color(this.emissive.value)}}};
-const node={isMesh:true,material:base},actor={weapon:{traverse(cb){cb(node)}}};m.actor=actor;m.base=base;m.node=node;
+const node={isMesh:true,material:base},weapon=new Group();weapon.traverse=cb=>cb(node);weapon.getObjectByName=name=>weapon.children.find(o=>o.name===name);
+const actor={weapon,weaponIndex:1,weaponBounds:{size:{x:1,y:1,z:1},center:{x:0,y:0,z:0},normalizer:1}};m.actor=actor;m.base=base;m.node=node;
 const mr=x=>vm.runInContext(x,m);
-mr('applyWeaponQuality(actor,3)');const variant=node.material;assert.equal(base.color.value,'original');assert.equal(variant.color.value,'#ffd36a');
-mr('applyWeaponQuality(actor,1);applyWeaponQuality(actor,3)');assert.equal(node.material,variant);
-mr('applyWeaponQuality(actor,0)');assert.equal(node.material,base);
+mr('applyWeaponQuality(actor,3)');assert.equal(weapon.children.length,1);assert.equal(weapon.children[0].children.length,7);const variant=node.material;assert.equal(base.color.value,'original');assert.equal(variant.color.value,'#ffd36a');
+mr('applyWeaponQuality(actor,1);applyWeaponQuality(actor,3)');assert.equal(node.material,variant);assert.equal(weapon.children.length,1);
+mr('applyWeaponQuality(actor,0)');assert.equal(node.material,base);assert.equal(weapon.children.length,1);assert.equal(weapon.children[0].children.length,0);
 console.log('PASS: quality material cache reuses variants, restores original and never mutates source material');

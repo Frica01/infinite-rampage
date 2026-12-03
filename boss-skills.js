@@ -44,10 +44,9 @@ function drawBossDuel(ctx,P,state){
  return count;
 }
 /* Telegraphs are simulation-time events, owned by each living fixed boss. */
-function bossLanes(){return typeof battleLanes!=='undefined'?battleLanes:[-1,0,1]}
+function bossLanes(){return typeof battleLanes!=='undefined'?battleLanes:[-1,0,1,2]}
 function bossCastLanes(e,tier,x){
  const all=bossLanes(),last=all.at(-1),lane=Math.max(-1,Math.min(last,Math.round(x))),ice=e.variant===1;
- if(all.length===3){let lanes=ice?[lane===-1?0:-1,lane===1?0:1]:[lane];if(ice&&lanes.includes(lane))lanes=all.filter(l=>l!==lane);if(tier>=3||e.worldBoss||e.theme==='keyboard'||e.theme==='ai')lanes=[lane,lane===1?0:lane+1];if(e.theme==='ball')lanes=[-1,1];if(['chicken','office','cat'].includes(e.theme))lanes=tier>=3?[lane,lane===1?0:lane+1]:[lane];return {lane,ice,lanes}}
  const pair=[lane,lane===last?lane-1:lane+1];
  let lanes=ice?all.filter(l=>l!==lane).sort((a,b)=>Math.abs(b-lane)-Math.abs(a-lane)).slice(0,2):[lane];
  if(tier>=3||e.worldBoss||e.theme==='keyboard'||e.theme==='ai')lanes=pair;
@@ -66,16 +65,28 @@ function raidCastProfile(e,tier,x){
  if(tier===3)return follow?{lanes:triple,name:'裂界追击',color:'#ef9bff',total:1.8,raidFollow:true}:{lanes:pair,name:'裂界连震 · 第一击',color:'#ffb17c',total:1.6,raidFollow:false};
  return follow?{lanes:pair,name:'终焉连击 · 第二击',color:'#ef9bff',total:1.7,raidFollow:true}:{lanes:triple,name:'终焉封锁 · 第一击',color:'#ff756b',total:1.9,raidFollow:false};
 }
+// Late campaign: two independently telegraphed attacks, never require flash to escape.
+function campaignCastProfile(a,e,tier){
+ if(a.mode!=='campaign'||a.campaignStage<4||!e.fixed||e.hiddenBoss)return null;
+ const late=a.campaignStage>=6,combo=tier>=(late?2:3);
+ const all=bossLanes(),lane=all.reduce((best,l)=>Math.abs(l-a.x)<Math.abs(best-a.x)?l:best,all[0]);
+ const safe=lane===all.at(-1)?lane-1:lane+1;
+ const opposite=all.filter(l=>l!==lane&&l!==safe).sort((x,y)=>Math.abs(y-lane)-Math.abs(x-lane))[0];
+ const follow=combo&&!!e.campaignFollow;
+ const lanes=follow&&late?all.filter(l=>l!==safe):[lane,opposite];
+ return {lanes,total:follow?1.7:1.55,combo,follow,safe,power:late?1.23:1.12};
+}
 function updateBossSkills(state,dt){
  for(const e of state.enemies){if(!e.fixed||e.dead||e.z>.520001)continue;
   const ratio=e.hp/e.max, next=ratio<=.1?4:ratio<=.4?3:ratio<=.7?2:1;
   if(next>(e.combatPhase||1)){e.combatPhase=next;if(recordBossDuel(state,e,next))sound(next===2?'bossPhase':next===3?'bossRage':'bossFinal',e.lane,e.z);announce(['','', '首领 · 召唤援军','首领 · 狂暴领域','首领 · 终极攻势'][next]);if(next===2){for(const l of bossLanes().slice(0,3))enemy(false,0,l,Math.min(1.1,e.z+.22));}}
   const tier=e.combatPhase||1;
-  if(e.cast){e.cast.left-=dt;if(e.cast.left<=0){const c=e.cast;const hit=c.lanes.some(l=>Math.abs(state.x-l)<.47);themedImpact(e,c,state,hit);if(hit){hurtArmy(state,state.maxHp*c.power*(1-state.armor)*(1+.08*(state.vulnerability||0)));burst(state.x,.05,c.color,15);sound('hurt')}else if(typeof bossWindow==='function'){bossWindow(state,e,e.raid?3.5:2.5);if(typeof heroCounter==='function')heroCounter(state);announce(e.raid?'闪避成功 · 世界首领虚弱 3.5秒':'闪避成功 · 首领虚弱 2.5秒')}e.impact={...c,left:.3};e.cast=null;e.skillTimer=Math.min(e.stage===2?2.8:4.2,[4.2,3.5,2.8,2.1][tier-1]);if(e.raid){e.raidFollow=tier>=3&&!c.raidFollow;e.skillTimer=e.raidFollow?.45:e.skillTimer;}}}
+  if(e.cast){e.cast.left-=dt;if(e.cast.left<=0){const c=e.cast;const hit=c.lanes.some(l=>Math.abs(state.x-l)<.47);if(!c.campaignFollow)themedImpact(e,c,state,hit);if(hit){if(c.campaignCombo)e.exposedUntil=0;hurtArmy(state,state.maxHp*c.power*(1-state.armor)*(1+.08*(state.vulnerability||0)));burst(state.x,.05,c.color,15);sound('hurt')}else if(typeof bossWindow==='function'){const window=e.raid?3.5:c.campaignCombo&&!c.campaignFollow?.8:2.5;bossWindow(state,e,window);if(typeof heroCounter==='function')heroCounter(state);announce(c.campaignCombo&&!c.campaignFollow?'闪避成功 · 注意下一击':e.raid?'闪避成功 · 世界首领虚弱 3.5秒':'闪避成功 · 首领虚弱 2.5秒')}e.impact={...c,left:.3};e.cast=null;e.skillTimer=Math.min(e.stage===2?2.8:4.2,[4.2,3.5,2.8,2.1][tier-1]);if(e.raid){e.raidFollow=tier>=3&&!c.raidFollow;e.skillTimer=e.raidFollow?.45:e.skillTimer;}if(c.campaignCombo){e.campaignFollow=!c.campaignFollow;e.skillTimer=e.campaignFollow?.65:e.skillTimer;}}}
   else{e.skillTimer=(e.skillTimer??(e.siegeGuard?1.2:2.5))-dt;if(e.skillTimer<=0){const {lane,ice,lanes:baseLanes}=bossCastLanes(e,tier,state.x);let lanes=baseLanes;
  if(bossLanes().length===4&&!e.worldBoss&&tier>=2&&baseLanes.length===2&&Math.random()<.35){const options=bossLanes().filter(l=>l!==lane&&Math.abs(l-lane)===1);if(options.length)lanes=[lane,options[Math.floor(Math.random()*options.length)]]}
  const raid=e.raid&&bossLanes().length===4?raidCastProfile(e,tier,state.x):null;if(raid)lanes=raid.lanes;
- const occupied=new Set(state.enemies.filter(o=>o!==e&&o.fixed&&!o.dead&&o.cast).flatMap(o=>o.cast.lanes)); if(new Set([...occupied,...lanes]).size>=bossLanes().length){e.skillTimer=.25;continue;} e.cast=themedCast(e,{lane:ice?99:lane,lanes,left:lanes.length===3?1.8:ice?1.5:1.25,total:lanes.length===3?1.8:ice?1.5:1.25,color:ice?'#75dcff':'#ff704e',name:e.worldBoss?'世界震荡':tier===4?'终极冲击':ice?'冰晶封锁':'深渊烈焰',power:(e.worldBoss?.32:ice?.18:.25)*[1,1.1,1.2,1.35][tier-1]*Math.min(3,1+Math.floor(e.bossAge/15)*.25)},state);if(raid){Object.assign(e.cast,raid,{left:raid.total,power:e.cast.power*(raid.raidFollow?.6:1)});}}}
+ const trial=campaignCastProfile(state,e,tier);if(trial)lanes=trial.lanes;
+ const occupied=new Set(state.enemies.filter(o=>o!==e&&o.fixed&&!o.dead&&o.cast).flatMap(o=>o.cast.lanes)); if(new Set([...occupied,...lanes]).size>=bossLanes().length){e.skillTimer=.25;continue;} e.cast=themedCast(e,{lane:ice?99:lane,lanes,left:lanes.length===3?1.8:ice?1.5:1.25,total:lanes.length===3?1.8:ice?1.5:1.25,color:ice?'#75dcff':'#ff704e',name:e.worldBoss?'世界震荡':tier===4?'终极冲击':ice?'冰晶封锁':'深渊烈焰',power:(e.worldBoss?.32:ice?.18:.25)*[1,1.1,1.2,1.35][tier-1]*Math.min(3,1+Math.floor(e.bossAge/15)*.25)},state);if(raid){Object.assign(e.cast,raid,{left:raid.total,power:e.cast.power*(raid.raidFollow?.6:1)});}if(trial){Object.assign(e.cast,{left:trial.total,total:trial.total,power:e.cast.power*trial.power*(trial.follow?.82:1),campaignCombo:trial.combo,campaignFollow:trial.follow,name:e.cast.name+(trial.combo?(trial.follow?' · 第二击':' · 第一击'):'')});}}}
   if(e.impact){e.impact.left-=dt;if(e.impact.left<=0)e.impact=null}
  }
 }

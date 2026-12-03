@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const src=['visuals.js','boss-skills.js','game.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
-for(const four of [false,true]){
+{const four=true;
  const els={},el=()=>({style:{},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}});
- const c=vm.createContext({__rampageFourLanes:four,document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console});
+ const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console});
  vm.runInContext(src,c);const run=x=>vm.runInContext(x,c);
  run('start("endless");s.t=10;s.wave=3;s.hp=s.maxHp*.5;s.enemies=[];var picks=[];for(let i=0;i<6;i++){const d=chooseFieldEvent(s,0);picks.push(d.id);eventRun(s).last=d.id}');
  if(four)assert.equal(run('new Set(picks).size'),6);
@@ -18,4 +18,4 @@ for(const four of [false,true]){
   for(let i=4;i<=20;i+=4)assert(run('s.gateRows='+i+';var ids=evolutionGateIds(s);ids.length===4&&ids.every(id=>Number.isInteger(id)&&buffs[id])'));
  }else assert(run('e.lane===-1&&!s.blinkEffects'));
 }
-console.log('PASS: four-lane shuffled event variety, genuine teleport with warning, one-use, occupied destination cancellation, no HP change, overlay and three-lane isolation');
+console.log('PASS: four-lane shuffled event variety, genuine teleport with warning, one-use, occupied destination cancellation, no HP change, overlay');

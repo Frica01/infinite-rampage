@@ -22,7 +22,7 @@ const T={Color,Object3D:Obj,BoxGeometry:Geo,BufferGeometry:Geo,BufferAttribute:A
 let rngCalls=0;const math=Object.create(Math);math.random=()=>{rngCalls++;throw Error('visual consumed gameplay RNG')};
 const fakeCtx=new Proxy({createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}}},{get(o,k){return o[k]??(()=>{})}});
 const doc={createElement:()=>({getContext:()=>fakeCtx})};
-const ctx=vm.createContext({T,Math:math,document:doc,chamferedFacade,facadeTint,laneWidth:2.15,worldLaneCount:()=>3,worldLaneCenter:()=>0,roadsideCenter:(side,x,b)=>side*Math.max(x,4.2+(side>0?-b.min.x:b.max.x)),weatherProfiles,weatherCapacity,weatherBudget,sampleWeather});
+const ctx=vm.createContext({T,Math:math,document:doc,chamferedFacade,facadeTint,laneWidth:2.15,worldLaneCount:()=>4,worldLaneCenter:()=>.5,roadsideCenter:(side,x,b)=>side*Math.max(x,4.2+(side>0?-b.min.x:b.max.x)),weatherProfiles,weatherCapacity,weatherBudget,sampleWeather});
 vm.runInContext(fs.readFileSync('battle-world.mjs','utf8').replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.createBattleWorld=createBattleWorld;this.battleAtmosphere=battleAtmosphere;this.roadTextureOffset=roadTextureOffset;',ctx);
 const scene=new Obj(),assets={staticModel:()=>new Obj()},world=ctx.createBattleWorld(scene,assets,t=>t*2.4);
 const groups=scene.children.filter(o=>o.constructor===Obj&&o.children.length>0),outskirts=groups.find(o=>o.children.length===2);assert(outskirts);const [city,windows]=outskirts.children;assert(city.count>0&&windows.count>0);
@@ -34,7 +34,7 @@ for(let index=0;index<4;index++){
  if(index)assert.equal(scene.children.length,previousChildren);previousChildren=scene.children.length;
  const frozen=world.update(index,8,'low',{active:true,locked:true});assert.equal(frozen.weatherCount,0);assert.equal(frozen.visibleProps,16);assert.equal(frozen.accentCount,72);
 }
-assert.equal(rngCalls,0);assert.equal(ctx.roadTextureOffset(150),21);
+assert.equal(rngCalls,0);assert(Math.abs(ctx.roadTextureOffset(150)-21)<1e-9);
 console.log('PASS: actual world construction/update (CPU mock), four palettes, city batches only on urban maps, 32/16 props, no leaked scene children, roadside clearance and boss weather suppression');
 const a=ctx.battleAtmosphere(0,0),b=ctx.battleAtmosphere(0,32),c=ctx.battleAtmosphere(0,32.1);assert(b.fog.r<a.fog.r&&Math.abs(c.fog.r-b.fog.r)<.005);assert.equal(ctx.battleAtmosphere(1,64).twilight,0);
 console.log('PASS: 64-second atmosphere cycle continuous, road texture period unchanged, no gameplay RNG');

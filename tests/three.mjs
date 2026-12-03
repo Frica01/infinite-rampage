@@ -19,21 +19,22 @@ test('战斗坐标、画布投影与三维透视使用同一个相机', () => {
   assert(Math.abs(near.x - (position.x + 1) * 640) < 1e-9)
   assert(Math.abs(near.y - (1 - position.y) * 360) < 1e-9)
   assert(near.x > far.x && near.y > far.y && near.k > far.k)
-  assert.equal(battle.project(0, 0.06).x, 640)
+  battle.update({team:1,x:.5,enemies:[]},0,1280,720)
+  assert(Math.abs(battle.project(.5,.06).x-640)<1e-8)
 })
 
 test('换道平滑跟随，重新开局清除上局的镜头偏移', () => {
   assert.equal(typeof view.createBattleView, 'function')
   const battle = view.createBattleView()
-  const state = { team: 1, x: 0, enemies: [] }
+  const state = { team: 1, x: .5, enemies: [] }
   battle.update(state, 0, 1280, 720)
   state.x = 1
   const { dt } = battle.update(state, 1 / 60, 1280, 720)
   assert(dt > 0)
   assert(battle.camera.position.x > 0 && battle.camera.position.x < 1)
-  battle.update({ team: 1, x: 0, enemies: [] }, 0, 720, 1280)
+  battle.update({ team: 1, x: .5, enemies: [] }, 0, 720, 1280)
   assert.equal(battle.camera.position.x, 0)
-  assert.equal(battle.project(0, 0.06).x, 360)
+  assert(Math.abs(battle.project(.5, 0.06).x-360)<1e-8)
 })
 
 test('单次换道时主角在画面上连续向目标移动', () => {
@@ -48,13 +49,13 @@ test('单次换道时主角在画面上连续向目标移动', () => {
     assert(x >= previous - .01, `第 ${frame} 帧主角回滑了 ${(previous - x).toFixed(2)} 像素`)
     previous = x
   }
-  assert(previous > 700)
+  assert(previous > battle.project(0,.045,.8).x + 20)
 })
 
 test('旋转后的路边资产包围盒保留可通行道路', () => {
   assert.equal(typeof view.roadsideCenter, 'function')
-  assert.equal(view.roadsideCenter(-1, 4.9, { min: { x: -3 }, max: { x: 6 } }), -10.2)
-  assert.equal(view.roadsideCenter(1, 4.9, { min: { x: -3 }, max: { x: 6 } }), 7.2)
+  assert.equal(view.roadsideCenter(-1, 4.9, { min: { x: -3 }, max: { x: 6 } }), -11.275)
+  assert.equal(view.roadsideCenter(1, 4.9, { min: { x: -3 }, max: { x: 6 } }), 8.275)
   assert.equal(view.roadsideCenter(1, 8, { min: { x: -1 }, max: { x: 1 } }), 8)
 })
 
@@ -81,15 +82,16 @@ test('怪物靠近时面向玩家，道路纹理和路标同向滚动', async ()
     assert(front.z > .8 && front.dot(targetDirection) > .99)
   }
   const world = await import('../battle-world.mjs')
-  assert.equal(world.roadTextureOffset(150), 21)
+  assert(Math.abs(world.roadTextureOffset(150)-21)<1e-9)
 })
 
 test('常驻路标只占用车道分隔线，滚动接缝连续', async () => {
   const world = await import('../battle-world.mjs')
   const laneDashes = world.buildRoadMarkings()
   assert(Array.isArray(laneDashes), '常驻路标应只包含车道虚线')
-  assert.deepEqual([...new Set(laneDashes.map(([x]) => x))], [-1.075, 1.075])
-  const firstLine = laneDashes.filter(([x]) => x === -1.075)
+  assert.deepEqual([...new Set(laneDashes.map(([x]) => x))], [-2.15,0,2.15])
+  const firstLine = laneDashes.filter(([x]) => x === -2.15)
   assert.equal(firstLine[0][2] - firstLine[1][2], 3)
-  assert(firstLine.some(([, , z]) => z === firstLine[0][2] - 126))
+  const span=world.roadSpan();assert.equal(span.far,-1.65*48);assert(firstLine.every(([, , z])=>z-.575>=span.far&&z+3+.575<=span.near));
+  assert(firstLine.length>=40); // enough short-period tiles to cover the full visible road
 })

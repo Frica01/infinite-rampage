@@ -58,10 +58,27 @@ try{
    await page.evaluate(role=>{selected=role;document.getElementById('world').value=String(role);start('endless');s.heroEpic=true;s.heroEpicAt=s.t;s.spawn=s.gate=s.lootTimer=s.nestTimer=999;for(let i=0;i<12;i++)enemy(false,i%11,i%3-1,.42+(i%4)*.17)},role)
    await page.waitForFunction(()=>s.t>1&&window.__battleRenderStats?.animated>0,undefined,{timeout:20000});await page.evaluate(()=>{s.hp=s.maxHp*.25;s.lane=s.x=-1});await page.waitForFunction(()=>{const e=document.getElementById('heroHealth'),r=e.getBoundingClientRect();return !e.hidden&&e.getAttribute('aria-valuenow')==='25'&&r.x>=0&&r.x+r.width<=innerWidth&&r.y>=0&&r.y+r.height<=innerHeight},undefined,{timeout:10000});await page.screenshot({path:resolve(out,`${width}-role${role}.png`)});const stats=await page.evaluate(()=>window.__battleRenderStats);assert.equal(stats.engine,'three-webgl2');assert(stats.worldAccents>0&&stats.calls>0&&stats.glbFailed===0);assert(stats.scale>=(width===390?1.275:.85)-1e-6&&stats.bufferWidth*stats.bufferHeight<=3110400)
   }
+  // Actual production GLB mounts and five quality silhouettes, controlled visual states.
+  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.nestTimer=s.lootTimer=999;s.timers.fill(999);s.enemies=[];s.t=2;s.lane=s.x=0;phase='pause';draw(0)});
+  const weapons=[];for(let index=0;index<9;index++){
+   const data=await page.evaluate(index=>{s.weapon=index;s.quality=4;s.weaponLevel=9;draw(0);return window.__battleRenderStats.heroEquipment},index);
+   assert(data&&data.index===index&&data.quality===4&&data.rank===3&&data.parts===12&&data.extent<=.681&&Math.abs(data.yaw-Math.PI-25*Math.PI/180)<.08,JSON.stringify(data));weapons.push(data);
+   if(width===390)await page.screenshot({path:resolve(out,'weapon-'+index+'-mythic.png')});
+  }
+  for(let q=0;q<5;q++){
+   const data=await page.evaluate(q=>{s.weapon=1;s.quality=q;s.weaponLevel=q*3;draw(0);return window.__battleRenderStats.heroEquipment},q);
+   assert(data&&data.quality===q&&data.parts===[0,3,6,10,12][q],JSON.stringify(data));
+   await page.screenshot({path:resolve(out,width+'-bow-quality-'+q+'.png')});
+  }
+  results.push({width,height,mode:'weapon evolution actual models',weapons});
+  // Real ordinary-wave spawn at the far end, not a manually positioned close-up.
+  const born=await page.evaluate(()=>{start('endless');s.timers.fill(999);s.gate=s.lootTimer=s.nestTimer=999;update(.001);const e=s.enemies.find(e=>!e.boss);if(!e)throw Error('missing wave spawn');phase='pause';draw(0);const p=renderer.project(e.lane,e.z,.03),far=renderer.project(e.lane,1.65,.03),near=renderer.project(e.lane,.04,.03);return {z:e.z,y:p.y,farY:far.y,nearY:near.y,visible:p.visible}});
+  assert(born.z>=1.17&&born.z<=1.65&&born.visible&&Math.abs(born.y-born.farY)<Math.abs(born.nearY-born.farY)*.25,JSON.stringify(born));
+  await page.screenshot({path:resolve(out,width+'-far-spawn.png')});
   // First visible frame, not a late close-up: verify actual WebGL output before any rise animation.
   const early=await page.evaluate(()=>{
     start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=1;s.lane=s.x=0;
-    const row={z:.42,ids:[9,0,1],born:s.t,reveal:0};s.gates=[row];phase='pause';draw(0);
+    const row={z:.42,ids:[9,0,1,3],born:s.t,reveal:0};s.gates=[row];phase='pause';draw(0);
     const count=window.__battleRenderStats.gateCount,gl=document.getElementById('scene3d').getContext('webgl2'),P=renderer.project;
     const a=P(0,row.z,1.8),b=P(0,row.z,.2),sx=gl.drawingBufferWidth/innerWidth,sy=gl.drawingBufferHeight/innerHeight;
     const x=Math.max(0,Math.floor((a.x-5)*sx)),y=Math.max(0,Math.floor((innerHeight-Math.max(a.y,b.y))*sy)),w=Math.min(gl.drawingBufferWidth-x,Math.max(1,Math.floor(10*sx))),h=Math.min(gl.drawingBufferHeight-y,Math.max(1,Math.floor(Math.abs(a.y-b.y)*sy)));
@@ -73,10 +90,10 @@ try{
     let changed=0;for(let i=0;i<withGate.length;i+=4)if(Math.abs(withGate[i]-without[i])+Math.abs(withGate[i+1]-without[i+1])+Math.abs(withGate[i+2]-without[i+2])>25)changed++;
     return {count,changed,total:w*h};
   });
-  assert(early.count===3&&early.total>0&&early.changed>early.total*.15,'First-frame 3D gate not visible '+JSON.stringify(early));
+  assert(early.count===4&&early.total>0&&early.changed>early.total*.15,'First-frame 3D gate not visible '+JSON.stringify(early));
   await page.screenshot({path:resolve(out,width+'-energy-first-frame.png')});
   // Freeze simulation only for reproducible visual evidence; cross via real update().
-  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;s.gates=[{z:.18,ids:[9,0,[...rareEvolutionGates.keys()][0]],born:0,reveal:1}];phase='pause';draw(0)})
+  await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;s.gates=[{z:.18,ids:[9,0,[...rareEvolutionGates.keys()][0],1],born:0,reveal:1}];phase='pause';draw(0)})
   // Pixel-level check of the actual foreground gate, not merely instance counts.
   const veilPixels=await page.evaluate(()=>{
     // Render and sample in the same browser task; avoid reading a previous canvas frame.
@@ -94,7 +111,7 @@ try{
   // Raw Canvas readback can disagree with compositor output. Require actual isolated foreground pixels.
   const foreground=await foregroundEvidence(page,width+'-near-gates');
   results.push({width,height,mode:'near gate diagnostic',veilPixels,foreground});
-  assert(foreground.drawn===3&&!foreground.contextLost&&foreground.changed.every(x=>x>.15),'Visible gate compositor pixels missing '+JSON.stringify({veilPixels,foreground}));
+  assert(foreground.drawn===4&&!foreground.contextLost&&foreground.changed.every(x=>x>.15),'Visible gate compositor pixels missing '+JSON.stringify({veilPixels,foreground}));
   // Near 3D geometry must independently contribute pixels, not just the foreground overlay.
   const near3d=await page.evaluate(()=>{
     const row=s.gates[0],gl=document.getElementById('scene3d').getContext('webgl2'),a=renderer.project(0,row.z,1.8),b=renderer.project(0,row.z,.2),sx=gl.drawingBufferWidth/innerWidth,sy=gl.drawingBufferHeight/innerHeight;
@@ -110,7 +127,7 @@ try{
   assert(await page.evaluate(()=>window.__battleRenderStats.gateShardCount>0&&!window.__battleRenderStats.bloom))
   // Dense mixed-sized lineup immediately behind a choice row, frozen for reproducible evidence.
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;
-    s.gates=[{z:.22,ids:[9,0,[...rareEvolutionGates.keys()][0]],born:0,reveal:1}];
+    s.gates=[{z:.22,ids:[9,0,[...rareEvolutionGates.keys()][0],1],born:0,reveal:1}];
     for(const [kind,lane,z] of [[2,-1,.17],[9,1,.17],[0,0,.32],[4,-1,.37],[1,1,.37],[10,0,.55],[3,1,.67]]){enemy(false,kind,lane,z);const e=s.enemies.at(-1);e.elite=false;e.hp=e.max}
     s.enemies.find(e=>e.kind===4).small=true;phase='pause';draw(0)})
   await page.screenshot({path:resolve(out,width+'-monster-lineup.png')})
@@ -145,7 +162,7 @@ try{
   await page.screenshot({path:resolve(out,`${width}-stress.png`)})
   results.push({width,height,gpu,software:/swiftshader|llvmpipe|software/i.test(gpu),...samples});await page.close()
  }
- // Four-lane opt-in acceptance on the real production renderer, isolated from three-lane tests.
+ // Four-lane outermost-edge acceptance on the real production renderer.
  for(const [width,height] of [[390,844],[1280,720]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
