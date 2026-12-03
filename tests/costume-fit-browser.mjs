@@ -50,7 +50,7 @@ export async function costumeFitEvidence(browser,port,out,engine){
        else assert.equal(f.fit.originalAccents,false);
       }
       assert(frames[2].bullets>0,'no actual hero projectile');rows.push({role,id,w,frames});
-      if(width===844||w===(role*6+id-1)%9)await shot(prefix+'-w'+w+'-fire');
+      if(width===844||w===(role*6+id-1)%9||frames.some(f=>(f.fit?.coreOverlap??0)>0))await shot(prefix+'-w'+w+'-fire');
      }
      await page.evaluate(()=>{menu()});
     }
