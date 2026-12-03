@@ -8,6 +8,7 @@ import {chromium} from 'playwright-core'
 import {rebirthColorEvidence} from './rebirth-color-browser.mjs'
 import {rebirthAuraEvidence} from './rebirth-aura-browser.mjs'
 import {rebirthHeroEvidence} from './rebirth-hero-browser.mjs'
+import {lobbyFeedbackEvidence} from './lobby-feedback-browser.mjs'
 const root=resolve('dist'),out=resolve('tests/v246-ui-evidence')
 await mkdir(out,{recursive:true})
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary','.svg':'image/svg+xml'}
@@ -28,14 +29,15 @@ try{
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('#characters img')).every(i=>i.complete&&i.naturalWidth>0))
   const fit=async sel=>{const r=await page.locator(sel).evaluate(e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,scroll:e.scrollWidth,client:e.clientWidth}});assert(r.x>=-1&&r.x+r.w<=width+1&&r.y>=-1&&r.y+r.h<=height+1,sel+' '+JSON.stringify(r));assert(r.scroll<=r.client+2,sel+' horizontal overflow '+JSON.stringify(r));return r}
   if(width===390){
+    await page.locator('#lobbyTab-settings').click();
     for(const [preset,scale] of [['low',.75],['medium',1.5],['high',2]]){
       await page.locator('#qualitySetting').selectOption(preset);
       assert.equal(await page.locator('#game').evaluate(e=>e.width),Math.floor(width*scale));
     }
     await page.locator('#qualitySetting').selectOption('medium');
   }
-  await fit('#menu');await page.screenshot({path:resolve(out,width+'-lobby.png')})
-  await page.locator('#characters button').nth(3).click();assert.equal(await page.locator('#heroName').textContent(),'机甲战士')
+  await page.locator('#lobbyTab-battle').click();await fit('#menu');await page.screenshot({path:resolve(out,width+'-lobby.png')})
+  await page.locator('#lobbyTab-hero').click();await page.locator('#characters button').nth(3).click();assert.equal(await page.locator('#heroName').textContent(),'机甲战士');await page.locator('#lobbyTab-battle').click()
   await page.locator('#endless').click();await page.waitForFunction(()=>phase==='play'&&s.t>.1)
   await page.evaluate(()=>{s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.buildPoints=[4,2,3,0,0,0];s.fusionMask=8;refreshTacticalStrip(s)})
   const compact=await fit('.combatHud');assert(compact.h<=52,'collapsed HUD too tall: '+compact.h)
@@ -77,7 +79,7 @@ try{
   await page.locator('#retry').click();await page.evaluate(()=>finish(true));await fit('#overlay');assert(await page.locator('#overlay').evaluate(e=>e.classList.contains('panelVictory')))
   assert(await page.locator('#reportTrainPanel').isHidden());assert.equal(await page.locator('#reportMore').evaluate(e=>e.open),false);
   await page.screenshot({path:resolve(out,width+'-victory.png')})
-  await page.locator('#home').click();await page.locator('#codexOpen').click();await fit('#codexPanel');
+  await page.locator('#home').click();await page.locator('#lobbyTab-collection').click();await page.locator('#codexOpen').click();await fit('#codexPanel');
   assert.equal(await page.locator('.codexTab').count(),7);assert.equal(await page.locator('.codexSection:not([hidden]) .codexCard').count(),6);assert.equal(await page.locator('.codexSection:not([hidden]) .codexGlyph').count(),6);
   assert.match(await page.locator('.codexSection:not([hidden])').textContent(),/极限火力.*2点.*4点/s);await page.screenshot({path:resolve(out,width+'-glory-codex-routes.png')});
   await page.locator('.codexTab').nth(1).click();assert.equal(await page.locator('.codexSection:not([hidden]) .codexCard').count(),4);assert.equal(await page.locator('.codexSection:not([hidden]) .codexIngredient').count(),8);assert.match(await page.locator('.codexSection:not([hidden])').textContent(),/任一4点、另一至少2点/);await fit('#codexPanel');await page.screenshot({path:resolve(out,width+'-glory-codex-fusion.png')});
@@ -141,7 +143,7 @@ try{
     assert(panel.x>=-1&&panel.x+panel.w<=845&&panel.y>=-1&&panel.y+panel.h<=391&&panel.scroll<=panel.client+2&&panel.top===0,JSON.stringify(panel));
     assert.equal(await page.locator('#reportMore').evaluate(e=>e.open),false);await page.screenshot({path:resolve(out,'844-landscape-result.png')});
     await page.locator('#retry').click();assert.equal(await page.evaluate(()=>phase),'play');
-    await page.evaluate(()=>{toggle();menu()});await page.locator('#codexOpen').click();await page.locator('.codexTab').nth(1).click();const codeFit=await page.locator('#codexPanel').evaluate(e=>{const b=e.getBoundingClientRect();return b.x>=0&&b.y>=0&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1&&e.scrollWidth<=e.clientWidth+2});assert(codeFit);await page.screenshot({path:resolve(out,'844-landscape-glory-codex.png')});await page.locator('#codexClose').click();
+    await page.evaluate(()=>{toggle();menu()});await page.locator('#lobbyTab-collection').click();await page.locator('#codexOpen').click();await page.locator('.codexTab').nth(1).click();const codeFit=await page.locator('#codexPanel').evaluate(e=>{const b=e.getBoundingClientRect();return b.x>=0&&b.y>=0&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1&&e.scrollWidth<=e.clientWidth+2});assert(codeFit);await page.screenshot({path:resolve(out,'844-landscape-glory-codex.png')});await page.locator('#codexClose').click();
     const native=await page.locator('#qualitySetting').evaluate(e=>{const key=new KeyboardEvent('keydown',{key:'ArrowLeft',cancelable:true,bubbles:true});e.dispatchEvent(key);return !key.defaultPrevented});
     assert(native);results.push({width:844,height:390,mode:'Canvas landscape result/retry',errors:[]});
   }
@@ -248,7 +250,7 @@ try{
   await page.waitForFunction(()=>typeof start==='function'&&window.__battleRenderStats?.engine==='Canvas');
   assert.equal(await page.locator('#blinkLeft,#blinkRight').count(),0);
   assert.match(await page.locator('#trainingHint').textContent(),/400\/100/);
-  await page.locator('#menu .volumePanel summary').click();
+  await page.locator('#lobbyTab-settings').click();await page.locator('#menu .volumePanel summary').click();
   await page.waitForFunction(()=>window.__qaAudio.length===2&&window.__qaAudio.every(a=>a.context.state==='running'&&a.gains.length>0));
   const set=async(id,value)=>{await page.locator('#'+id).evaluate((e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}))},value)};
   await set('audioMasterLobby',60);await set('audioMusicLobby',50);await set('audioSfxLobby',80);
@@ -259,7 +261,7 @@ try{
   await checkSilent('master zero');
   assert.equal(await page.locator('#audioMasterPause').inputValue(),'0');
   await set('audioMasterLobby',60);
-  await page.locator('#campaignStage').selectOption('7');
+  await page.locator('#lobbyTab-battle').click();await page.locator('#campaignStage').selectOption('7');
   await page.locator('#campaign').click();
   await page.waitForFunction(()=>phase==='play'&&s.campaignStage===7);
   await page.evaluate(()=>{s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.enemies=[]});
@@ -291,6 +293,7 @@ try{
  results.push(...await rebirthColorEvidence(browser,server.address().port,out,'Canvas'))
  results.push(...await rebirthAuraEvidence(browser,server.address().port,out,'Canvas'))
  results.push(...await rebirthHeroEvidence(browser,server.address().port,out,'Canvas'))
+ results.push(...await lobbyFeedbackEvidence(browser,server.address().port,out,'Canvas'))
  console.log('PASS: RELEASE CHECK native Chromium WebAudio, volume synchronization/persistence and stage 8 defeat-upgrade-retry on both orientations');
  console.log('PASS: production browser, 3 full viewport checks plus landscape result/retry, six UI screens, real portraits, no page errors or horizontal overflow')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

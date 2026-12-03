@@ -8,6 +8,7 @@ import {chromium} from 'playwright-core'
 import {rebirthColorEvidence} from './rebirth-color-browser.mjs'
 import {rebirthAuraEvidence} from './rebirth-aura-browser.mjs'
 import {rebirthHeroEvidence} from './rebirth-hero-browser.mjs'
+import {lobbyFeedbackEvidence} from './lobby-feedback-browser.mjs'
 const root=resolve('dist'),out=resolve('tests/v251-webgl-evidence')
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary'}
 await mkdir(out,{recursive:true})
@@ -50,7 +51,7 @@ try{
   const gpu=await page.evaluate(()=>{const gl=document.getElementById('scene3d').getContext('webgl2'),e=gl.getExtension('WEBGL_debug_renderer_info');return e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):null})
   assert(gpu,'Unable to identify GPU');if(process.env.ALLOW_SOFTWARE_WEBGL!=='1')assert(!/swiftshader|llvmpipe|software/i.test(gpu),'Hardware WebGL required: '+gpu)
   if(width===390){
-   await page.locator('#qualitySetting').selectOption('high');
+   await page.locator('#lobbyTab-settings').click();await page.locator('#qualitySetting').selectOption('high');
    await page.waitForFunction(()=>window.__battleRenderStats?.scale>=1.8&&!window.__battleRenderStats?.bloom,undefined,{timeout:20000});
    const sharp=await page.evaluate(()=>({stats:window.__battleRenderStats,w:document.getElementById('scene3d').width,h:document.getElementById('scene3d').height}));
    assert(sharp.w>=width*1.8&&sharp.h>=height*1.8&&sharp.w*sharp.h<=4147200);
@@ -266,5 +267,6 @@ try{
  results.push(...await rebirthColorEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await rebirthAuraEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await rebirthHeroEvidence(browser,server.address().port,out,'three-webgl2'))
+ results.push(...await lobbyFeedbackEvidence(browser,server.address().port,out,'three-webgl2'))
  console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release; software results do not certify hardware')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

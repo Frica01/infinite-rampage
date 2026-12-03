@@ -40,11 +40,31 @@ function settleHeroWardrobe(a,win){
 function selectHeroOutfit(value){
  const n=Number(value),entries=wardrobeCollection(),e=entries[selected];
  if(phase!=='menu'||!Number.isInteger(n)||n<0||n>wardrobeRank(e.score))return false;
- if(n===e.outfit)return true;
+ if(n===e.outfit){refreshWardrobeLobby();return true}
  e.outfit=n;const previous=best.heroWardrobe;best.heroWardrobe=entries;
  try{localStorage.setItem('rampage-v01',JSON.stringify(best))}catch{if(previous===undefined)delete best.heroWardrobe;else best.heroWardrobe=previous;refreshWardrobeLobby();return false}
  refreshWardrobeLobby();return true;
 }
+const lobbySections=['battle','hero','collection','settings'];
+let lobbySection='battle';
+function showLobbySection(key){
+ if(!lobbySections.includes(key)||phase!=='menu')return false;
+ lobbySection=key;
+ for(const name of lobbySections){$('lobbyPage-'+name).hidden=name!==key;const b=$('lobbyTab-'+name);b.classList.toggle('active',name===key);b.setAttribute?.('aria-pressed',String(name===key))}
+ $('lobbyContent').scrollTop=0;
+ if(key==='hero')refreshWardrobeLobby();
+ return true;
+}
+for(const name of lobbySections)$('lobbyTab-'+name).onclick=()=>showLobbySection(name);
+$('lobbyHeroShortcut').onclick=()=>showLobbySection('hero');
+function previewHeroOutfit(tier){
+ if(phase!=='menu'||!Number.isInteger(tier)||tier<0||tier>2)return;
+ globalThis.rampageOutfitTier=tier;
+ const e=wardrobeEntry(selected),rank=wardrobeRank(e.score);
+ for(let i=0;i<3;i++)$('outfitPreview'+i).setAttribute?.('aria-pressed',String(i===tier));
+ $('outfitPreviewHint').textContent=wardrobeNames[selected][tier]+' · '+(tier>rank?'未解锁，仅预览；兼容画面显示名称与解锁状态':tier===e.outfit?'当前穿戴':'已解锁，可在下方选择穿戴');
+}
+for(let i=0;i<3;i++)$('outfitPreview'+i).onclick=()=>previewHeroOutfit(i);
 function refreshWardrobeLobby(){
  const e=wardrobeEntry(selected),rank=wardrobeRank(e.score),names=wardrobeNames[selected],select=$('heroOutfit'),all=wardrobeCollection();
  globalThis.rampageOutfitTier=e.outfit;
@@ -53,6 +73,12 @@ function refreshWardrobeLobby(){
  $('heroWardrobeMilestones').textContent=['首次通关','抵达第5波','终阶觉醒'].map((x,i)=>((e.flags&(1<<i))?'✓ ':'○ ')+x).join(' · ');
  if(select.options)for(let i=0;i<3;i++){select.options[i].disabled=i>rank;select.options[i].textContent=names[i]+(i>rank?'（未解锁）':'')}
  select.value=String(e.outfit);
+ $('heroMasteryValue').textContent=Math.min(e.score,8)+' / 8';
+ $('heroMasteryProgress').value=Math.min(e.score,8);
+ $('heroMasteryNext').textContent=rank===2?'全部战装已解锁':'距下一形态 '+((rank===0?3:8)-e.score)+' 点';
+ $('battleHeroSummary').textContent=roles[selected].name+' · '+names[e.outfit]+' · 熟练度 '+Math.min(e.score,8)+'/8';
+ for(let i=0;i<3;i++){$('outfitName'+i).textContent=names[i];$('outfitStatus'+i).textContent=i===e.outfit?'穿戴中':i>rank?'未解锁 · 可预览':'已收藏 · 可预览'}
+ previewHeroOutfit(e.outfit);
 }
 function heroEpicCount(role){const n=best.heroMastery?.[role];return Number.isSafeInteger(n)&&n>=0?Math.min(n,1e9):0}
 function settleHeroEpic(a){if(!a.heroEpic||a.heroEpicSettled)return;a.heroEpicSettled=true;best.heroMastery=roles.map((_,i)=>Math.min(1e9,heroEpicCount(i)+(i===a.role?1:0)))}
@@ -1029,10 +1055,10 @@ function updateSortieGuide(){if(!guideEnabled)return;const el=$('sortieGuide');c
 $('guideToggle').onclick=()=>setGuideEnabled(!guideEnabled);
 $('guideToggle').textContent='新手提示：'+(guideEnabled?'开':'关');
 function trainingStatus(){const level=best.training||0,coins=best.coins||0,cost=100+50*level;return {level,coins,cost,affordable:coins>=cost,bonus:level*5}}
-function refreshTraining(){const {level,coins,cost,affordable,bonus}=trainingStatus(),text=`永久攻击 +${bonus}%（Lv.${level}） · 战役2–8关实际 +${Math.round((trainingAttackMultiplier('campaign',1,level)-1)*100)}% · 金币 ${coins}/${cost} · `+(affordable?'可强化，下局立即生效。':`还差 ${cost-coins} 金币，继续作战即可积累。`);$('trainingHint').textContent=text;$('reportTrainHint').textContent='强化永久提高基础攻击；战役2–8关10级后边际增益递减。'+text;for(const id of ['train','reportTrain']){const b=$(id);b.disabled=!affordable;b.textContent=`强化攻击 ${level>=10?'（战役边际递减）':'+5%'} · ${cost} 金币`}}
+function refreshTraining(){const {level,coins,cost,affordable,bonus}=trainingStatus(),text=`永久攻击 +${bonus}%（Lv.${level}） · 战役2–8关实际 +${Math.round((trainingAttackMultiplier('campaign',1,level)-1)*100)}% · 金币 ${coins}/${cost} · `+(affordable?'可强化，下局立即生效。':`还差 ${cost-coins} 金币，继续作战即可积累。`);$('trainingLevel').textContent='Lv.'+level;$('trainingBonus').textContent='攻击 +'+bonus+'%';$('trainingCoins').textContent=coins+' 金币';$('trainingHint').textContent=text;$('reportTrainHint').textContent='强化永久提高基础攻击；战役2–8关10级后边际增益递减。'+text;for(const id of ['train','reportTrain']){const b=$(id);b.disabled=!affordable;b.textContent=`强化攻击 ${level>=10?'（战役边际递减）':'+5%'} · ${cost} 金币`}}
 function purchaseTraining(){if(phase!=='menu'&&phase!=='end')return false;const {cost,affordable,level}=trainingStatus();if(!affordable)return false;best.coins-=cost;best.training=level+1;try{localStorage.setItem('rampage-v01',JSON.stringify(best))}catch{}refreshTraining();refreshLobbyRecord();return true}
-function refreshLobbyRecord(){$('record').textContent=`无限纪录：${best.kills||0} 击杀 · ${best.level||1} 级 | 通关 ${best.wins||0} 次 | 金币 ${best.coins||0}`;}
-function menu(){$('heroHealth').hidden=true;setHudDetails(false);combatHaptics(false);$('bestiaryPanel').hidden=true;$('sortieGuide').hidden=true;cancelGesture();hideRoundReport();showRole();refreshExploration();$('achievementsPanel').hidden=true;const unlocked=campaignUnlocked();campaignOptions.forEach((option,i)=>{option.disabled=i>unlocked});$('campaignStage').value=String(unlocked);campaignHint();refreshTraining();phase='menu';s=null;refreshBlinkHUD(null);$('menu').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;refreshLobbyRecord();}
+function refreshLobbyRecord(){$('lobbyCoins').textContent=String(best.coins||0);$('record').textContent=`无限纪录：${best.kills||0} 击杀 · ${best.level||1} 级 | 通关 ${best.wins||0} 次 | 金币 ${best.coins||0}`;}
+function menu(){$('heroHealth').hidden=true;setHudDetails(false);combatHaptics(false);$('bestiaryPanel').hidden=true;$('sortieGuide').hidden=true;cancelGesture();hideRoundReport();showRole();refreshExploration();$('achievementsPanel').hidden=true;const unlocked=campaignUnlocked();campaignOptions.forEach((option,i)=>{option.disabled=i>unlocked});$('campaignStage').value=String(unlocked);campaignHint();refreshTraining();phase='menu';s=null;showLobbySection('battle');refreshWardrobeLobby();refreshBlinkHUD(null);$('menu').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;refreshLobbyRecord();}
 roles.forEach((r,i)=>{let b=document.createElement('button'),img=document.createElement('img'),name=document.createElement('span'),tag=document.createElement('small');b.type='button';b.style.setProperty?.('--hero-accent',r.color);img.src=globalThis.rampageHeroPortraits?.['./assets/portraits/hero'+i+'.png']||'assets/portraits/hero'+i+'.png';img.alt='';name.textContent=r.name;tag.textContent=['策略','反击','元素','重炮'][i];b.append(img);b.append(name);b.append(tag);b.classList.toggle('active',i===selected);b.setAttribute?.('aria-pressed',String(i===selected));b.onclick=()=>{selected=i;showRole();[...$('characters').children].forEach((x,j)=>{x.classList.toggle('active',i===j);x.setAttribute?.('aria-pressed',String(i===j))})};$('characters').append(b)});
 // Reset the backing store on a new round, never during ordinary frame rendering.
  // Reassigning width (even unchanged) resets the bitmap and 2D drawing state per HTML canvas semantics.
