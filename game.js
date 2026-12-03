@@ -1729,6 +1729,17 @@ function drawAirstrike(P){
    ellipse(x,y,rr*.72,rr*.25,'#fff0ae',.66*(1-t),Math.max(1.5,unit*.004));
   }
  }
+ // On wide screens the physical lanes occupy only the central part of the
+ // viewport. Carry the blast's pressure rim outwards; never move the impact
+ // positions or imply an extra damage area. Three bounded strokes, no wash,
+ // extra particles, camera shake or additional gameplay RNG.
+ if(W>H*1.35&&(reduce||(age>=.70&&age<1.72))){
+  const t=reduce?.43:Math.min(1,(age-.70)/.60),power=reduce?.78:Math.min(1,(age-.70)/.14)*Math.max(0,Math.min(1,(1.72-age)/.38));
+  const rx=W*(.27+.40*t),ry=H*(.075+.13*t),cy=H*.49;
+  ellipse(W/2,cy,rx,ry,'#f66c36',.28*power,Math.max(16,unit*.068));
+  ellipse(W/2,cy,rx,ry,'#ffad58',.86*power,Math.max(8,unit*.027));
+  ellipse(W/2,cy,rx*.94,ry*.87,'#ffe3a4',.72*power,Math.max(3,unit*.010));
+ }
  // One broad pressure front after the middle salvo; road and warnings stay visible.
  if(!reduce&&age>.98&&age<1.75){
   const t=(age-.98)/.77;
