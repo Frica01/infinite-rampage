@@ -6,6 +6,7 @@ import {mkdir,stat,writeFile} from 'node:fs/promises'
 import {resolve,sep,extname} from 'node:path'
 import {chromium} from 'playwright-core'
 import {rebirthColorEvidence} from './rebirth-color-browser.mjs'
+import {rebirthAuraEvidence} from './rebirth-aura-browser.mjs'
 const root=resolve('dist'),out=resolve('tests/v251-webgl-evidence')
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary'}
 await mkdir(out,{recursive:true})
@@ -262,5 +263,6 @@ try{
   assert.deepEqual(errors,[]);results.push({width,height,mode:'four-lane WebGL',...result,warning,arrival,player,raidFirst,raidFollow,critical,stress,restarts});await page.close();
  }
  results.push(...await rebirthColorEvidence(browser,server.address().port,out,'three-webgl2'))
+ results.push(...await rebirthAuraEvidence(browser,server.address().port,out,'three-webgl2'))
  console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release; software results do not certify hardware')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

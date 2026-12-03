@@ -291,6 +291,57 @@ function projectileVisual(ctx,P,b,t,color,detail=true){if(b.dead)return;const pr
 
 // Bounded screen-space burst, independent of gameplay and frame rate.
 const portalFlashes=[];
+const heroAuraRecords=new WeakMap();
+const heroAuraColors=['#ffc653','#927dff','#71e9ff','#e3ca69','#56e5ac','#d58aff'];
+function recordHeroAura(hero,route,kind,color){
+ heroAuraRecords.set(hero,{route,kind,color,at:hero.t,duration:kind==='bad'?.8:kind==='rare'?1.8:1.35});
+}
+function heroAuraState(hero,t){
+ const hit=heroAuraRecords.get(hero),age=hit?t-hit.at:Infinity;
+ const active=hit&&age>=0&&age<hit.duration;
+ let route=-1,rank=0;
+ for(let i=0;i<6;i++){const n=hero.buildPoints?.[i]||0;if(n>=2&&(n>rank||(n===rank&&hit?.route===i))){route=i;rank=n}}
+ const fusion=Boolean(hero.fusionMask||hero.secretFusion),epic=Boolean(hero.heroEpic);
+ if(!active&&route<0&&!fusion&&!epic)return null;
+ return {route:active&&hit.route>=0?hit.route:route,kind:active?hit.kind:'steady',color:active?(hit.kind==='bad'?'#ff657c':heroAuraColors[hit.route]||hit.color):heroAuraColors[route]||'#e2b9ff',strength:active?Math.max(0,1-age/hit.duration):0,age:active?age:0,rank,fusion,epic};
+}
+// A shared screen-space pass before danger telegraphs, never a full-screen flash or additional GPU light.
+// One dominant aura + one fusion/epic accent; all paths have fixed upper bounds, no accumulating emitters.
+function drawHeroAura(ctx,P,hero,t,quality='medium',anchors=null){
+ const a=heroAuraState(hero,t);if(!a)return null;
+ const foot=anchors?.foot??P(hero.x,.045,0),head=anchors?.head??P(hero.x,.045,hero.heroRide?1.9:1.68),middle=anchors?.middle??P(hero.x,.045,.9);
+ if([foot,head,middle].some(p=>p.visible===false||!Number.isFinite(p.x+p.y+p.k)))return a;
+ const h=Math.max(12,Math.min(100,Math.abs(foot.y-head.y))),x=middle.x,y=middle.y,rx=Math.max(7,Math.min(36,h*.43)),ry=Math.max(10,h*.60),bad=a.kind==='bad',power=a.strength,low=quality==='low';
+ const stroke=()=>ctx.stroke();
+ ctx.save();ctx.strokeStyle=a.color;ctx.fillStyle=a.color;ctx.lineWidth=low?1.5:2;
+ if(power>0){
+  // Soft local rim with a clear centre, plus a contracting absorption trace.
+  ctx.globalAlpha=.24+.55*power;ctx.beginPath();
+  if(bad){for(let i=0;i<7;i++){const yy=y-ry+i*ry/3;const xx=x+(i%2?-.72:.72)*rx;i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy)}}
+  else ctx.ellipse(x,y,rx*(1+.18*power),ry*(1+.10*power),0,0,Math.PI*2);
+  stroke();
+  if(!bad){ctx.globalAlpha=.13+.28*power;ctx.beginPath();ctx.ellipse(foot.x,foot.y,rx*(1.1+a.age*.45),rx*.30,0,0,Math.PI*2);stroke()}
+  if(!bad&&anchors?.weapon){const w=anchors.weapon;if(w.visible!==false&&Number.isFinite(w.x+w.y)){ctx.globalAlpha=.50*power;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(w.x,w.y);stroke();ctx.globalAlpha=.9*power;ctx.beginPath();ctx.arc(w.x,w.y,Math.max(2,Math.min(6,rx*.18)),0,Math.PI*2);ctx.fill()}}
+ }
+ if(!bad&&(a.rank>=2||a.fusion||a.epic||power>0&&a.route>=0)){
+  ctx.globalAlpha=power>0?.65*power+.18:.32;ctx.lineWidth=low?1.3:1.8;
+  const n=low?2:4,theta=t*1.7;
+  for(let i=0;i<n;i++){
+   const angle=theta+i*Math.PI*2/n,px=x+Math.cos(angle)*rx,py=y+Math.sin(angle)*ry*.76,k=Math.max(2,Math.min(6,rx*.22));
+   ctx.beginPath();
+   switch(a.route){
+    case 0:ctx.moveTo(px-k,py+k);ctx.lineTo(px,py-k);ctx.lineTo(px+k,py+k);break; // flame
+    case 1:ctx.moveTo(px-k,py-k);ctx.lineTo(px+k,py);ctx.lineTo(px,py);ctx.lineTo(px+k,py+k);break; // lightning
+    case 2:ctx.moveTo(px,py-k);ctx.lineTo(px+k,py);ctx.lineTo(px,py+k);ctx.lineTo(px-k,py);ctx.closePath();break; // ice crystal
+    case 3:ctx.moveTo(px-k,py);ctx.lineTo(px,py+k);ctx.lineTo(px+k,py);break; // squad chevron
+    case 4:for(let j=0;j<6;j++){const q=j*Math.PI/3;j?ctx.lineTo(px+Math.cos(q)*k,py+Math.sin(q)*k):ctx.moveTo(px+Math.cos(q)*k,py+Math.sin(q)*k)}ctx.closePath();break; // shield
+    default:ctx.arc(px,py,k,angle,angle+Math.PI*1.25);break; // void
+   }stroke()
+  }
+  if(a.fusion||a.epic){ctx.globalAlpha=.32;ctx.strokeStyle='#fff0c0';ctx.beginPath();ctx.ellipse(foot.x,foot.y,rx*1.16,rx*.32,0,Math.PI*.12,Math.PI*.88);stroke()}
+ }
+ ctx.restore();return a;
+}
 function portalFlash(lane,z,t,color,purify,kind=purify?'purify':'legacy',title=''){
  if(portalFlashes.length>=24)portalFlashes.shift();
  const duration=kind==='rare'?1.15:kind==='normal'?.95:kind==='bad'?.8:.65;

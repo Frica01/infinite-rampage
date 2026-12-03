@@ -47,3 +47,18 @@ for(const reveal of [0,.5,1])for(const quality of ['low','medium','high']){
 }
 state.gates=[];hits.push({lane:0,z:.06,t:3,duration:.95,color:'#39dc9c',kind:'normal'});fx.update(state,3.18,'medium',{intensity:0});assert.equal(rims.count,0);assert.equal(ripples.count,2);assert(fx.gateShardCount>0);fx.update(state,4,'medium',{intensity:0});assert.equal(ripples.count,0);assert.equal(fx.gateShardCount,0);
 console.log('PASS: full-width aligned gate emitter at all quality/reveal states; no idle rings; real crossing ripples and shards retained');
+
+// Real crossing route identity, no record on approach/purification; one latest event, no stacked emitters.
+run('prep()');assert.equal(run('heroAuraState(s,s.t)'),null);
+for(let i=0;i<6;i++){
+ run('prep();globalThis.auraId=[...rareEvolutionGates.keys()]['+i+'];s.gates=[{z:.3,ids:[auraId,auraId,auraId,auraId],born:0,reveal:1}];update(.01)');
+ assert.equal(run('heroAuraState(s,s.t)'),null);
+ run('cross(auraId)');assert.equal(run('heroAuraState(s,s.t).route'),i);assert.equal(run('heroAuraState(s,s.t).kind'),'rare');
+ assert(run('heroAuraState(s,s.t).strength>0'));assert.equal(run('heroAuraState(s,s.t+2).kind'),'steady');
+ assert.equal(run('heroAuraState(s,s.t+2).route'),i);
+}
+run('prep();cross(9)');assert.equal(run('heroAuraState(s,s.t).kind'),'bad');assert.equal(run('heroAuraState(s,s.t+2)'),null);
+run('prep();portalFlash(0,.3,s.t,"#61fbd4",true)');assert.equal(run('heroAuraState(s,s.t)'),null);
+run('cross(0);globalThis.oldHero=s;prep()');assert.equal(run('heroAuraState(s,s.t)'),null);assert(run('heroAuraState(oldHero,oldHero.t).strength>0'));
+run('s.buildPoints=[4,2,0,0,0,0];s.fusionMask=8');assert(run('heroAuraState(s,s.t).fusion'));
+console.log('PASS: real six-route crossings, negative/purify distinction, run reset, bounded latest event and persistent rank/fusion');

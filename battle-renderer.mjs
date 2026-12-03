@@ -36,7 +36,7 @@ export function createBattleRenderer(canvas, adapters) {
   const farFailed = new Set(), farPending = new Set()
   let farMembers = new WeakSet(), farSeeds = new WeakMap(), farCount = 0
   const viewFrustum = new T.Frustum(), viewProjection = new T.Matrix4(), actorBounds = new T.Sphere()
-  const squadContacts=[]
+  const squadContacts=[], auraPoint=new T.Vector3()
   const slots = Array.from({ length: 24 }, () => ({}))
   const squadVisuals = createSupportVisuals(slots.length-1)
   const styles = { .75: 'low', 1: 'medium', 1.5: 'medium', 2: 'high' }
@@ -478,6 +478,18 @@ export function createBattleRenderer(canvas, adapters) {
       const actor=actors.get(slots[0]);
       const height=(actor?.root.scale.y??(state.heroRide?1.88:1.68))*(actor?.pose.scale.y??1)+(actor?.pose.position.y??0)+.18;
       return view.project(state.x+(actor?.offsetX??0)/laneWidth,actor?.offsetZ??.045,height)
+    },
+    auraAnchors(state) {
+      const actor=actors.get(slots[0]);if(!actor||actor.seen!==generation)return null;
+      const root=actor.root, lane=root.position.x/laneWidth+worldLaneCenter(),z=-root.position.z/depthScale;
+      const h=root.scale.y*(actor.pose.scale.y+actor.pose.position.y);
+      const gun=actor.combatPose?.left?actor.secondWeapon??actor.weapon:actor.weapon;
+      let weapon=null;
+      if(gun&&!state.heroRide&&actor.weaponIndex===state.weapon&&actor.muzzleLocal){
+        gun.localToWorld(auraPoint.copy(actor.muzzleLocal));
+        weapon=view.project(auraPoint.x/laneWidth+worldLaneCenter(),-auraPoint.z/depthScale,auraPoint.y)
+      }
+      return {foot:view.project(lane,z,0),head:view.project(lane,z,h),middle:view.project(lane,z,h*.52),weapon}
     },
     projectEnemy(enemy) {
       const actor=actors.get(enemy),shape=enemyAppearance(enemy);

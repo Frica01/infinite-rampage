@@ -6,6 +6,7 @@ import {mkdir,stat,writeFile} from 'node:fs/promises'
 import {resolve,sep,extname} from 'node:path'
 import {chromium} from 'playwright-core'
 import {rebirthColorEvidence} from './rebirth-color-browser.mjs'
+import {rebirthAuraEvidence} from './rebirth-aura-browser.mjs'
 const root=resolve('dist'),out=resolve('tests/v246-ui-evidence')
 await mkdir(out,{recursive:true})
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary','.svg':'image/svg+xml'}
@@ -287,6 +288,7 @@ try{
   results.push({mode:'RELEASE CHECK native WebAudio/range/controlled stage8 defeat-upgrade-retry/reload',four,width,height,errors});await page.close();
  }
  results.push(...await rebirthColorEvidence(browser,server.address().port,out,'Canvas'))
+ results.push(...await rebirthAuraEvidence(browser,server.address().port,out,'Canvas'))
  console.log('PASS: RELEASE CHECK native Chromium WebAudio, volume synchronization/persistence and stage 8 defeat-upgrade-retry on both orientations');
  console.log('PASS: production browser, 3 full viewport checks plus landscape result/retry, six UI screens, real portraits, no page errors or horizontal overflow')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}
