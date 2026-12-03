@@ -1,3 +1,9 @@
+## PLAYER REVOLUTION III · 声临其境（用户授权提前合并，2026-12-04）
+
+- 用户明确指出本次无需等待全量WebGL/GPU压测，授权直接合并。PR #44 HEAD 6f9ec395cfc3efd0aba33b569b3a517c82de631d 已合并 main b913f6b9e0ac9c0ac0ba34f1d917dccd1f0a4c57；合并树与PR HEAD一致（48ec53fed1b4281b62d669e369a3b0044821e49d）。
+- 合并时原累计CI 47168051037 已通过FAST、npm test、生产构建、Canvas完整浏览器（含正常开局、双技能、实际开火与武器音源增量、双总线PCM、自然吞噬）及40组平衡；WebGL仍运行，Docker与新产物上传未完成。main CI 47172931189已触发，尚未完成。未取消原CI、不修改测试或发布门禁；这是用户授权的开发集成例外，不等同完整验收成功或正式发布资格。后续如有实际失败仍须处理。未下载本次最新产物，未宣称双引擎或真机验收完成。
+- 游戏内容停止新增：技能保留声部与动态混音、自然吞噬频率及辨识度改进、连续战斗专项已纳入main。独立CI REVOLUTION II候选845747c9ad0b7dde591b6c97a53695f5bdeaaf20尚未合并；后续独立验收。V2.8.3不变，不自动部署，正式生产继续要求精确干净SHA的独立FULL及真机、回滚、人工批准。真人喝喊配音与微信实体手机听感仍未验证。
+
 ## PLAYER REVOLUTION III FINAL · 声临其境（2026-12-04，实际阻塞修复）
 
 - 复查PR #44 HEAD 51407877ce77d6bc48f7a90faee0027556e2dc1a / CI 47166204968：FAST、npm test、build成功，Canvas test:ui失败（sensory-battle-browser.mjs:31 weapons did not continue firing），其后40组平衡/WebGL/Docker未执行。未合并main。下载真实Canvas产物15755928032（322 PNG/9 JSON/2 WAV），实际目视抽查9张神掌/吞噬横竖屏截图；5份技能报告均实际解码2、有效神掌/闪现触发、失败闪现不增播；3份融合报告验证锁定、爆发、成长、1.16→1.566→2.03。实际WAV 24kHz mono，闪身0.42秒SHA256 b1907d742f8b06008a014fdb6b1a412f607b108b98de9e9eef8546f7be0694a7，神掌2.18秒SHA256 be666843acca0a66dac9dfa4246e9e0da077e50b5d77bb5b13391eb4a835d5a3；供用户试听，不是人工听感或真机证明。连续实战失败之前技能与普通总线PCM阈值断言已通过，但原测试未在失败前写出计量报告，不能声称具体幅值或完整实战通过。
