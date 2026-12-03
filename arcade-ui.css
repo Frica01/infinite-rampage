@@ -413,7 +413,7 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 
 /* PLAYER REVOLUTION */
 #menu #heroHall-evolution #outfitEquipAction{width:100%;min-height:44px;margin:5px 0;background:linear-gradient(135deg,#80e2b6,#36a792);color:#133a38;font-weight:800}
-#menu #heroHall-costumes .funWardrobeBody{position:sticky;top:0;z-index:2;background:#203341;border:1px solid #527481;border-radius:9px;padding:6px;margin:3px 0 8px;grid-template-columns:52px minmax(0,1fr)}
+#menu #heroHall-costumes .funWardrobeBody{position:static;background:#203341;border:1px solid #527481;border-radius:9px;padding:6px;margin:3px 0 8px;grid-template-columns:52px minmax(0,1fr)}
 #menu #heroHall-costumes #funCostumePortrait{width:52px;height:64px;object-fit:contain}
 #menu #heroHall-costumes #funCostumeAction:not(:disabled){background:linear-gradient(135deg,#89efc4,#3caa99);color:#143c37;font-weight:850}
 #menu #heroHall-costumes #funCostumeCards button{min-height:74px}
