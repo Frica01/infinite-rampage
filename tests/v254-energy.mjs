@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
-import {Vector3} from 'three'
+import {Vector3,Scene,Matrix4} from 'three'
+import {createBattleEffects,gateWidth,gateBaseDepth} from '../battle-effects.mjs'
 import {roadSpan,roadTextureOffset,buildRoadMarkings} from '../battle-world.mjs'
 import {createBattleView,laneWidth} from '../battle-view.mjs'
 const els={},el=()=>({style:{setProperty(){}},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}})
@@ -31,3 +32,13 @@ run('prep();portalFlash(0,.5,0,"#61fbd4",true)');assert.equal(run('portalFlashes
 run('for(let i=0;i<100;i++)portalFlash(0,.06,0,"#39dc9c",false,"rare","强化")');assert.equal(run('portalFlashes.length'),24)
 run('drawPortalFlashes(ctx,(l,z,y)=>({x:100,y:100,k:1}),1.16,s,"low",true)');assert.equal(run('portalFlashes.length'),0)
 console.log('PASS: actual positive, rare, negative crossings, distinct lifetimes, bounded records and expiration')
+
+// Inspect actual instanced geometry, not a separate mock of the emitter math.
+const scene=new Scene(),hits=[],fx=createBattleEffects(scene,{gateColor:()=> '#39dc9c',portalFlashes:()=>hits}),state={x:0,enemies:[],defeated:[],gates:[{z:.18,ids:[0,1,2,3],reveal:0}],bullets:[],hostile:[]};
+const rims=scene.getObjectByName('gate-rims'),portals=scene.getObjectByName('gate-energy'),ripples=scene.getObjectByName('gate-ripples'),m=new Matrix4();
+for(const reveal of [0,.5,1])for(const quality of ['low','medium','high']){
+ state.gates[0].reveal=reveal;fx.update(state,3,quality,{intensity:0});assert.equal(portals.count,4);assert.equal(rims.count,16);assert.equal(ripples.count,0);
+ for(let i=0;i<4;i++){portals.getMatrixAt(i,m);const a=m.clone();rims.getMatrixAt(i*4+3,m);assert(Math.abs(m.elements[12]-a.elements[12])<1e-6);assert(Math.abs(m.elements[14]-a.elements[14])<1e-6);assert(Math.abs(m.elements[0]-gateWidth)<1e-6);assert(Math.abs(m.elements[0]-a.elements[0])<1e-6);assert(Math.abs(m.elements[10]-gateBaseDepth)<1e-6);assert(Math.abs(m.elements[13]-m.elements[5]/2)<1e-6)}
+}
+state.gates=[];hits.push({lane:0,z:.06,t:3,duration:.95,color:'#39dc9c',kind:'normal'});fx.update(state,3.18,'medium',{intensity:0});assert.equal(rims.count,0);assert.equal(ripples.count,2);assert(fx.gateShardCount>0);fx.update(state,4,'medium',{intensity:0});assert.equal(ripples.count,0);assert.equal(fx.gateShardCount,0);
+console.log('PASS: full-width aligned gate emitter at all quality/reveal states; no idle rings; real crossing ripples and shards retained');

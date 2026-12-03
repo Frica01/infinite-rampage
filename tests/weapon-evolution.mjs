@@ -11,6 +11,6 @@ for(let index=0;index<9;index++)for(const size of [new Vector3(.6,1,3),new Vecto
   cases++
  }
 }
-for(const turn of [-1,0,1])assert(Math.abs(heroWeaponYaw(turn)-Math.PI)*180/Math.PI>=20&&Math.abs(heroWeaponYaw(turn)-Math.PI)*180/Math.PI<=30)
+for(const vehicle of [false,true])for(const turn of [-1,0,1])assert(Math.abs(heroWeaponYaw(turn,vehicle)-(Math.PI-turn*.20))<1e-10)
 assert.equal(weaponVisualTier(4,1000).rank,3);assert.equal(weaponVisualTier(2,2).rank,0);assert.equal(weaponVisualTier(2,6).rank,2)
-console.log('PASS: '+cases+' bounded nine-weapon quality/level geometry combinations, 20–30 degree yaw and capped upgrades')
+console.log('PASS: '+cases+' bounded nine-weapon quality/level geometry combinations, original rear-facing yaw and capped upgrades')

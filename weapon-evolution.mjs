@@ -11,7 +11,8 @@ export function mountedWeaponScale(index,size){
  return Math.min(preferred, (limits[index]??.58)/Math.max(.001,size.x,size.y,size.z))
 }
 export function heroWeaponYaw(turn,vehicle=false){
- return Math.PI+(vehicle?-turn*.20:25*Math.PI/180-Math.max(-1,Math.min(1,turn))*.075)
+ // Original back-facing stance; only transient steering follows lateral velocity.
+ return Math.PI-Math.max(-1,Math.min(1,turn))*.20
 }
 export function weaponVisualTier(quality,level){
  return {quality:Number.isInteger(quality)?Math.max(0,Math.min(4,quality)):0,rank:Math.min(3,Math.floor(Math.max(0,Number.isFinite(level)?level:0)/3))}

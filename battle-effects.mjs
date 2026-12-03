@@ -5,6 +5,7 @@ import { hitPulse } from './cartoon-style.mjs'
 
 export const gateHeight = 2.13
 export const gateWidth = laneWidth * .88
+export const gateBaseDepth = .384 // same ±.004 world-depth footprint as Canvas
 
 export function createBattleEffects(scene, adapters) {
   const owned = []
@@ -75,7 +76,7 @@ export function createBattleEffects(scene, adapters) {
   const gateRipples = mesh(new T.RingGeometry(.88, 1, 24), additive, 64)
   gateRipples.name = 'gate-ripples'
   portals.name = 'gate-energy'
-  const gateRims=mesh(new T.BoxGeometry(),new T.MeshBasicMaterial({transparent:true,opacity:.85,depthWrite:false,toneMapped:false}),144)
+  const gateRims=mesh(new T.BoxGeometry(),new T.MeshBasicMaterial({transparent:true,opacity:.85,depthWrite:false,toneMapped:false}),192)
   gateRims.name='gate-rims';gateRims.renderOrder=4
   const deathMaterial=new T.MeshBasicMaterial({vertexColors:false,toneMapped:false,transparent:true,opacity:.90,depthWrite:false})
   const deathPlates=mesh(new T.BoxGeometry(),deathMaterial,144),deathRocks=mesh(new T.OctahedronGeometry(.7),deathMaterial,144),deathDrops=mesh(new T.SphereGeometry(.65,7,5),deathMaterial,144)
@@ -108,7 +109,7 @@ export function createBattleEffects(scene, adapters) {
   function gate(gate, time, quality, playerLane) {
     const reveal = Math.max(0, Math.min(1, gate.reveal ?? 1))
     if (gate.used) return
-    // Full world-space aperture from the first frame. Reveal only animates the entry ripple.
+    // Full world-space aperture from the first frame. Reveal only animates the aligned base.
     const rise = 1
     gate.ids.forEach((id, i) => {
       const lane = i - 1, z = gate.z, color = adapters.gateColor(id)
@@ -123,17 +124,13 @@ export function createBattleEffects(scene, adapters) {
         stamp(frames, lane + side * .44 * widthFactor, z, gateHeight / 2 * rise,  .105, gateHeight * rise, .30, '#56626c')
         stamp(frames, lane + side * .44 * widthFactor, z, .055*rise,  .36*rise, .14*rise, .66*rise, '#727d7c')
       }
-      stamp(gateRipples, lane, z, .022, .86, .68, 1, color, -Math.PI / 2, 0, (.65 + (selected ? approach*.65 : 0)))
+      // One full-width rectangular emitter anchored to the aperture, no stationary floor ring.
+      stamp(gateRims,lane,z,.035,gateWidth*widthFactor,.07,gateBaseDepth,color,0,0,1.0+(selected?approach*.6:0)+(1-reveal)*.45)
       const count = quality === 'low' ? 2 : 4
       for (let j = 0; j < count; j++) {
         const progress = (time * (.25 + j * .009) + j * .193) % 1
         const u = Math.sin(time * 2.1 + j * 66.4 + i) * .34
         stamp(sparks, lane + u*widthFactor, z + Math.sin(j + time) * .005, (.15 + progress * 2)*rise, .045, .085, .045, color, 0, 0, .95)
-      }
-      // Materializing ripple: the gate announces itself on the road before it is solid.
-      if (reveal < 1) {
-        const glow = 1 - reveal
-        stamp(gateRipples, lane, z, .03, .55 + glow * 2.4, (.55 + glow * 2.4) * .42, 1, color, -Math.PI / 2, 0, .95 * glow)
       }
     })
   }

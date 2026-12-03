@@ -237,6 +237,9 @@ function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1,playe
  if(alpha<.01)return;
  ctx.save();ctx.globalAlpha=alpha;
  if(!labelOnly){
+ // Match the full-width Three emitter footprint, not a decorative ellipse.
+ const base=[P(l-half,g.z-.004,.035),P(l+half,g.z-.004,.035),P(l+half,g.z+.004,.035),P(l-half,g.z+.004,.035)];
+ if(base.every(p=>p.visible!==false&&Number.isFinite(p.x+p.y))){ctx.save();ctx.fillStyle=c;ctx.globalAlpha=alpha*(.65+approach*.2);ctx.beginPath();base.forEach((p,j)=>j?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill();ctx.restore()}
  ctx.save();ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(e.x,e.y);ctx.lineTo(d.x,d.y);ctx.closePath();ctx.clip();
  const gr=ctx.createLinearGradient(x,y,x+w,y+h);gr.addColorStop(0,c+'a8');gr.addColorStop(.45,c+'45');gr.addColorStop(.8,c+'80');gr.addColorStop(1,c+'c0');ctx.fillStyle=gr;ctx.fillRect(x,y,w,h);
  // Moving energy filaments, clipped to the portal aperture.
