@@ -594,7 +594,7 @@ pass('远景生成、缓慢接近、首领入场与技能延迟、连续换道�
 run('start("endless");s.spawn=s.gate=s.lootTimer=999;s.timers.fill(999);s.gates=[{z:.48,ids:[0,0,0]}];s.loot=[{z:.43,lane:0}];enemy(false,0,0,1.18);update(1)')
 assert(Math.abs(run('(.48-s.gates[0].z)*48-roadDistance(s.t)'))<1e-9)
 assert(Math.abs(run('(.43-s.loot[0].z)*48-roadDistance(s.t)'))<1e-9)
-assert(Math.abs(run('s.enemies[0].walkSpeed')-1.92)<1e-9)
+assert(Math.abs(run('s.enemies[0].walkSpeed')-1.92*1.03)<1e-9)
 run('enemy(true,8,0,1.18,false,true);let frozenGateA2=s.gates[0].z;let frozenRoadA2=roadDistance(s.t-s.lockedTime);update(.25)')
 assert(Math.abs(run('s.gates[0].z-frozenGateA2+.25*gateFlowSpeed'))<1e-9)
 assert(Math.abs(run('roadDistance(s.t-s.lockedTime)-frozenRoadA2'))<1e-9)

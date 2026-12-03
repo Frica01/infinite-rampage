@@ -242,3 +242,105 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 #overlay .reportMetricLabel{justify-content:flex-start}#overlay.roundResult .reportStatus{margin-bottom:3px}#overlay.roundResult .reportMotto{margin:3px 0 8px}#overlay.roundResult #reportMoments{margin:5px 0 7px}#overlay.roundResult .reportGrid>div{padding:7px 9px}
 @media(max-height:700px){#overlay.roundResult .resultCrest{width:40px;height:40px;margin:2px auto 4px;border-radius:12px}#overlay.roundResult .resultCrest::before{inset:4px;border-radius:8px}#overlay.roundResult .resultCrest .glIcon{width:23px;height:23px}#overlay.roundResult .panelBadge{margin-top:2px}#overlay.roundResult h2{font-size:24px;margin:3px 0}#overlay.roundResult #summary{margin-bottom:4px}#overlay.roundResult .panelEyebrow{margin-bottom:4px;padding-bottom:4px}#overlay.roundResult .reportStatus{margin:0 5px 3px 0}#overlay.roundResult .reportMotto{display:inline;font-size:11px}#overlay.roundResult .reportGrid{margin-top:6px}#overlay.roundResult .trainingPanel{padding:7px 9px;margin:7px 0}#overlay.roundResult .trainingPanel h3{font-size:12px}#overlay.roundResult .trainingPanel p{margin:3px 0;font-size:11px}#overlay.roundResult #reportTrain{min-height:36px}}
 @media(max-height:450px) and (min-width:600px){#overlay.roundResult h2{font-size:22px}#overlay.roundResult .reportGrid>div{padding:5px 7px}#overlay.roundResult .reportGrid strong{font-size:19px}}
+
+/* DOPAMINE REVOLUTION I: responsive home and compact subpage chrome. */
+#menu .lobbyHeader #lobbyBrand{min-width:0}
+#menu #lobbyBrand h1{font-size:clamp(29px,4.8vw,45px);line-height:1.05}
+#lobbySubhead{display:flex;align-items:center;gap:10px;min-width:0}
+#lobbySubhead h2{font-size:clamp(17px,3.5vw,23px);line-height:1.2;margin:0;overflow-wrap:anywhere}
+#lobbyBack{display:inline-flex;align-items:center;gap:4px;padding:7px 10px;min-height:42px;white-space:nowrap;font-size:13px;background:#234352;border-color:#76b1b9;border-radius:9px}
+#lobbyBack svg{width:18px;height:18px;flex:none}
+#menu .subpageIntro{font-size:12px;color:#a9c7d8;margin:2px 0 10px}
+#menu .homeArena{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:12px;align-items:stretch}
+#menu .battleLead{position:relative;min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:center;padding:12px;margin:0;gap:6px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#376a785e,transparent 70%),linear-gradient(135deg,#254354,#1a2938);border-color:#79b6be66}
+.homeHeroArt{position:relative;height:clamp(90px,19vh,170px);display:grid;place-items:center;background:radial-gradient(ellipse at center,#86e8d025,transparent 68%);isolation:isolate}
+.homeHeroArt:before{content:"";position:absolute;inset:14% 13%;border:1px solid #91ded433;border-radius:50%;transform:rotate(-12deg);z-index:-1}
+.homeHeroArt img{display:block;width:100%;height:100%;min-height:0;max-height:100%;object-fit:contain;filter:drop-shadow(0 4px 6px #07151a88)}
+.homeHeroTag{position:absolute;top:0;left:0;font-size:10px;padding:3px 6px;border-radius:5px;background:#102735d9;color:#c1ebdf}
+.homeHeroCopy{min-width:0;display:grid;gap:5px}
+#menu .homeHeroCopy h2{margin:0;font-size:20px;line-height:1.2}
+#menu .homeHeroCopy p{font-size:12px;color:#c1dce4;margin:0;overflow-wrap:anywhere}
+#menu #lobbyHeroShortcut{background:linear-gradient(135deg,#304e61,#253b4d);border-color:#88b6c580;color:#edf9f6;font-size:13px;min-height:42px}
+.homeMissions{min-width:0;padding:12px;border:1px solid #57748780;border-radius:12px;background:#142937a3;display:flex;flex-direction:column;justify-content:center}
+#menu .homeMissions .fieldLabel{margin:0 0 5px}
+#menu .homeMissions .missionTitle{font-size:13px;margin:10px 0 0}
+#menu .homeMissions .modes{gap:8px;margin:7px 0 3px}
+#menu .homeMissions #endless{background:linear-gradient(145deg,#9ce9ce,#4dbfa4);border-color:#c1f6e3;border-radius:12px;min-height:86px;font-size:15px}
+#menu .homeMissions #campaign{background:linear-gradient(145deg,#ffe4ac,#d8ae70);border-color:#f9d99c;border-radius:10px;font-size:14px}
+#menu .homeMissions #campaignStage{min-height:36px}
+#menu .homeMissions .campaignHint{font-size:11px;margin:5px 0 0}
+#menu .homeMissions .explorationSettings label{flex-wrap:wrap;margin-top:5px}
+#menu .battleRecord{margin:7px 0 0;font-size:11px;overflow-wrap:anywhere}
+#menu .lobbyNav button{min-height:44px}
+#menu button:not(:disabled),#overlay button:not(:disabled),#hud button:not(:disabled),#codexPanel button:not(:disabled),#achievementsPanel button:not(:disabled),#bestiaryPanel button:not(:disabled){touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform 90ms ease,filter 90ms ease}
+#menu button:not(:disabled):active,#overlay button:not(:disabled):active,#hud button:not(:disabled):active,#codexPanel button:not(:disabled):active,#achievementsPanel button:not(:disabled):active,#bestiaryPanel button:not(:disabled):active{transform:scale(.97);filter:brightness(1.18)}
+#menu select,#bestiaryPanel select,#overlay select{font-size:13px;min-height:36px}
+#menu select option,#bestiaryPanel select option,#overlay select option{font-size:13px}
+#overlay .roundActions button{font-size:13px}
+#overlay #summary{font-size:13px}
+@media(max-width:580px){
+ #menu .homeArena{grid-template-columns:1fr;gap:8px}
+ #menu .battleLead{flex-direction:row;align-items:center;padding:10px;gap:10px}
+ .homeHeroArt{width:39%;height:clamp(100px,17vh,142px);flex:none}
+ .homeHeroCopy{flex:1}
+ #menu .homeMissions{padding:10px}
+ #menu .homeMissions #endless{min-height:74px}
+ #menu .lobbyNav button{font-size:12px}
+}
+@media(max-height:460px) and (min-width:581px){
+ #menu:not([hidden]){gap:5px;padding:8px 12px}
+ #menu #lobbyBrand h1{font-size:26px}
+ #menu #lobbyBrand .eyebrow{font-size:9px}
+ #menu #lobbyBack{min-height:36px;padding:5px 8px}
+ #menu #lobbySubhead h2{font-size:17px}
+ #menu .homeArena{gap:8px}
+ #menu .battleLead{flex-direction:row;align-items:center;padding:7px;gap:7px}
+ .homeHeroArt{width:39%;height:clamp(76px,29vh,118px);flex:none}
+ .homeHeroCopy{flex:1}
+ #menu .homeHeroCopy h2{font-size:17px}
+ #menu #lobbyHeroShortcut{min-height:36px}
+ #menu .homeMissions{padding:7px}
+ #menu .homeMissions #endless{min-height:64px}
+ #menu .homeMissions .missionTitle{margin-top:6px}
+ #menu .lobbyNav button{min-height:36px}
+}
+@media(prefers-reduced-motion:reduce){
+ #menu button:not(:disabled),#overlay button:not(:disabled),#hud button:not(:disabled),#codexPanel button:not(:disabled),#achievementsPanel button:not(:disabled),#bestiaryPanel button:not(:disabled){transition:none}
+ #menu button:not(:disabled):active,#overlay button:not(:disabled):active,#hud button:not(:disabled):active,#codexPanel button:not(:disabled):active,#achievementsPanel button:not(:disabled):active,#bestiaryPanel button:not(:disabled):active{transform:none}
+}
+
+/* DOPAMINE II: a real, bounded manual challenge; outside the collapsed HUD. */
+#hud #manualSurge{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(88px,calc(env(safe-area-inset-bottom) + 76px));width:100px;min-height:62px;display:grid;grid-template-columns:24px 1fr;align-items:center;gap:2px 4px;padding:7px;border:1px solid #ffc387;background:linear-gradient(145deg,#a95438,#713a32);color:#fff0c7;border-radius:12px;font-size:12px;font-weight:800;pointer-events:auto;touch-action:manipulation;text-shadow:0 1px 2px #351e19;box-shadow:0 3px 0 #36251f;z-index:2}
+#manualSurge svg{width:24px;height:24px}#manualSurge small{grid-column:1/-1;font-size:10px;font-weight:500}#hud #manualSurge:disabled{opacity:.76;background:#263943;border-color:#627783;color:#becbd3;box-shadow:none}#hud #manualSurge[hidden]{display:none!important}
+@media(max-height:460px){#hud #manualSurge{bottom:max(16px,env(safe-area-inset-bottom));width:96px;min-height:48px;padding:5px}}
+
+/* DOPAMINE III: right-hand active skill, separate from the informational blink HUD. */
+#hud #airstrikeButton{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(112px,calc(env(safe-area-inset-bottom) + 100px));width:100px;min-height:66px;display:grid;grid-template-columns:24px 1fr;align-items:center;gap:3px 4px;padding:7px;border:1px solid #ffca89;background:linear-gradient(145deg,#ac6331,#7d4032);color:#fff1ce;border-radius:13px;font-size:12px;font-weight:800;pointer-events:auto;touch-action:manipulation;z-index:2;box-shadow:0 3px 0 #473021}
+#airstrikeButton svg{width:24px;height:24px}
+#airstrikeButton small{grid-column:1/-1;font-size:10px}
+.airstrikeTrack{grid-column:1/-1;height:5px;overflow:hidden;background:#13263399;border-radius:5px}
+#airstrikeFill{display:block;width:0;height:100%;background:#ffcf83;border-radius:5px}
+#hud #airstrikeButton:disabled{background:#263945;color:#c0d0dc;border-color:#72838c;box-shadow:none;opacity:.85}
+#hud #airstrikeButton[hidden]{display:none!important}
+@media(max-height:460px){#hud #airstrikeButton{bottom:max(102px,calc(env(safe-area-inset-bottom) + 94px));min-height:53px;width:96px;padding:5px}}
+
+/* Confirmed regression: keep active buttons below the normal lane-tap zone. */
+#hud #manualSurge,#hud #airstrikeButton{bottom:max(8px,env(safe-area-inset-bottom));width:88px;min-height:50px;padding:5px;font-size:11px}
+#hud #blinkControls{bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));width:98px}
+#hud #sortieGuide{bottom:max(80px,calc(env(safe-area-inset-bottom) + 72px));left:12px;transform:none;max-width:calc(100% - 128px);font-size:11px}
+@media(max-height:460px){#hud #manualSurge,#hud #airstrikeButton{width:88px;min-height:48px}#hud #blinkControls{bottom:max(72px,calc(env(safe-area-inset-bottom) + 64px))}#hud #sortieGuide{bottom:max(72px,calc(env(safe-area-inset-bottom) + 64px));max-width:calc(100% - 130px)}}
+
+/* Confirmed horizontal HUD overlap regression: fixed-size rows and noninteractive blink status above. */
+#hud #airstrikeButton,#hud #manualSurge{box-sizing:border-box;height:62px;min-height:62px;max-height:62px;grid-template-rows:24px 12px 5px;row-gap:3px;align-content:center;line-height:12px}
+#hud #manualSurge{grid-template-rows:24px 12px;height:56px;min-height:56px;max-height:56px}
+#hud #airstrikeButton span,#hud #manualSurge span{min-width:0;font-size:10px;line-height:12px}
+#hud #blinkControls{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px)}
+#hud #sortieGuide{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 64px)}
+@media(max-height:460px){#hud #airstrikeButton,#hud #manualSurge{right:auto;left:auto;width:88px}#hud #airstrikeButton{right:max(12px,env(safe-area-inset-right))}#hud #manualSurge{left:max(12px,env(safe-area-inset-left))}}
+#funWardrobe{margin:12px 0;padding:12px;border:1px solid #688da965;border-radius:12px;background:#172d3a}
+#funWardrobe summary{font-size:14px;font-weight:750;cursor:pointer;color:#d5f5e8}
+.funWardrobeBody{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:center;margin-top:10px}
+#funCostumePortrait{width:86px;height:100px;object-fit:contain;border-radius:10px;background:#223f50}
+.funWardrobeBody select,.funWardrobeBody button{width:100%;min-height:38px;margin:3px 0;font-size:13px}
+#funCostumeStatus{min-height:2.4em;font-size:11px;line-height:1.35;margin:4px 0;color:#bbd8e3}
+#funCostumeHint{font-size:11px;margin:5px 0;color:#bcd8e2}

@@ -24,3 +24,8 @@ for(const k of [RECOVERY_KEY,SAVE_KEY]){
   assert.deepEqual(JSON.parse(storage.getItem(RECOVERY_KEY)),next);
 }
 console.log('PASS: replace/restore swap previous save; failed storage writes preserve current progress');
+
+const costumes={coins:7,funCostumes:{mask:33,equipped:6}};
+assert.deepEqual(parseBackup(encodeBackup(costumes)),costumes);
+for(const funCostumes of [{mask:64,equipped:0},{mask:0,equipped:2},{mask:1,equipped:7},{mask:1,equipped:1,other:1},{mask:1}])assert.throws(()=>validateProgress({funCostumes}));
+console.log('PASS: optional costume save mask and owned-only equipment, old schema unchanged');

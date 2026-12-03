@@ -11,6 +11,10 @@ import {rebirthHeroEvidence} from './rebirth-hero-browser.mjs'
 import {lobbyFeedbackEvidence} from './lobby-feedback-browser.mjs'
 import {locomotionFeedbackEvidence} from './locomotion-feedback-browser.mjs'
 import {ecologyFeedbackEvidence} from './ecology-feedback-browser.mjs'
+import {dopamineSurgeEvidence} from './dopamine-surge-browser.mjs'
+import {dopamineAirstrikeEvidence} from './dopamine-airstrike-browser.mjs'
+import {dopamineStreetEvidence} from './dopamine-street-browser.mjs'
+import {dopamineCostumeEvidence} from './dopamine-costume-browser.mjs'
 const root=resolve('dist'),out=resolve('tests/v251-webgl-evidence')
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary'}
 await mkdir(out,{recursive:true})
@@ -78,8 +82,8 @@ try{
   }
   results.push({width,height,mode:'weapon evolution actual models',weapons});
   // Real ordinary-wave spawn at the far end, not a manually positioned close-up.
-  const born=await page.evaluate(()=>{start('endless');s.timers.fill(999);s.gate=s.lootTimer=s.nestTimer=999;update(.001);const e=s.enemies.find(e=>!e.boss);if(!e)throw Error('missing wave spawn');phase='pause';draw(0);const p=renderer.project(e.lane,e.z,.03),far=renderer.project(e.lane,1.65,.03),near=renderer.project(e.lane,.04,.03);return {z:e.z,y:p.y,farY:far.y,nearY:near.y,visible:p.visible}});
-  assert(born.z>=1.17&&born.z<=1.65&&born.visible&&Math.abs(born.y-born.farY)<Math.abs(born.nearY-born.farY)*.25,JSON.stringify(born));
+  const born=await page.evaluate(()=>{start('endless');s.timers.fill(999);s.gate=s.lootTimer=s.nestTimer=999;update(.001);const e=s.enemies.find(e=>!e.boss);if(!e)throw Error('missing wave spawn');phase='pause';draw(0);const p=renderer.project(e.lane,e.z,.03),far=renderer.project(e.lane,4.5,.03),near=renderer.project(e.lane,.04,.03);return {z:e.z,y:p.y,farY:far.y,nearY:near.y,visible:p.visible}});
+  assert(born.z>=3.7&&born.z<=4.5&&born.visible&&Math.abs(born.y-born.farY)<Math.abs(born.nearY-born.farY)*.25,JSON.stringify(born));
   await page.screenshot({path:resolve(out,width+'-far-spawn.png')});
   // First visible frame, not a late close-up: verify actual WebGL output before any rise animation.
   const early=await page.evaluate(()=>{
@@ -138,8 +142,10 @@ try{
     s.enemies.find(e=>e.kind===4).small=true;phase='pause';draw(0)})
   await page.screenshot({path:resolve(out,width+'-monster-lineup.png')})
   const sizes=await page.evaluate(()=>s.enemies.map(e=>({kind:e.kind,...renderer.projectEnemy(e)})))
-  assert(sizes.find(e=>e.kind===2).bodyHeight===3.1&&sizes.find(e=>e.kind===9).bodyHeight===3.1)
-  assert(sizes.find(e=>e.kind===0).bodyHeight===1.96*1.15)
+  // DOPAMINE IV: exact per-species heights (ordinary, non-elite), independently checked in beta12-visual.mjs.
+  assert.equal(sizes.find(e=>e.kind===2).bodyHeight,2.48*1.35)
+  assert.equal(sizes.find(e=>e.kind===9).bodyHeight,2.48*1.34)
+  assert.equal(sizes.find(e=>e.kind===0).bodyHeight,1.96*1.22)
   assert(sizes.every(e=>Number.isFinite(e.x+e.y+e.bodyWidth+e.bodyHeight)))
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;
     for(let i=0;i<4;i++){enemy(false,11+i,i%3-1,.24+i*.13);const e=s.enemies.at(-1);e.elite=false;e.shot=0}
@@ -272,5 +278,9 @@ try{
  results.push(...await lobbyFeedbackEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await locomotionFeedbackEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await ecologyFeedbackEvidence(browser,server.address().port,out,'three-webgl2'))
+ results.push(...await dopamineSurgeEvidence(browser,server.address().port,out,'three-webgl2'))
+ results.push(...await dopamineAirstrikeEvidence(browser,server.address().port,out,'three-webgl2'))
+ results.push(...await dopamineStreetEvidence(browser,server.address().port,out,'three-webgl2'))
+ results.push(...await dopamineCostumeEvidence(browser,server.address().port,out,'three-webgl2'))
  console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release; software results do not certify hardware')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

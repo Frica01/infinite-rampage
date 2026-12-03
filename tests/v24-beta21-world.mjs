@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {chamferedFacade,facadeTint} from '../cartoon-style.mjs';
 import {weatherProfiles,weatherCapacity,weatherBudget,sampleWeather} from '../weather-visuals.mjs';
+import {streetLayout,streetShift,streetCounts} from '../dopamine-street.mjs';
 // Run real world construction/update against CPU stand-ins. No GLSL compilation or GPU claim.
 class Color {
  constructor(x='#ffffff'){this.set(x)}
@@ -22,17 +23,17 @@ const T={Color,Object3D:Obj,BoxGeometry:Geo,BufferGeometry:Geo,BufferAttribute:A
 let rngCalls=0;const math=Object.create(Math);math.random=()=>{rngCalls++;throw Error('visual consumed gameplay RNG')};
 const fakeCtx=new Proxy({createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}}},{get(o,k){return o[k]??(()=>{})}});
 const doc={createElement:()=>({getContext:()=>fakeCtx})};
-const ctx=vm.createContext({T,Math:math,document:doc,chamferedFacade,facadeTint,laneWidth:2.15,worldLaneCount:()=>4,worldLaneCenter:()=>.5,roadsideCenter:(side,x,b)=>side*Math.max(x,4.2+(side>0?-b.min.x:b.max.x)),weatherProfiles,weatherCapacity,weatherBudget,sampleWeather});
+const ctx=vm.createContext({T,Math:math,document:doc,chamferedFacade,facadeTint,laneWidth:2.15,worldLaneCount:()=>4,worldLaneCenter:()=>.5,roadsideCenter:(side,x,b)=>side*Math.max(x,4.2+(side>0?-b.min.x:b.max.x)),weatherProfiles,weatherCapacity,weatherBudget,sampleWeather,streetLayout,streetShift});
 vm.runInContext(fs.readFileSync('battle-world.mjs','utf8').replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.createBattleWorld=createBattleWorld;this.battleAtmosphere=battleAtmosphere;this.roadTextureOffset=roadTextureOffset;',ctx);
 const scene=new Obj(),assets={staticModel:()=>new Obj()},world=ctx.createBattleWorld(scene,assets,t=>t*2.4);
 const groups=scene.children.filter(o=>o.constructor===Obj&&o.children.length>0),outskirts=groups.find(o=>o.children.length===2);assert(outskirts);const [city,windows]=outskirts.children;assert(city.count>0&&windows.count>0);
 let previousChildren=0;
 for(let index=0;index<4;index++){
- const lighting=world.update(index,8,'high',{active:true});assert.equal(lighting.profile,index);assert.equal(lighting.visibleProps,32);assert.equal(lighting.weatherCount,96);assert.equal(lighting.accentCount,144);
+ const lighting=world.update(index,8,'high',{active:true});assert.equal(lighting.profile,index);assert.equal(lighting.visibleProps,32);assert.equal(lighting.weatherCount,96);assert.equal(lighting.accentCount,144);assert.equal(lighting.streetBatches,2);assert.equal(lighting.streetInstances,streetCounts(index,'high').reduce((a,b)=>a+b,0));
  assert.equal(city.visible,index<2);assert.equal(windows.visible,index<2);assert(scene.fog.density>=.010&&scene.fog.density<=.012);
  const models=scene.children.filter(x=>x.constructor===Obj&&x.children.length===0&&Math.abs(x.position.x??0)>4.2);assert.equal(models.length,32);assert(models.every(x=>Math.abs(x.position.x)>=5.2));
  if(index)assert.equal(scene.children.length,previousChildren);previousChildren=scene.children.length;
- const frozen=world.update(index,8,'low',{active:true,locked:true});assert.equal(frozen.weatherCount,0);assert.equal(frozen.visibleProps,16);assert.equal(frozen.accentCount,72);
+ const frozen=world.update(index,8,'low',{active:true,locked:true});assert.equal(frozen.weatherCount,0);assert.equal(frozen.visibleProps,16);assert.equal(frozen.accentCount,72);assert.equal(frozen.streetBatches,2);assert.equal(frozen.streetInstances,streetCounts(index,'low').reduce((a,b)=>a+b,0));
 }
 assert.equal(rngCalls,0);assert(Math.abs(ctx.roadTextureOffset(150)-21)<1e-9);
 console.log('PASS: actual world construction/update (CPU mock), four palettes, city batches only on urban maps, 32/16 props, no leaked scene children, roadside clearance and boss weather suppression');

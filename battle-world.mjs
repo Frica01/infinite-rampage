@@ -2,6 +2,7 @@ import * as T from 'three'
 import { chamferedFacade, facadeTint } from './cartoon-style.mjs'
 import { laneWidth, roadsideCenter, worldLaneCount, worldLaneCenter } from './battle-view.mjs'
 import { weatherProfiles, weatherCapacity, weatherBudget, sampleWeather } from './weather-visuals.mjs'
+import { streetLayout, streetShift } from './dopamine-street.mjs'
 
 const palettes = [
   // Cyan city / violet neon / coral lava / jade alien: keep road darker and less chromatic than props.
@@ -291,6 +292,15 @@ export function createBattleWorld(scene, assets, roadDistance) {
     base.frustumCulled=glow.frustumCulled=false;group.visible=false;
     return {group,base,glow,baseCount:layout.solid.length,glowCount:layout.glow.length};
   });
+  // Two unshadowed instance batches per active world. Geometry/material shared across all four layouts.
+  const mascotMaterial=new T.MeshStandardMaterial({roughness:.88,metalness:0});
+  const mascotRound=new T.SphereGeometry(.5,10,6);
+  const streets=palettes.map((_,index)=>{
+    const group=new T.Group(),layout=streetLayout(index);scene.add(group);group.visible=false;
+    const boxes=batch(group,mascotMaterial,layout.box),rounds=batch(group,mascotMaterial,layout.round,false,mascotRound);
+    boxes.frustumCulled=rounds.frustumCulled=false;
+    return {group,boxes,rounds,boxCount:layout.box.length,roundCount:layout.round.length,lowBox:layout.box.filter(v=>v[8]==='low').length,lowRound:layout.round.filter(v=>v[8]==='low').length}
+  });
   const props = []
   const propSets = [
     [['StreetLights',3.65],['TrafficBarrier_1',1.13],['Container_Green',2.65],['WaterTower',4.6]],
@@ -357,6 +367,7 @@ export function createBattleWorld(scene, assets, roadDistance) {
       a.base.count=quality==='low'?a.baseCount/2:a.baseCount;a.glow.count=quality==='low'?a.glowCount/2:a.glowCount;
       a.glow.material.color.set('#ffffff').multiplyScalar(worldAccentLight(index,visualTime,bossMix));accentCount=a.base.count+a.glow.count;}
     lighting.accentCount=accentCount;lighting.bossMix=bossMix;
+    for(let i=0;i<streets.length;i++){const a=streets[i];a.group.visible=i===index;if(i!==index)continue;a.group.position.z=streetShift(distance);a.boxes.count=quality==='low'?a.lowBox:a.boxCount;a.rounds.count=quality==='low'?a.lowRound:a.roundCount;lighting.streetInstances=a.boxes.count+a.rounds.count;lighting.streetBatches=2;}
     let visibleProps=0;
     for (const item of props) {
       // Decorative roadside assets only: keep a balanced subset on low quality.
@@ -368,7 +379,7 @@ export function createBattleWorld(scene, assets, roadDistance) {
         model.scale.setScalar(item.height)
         model.rotation.y = item.side * 0.52 + noise(item.seed) * 0.35
         const bounds = new T.Box3().setFromObject(model)
-        item.x = roadsideCenter(item.side, 6.3 + noise(item.seed) * (item.height > 3 ? 8 : 1.2), bounds)
+        item.x = roadsideCenter(item.side, 9.4 + noise(item.seed) * (item.height > 3 ? 8 : 1.2), bounds)
         scene.add(model)
         item.model = model
       }

@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import {resolve} from 'node:path'
+import {captureDesktopWebGL} from './desktop-webgl-evidence.mjs'
+export async function dopamineSurgeEvidence(browser,port,out,engine){
+ const results=[];
+ for(const [width,height] of [[390,844],[844,390],[1280,720]]){
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:width<900}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  try{
+   await page.goto('http://127.0.0.1:'+port+'/?view=0');await page.waitForFunction(e=>window.__battleRenderStats?.engine===e,engine,{timeout:60000});
+   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=8;draw(0)});
+   const button=page.locator('#manualSurge');await button.waitFor({state:'visible'});assert(await button.isEnabled());
+   const box=await button.boundingBox();assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1)
+   await captureDesktopWebGL(page,resolve(out,'dopamine-surge-ready-'+width+'x'+height+'.png'),engine,width);
+   if(width<900)await button.tap();else await button.click();
+   assert(await button.isDisabled());assert.equal(await page.evaluate(()=>s.manualSurges),1);
+   await page.evaluate(()=>{phase='pause';draw(0)});
+   const initial=await page.evaluate(()=>s.enemies.map(e=>[e.z,formationDepth(e)]));
+   assert.equal(initial.length,6);assert(initial.every(([z,b])=>z>b&&z<=4.5));
+   // A deterministic real simulation step supplies the same world positions to both renderers.
+   for(const [name,dt] of [['mid',.30],['joined',.72]]){
+    const data=await page.evaluate(async dt=>{update(dt);for(let i=0;i<3;i++){await new Promise(r=>requestAnimationFrame(r));draw(0)}return {depths:s.enemies.map(e=>({z:e.z,base:formationDepth(e),entry:!!e.roadEntry})),engine:window.__battleRenderStats.engine}},dt)
+    assert.equal(data.engine,engine);assert.equal(data.depths.length,6);
+    if(name==='joined')assert(data.depths.every(e=>!e.entry&&e.z===e.base&&e.z<=1.65));
+    await captureDesktopWebGL(page,resolve(out,'dopamine-surge-'+name+'-'+width+'x'+height+'.png'),engine,width);
+   }
+   await page.evaluate(()=>{start('campaign');draw(0)});assert(await button.isHidden());assert.deepEqual(errors,[]);
+   results.push({mode:'DOPAMINE II physical road entry and manual wave',engine,width,height,initial})
+  }finally{await page.close()}
+ }
+ return results
+}

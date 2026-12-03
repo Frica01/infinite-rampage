@@ -1,5 +1,6 @@
 import { heroWeaponYaw } from './weapon-evolution.mjs'
 import { updateHeroIdentity } from './hero-identity.mjs'
+import { updateFunCostume } from './fun-costumes.mjs'
 import * as T from 'three'
 import { allowBloom, bodyPoseTargets, advanceEnemyGait, squadGait, hitPulse, chibiMotion, chibiDeathTilt } from './cartoon-style.mjs'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
@@ -157,7 +158,7 @@ export function createBattleRenderer(canvas, adapters) {
     return ok
   }
 
-  function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.kind===5&&e.feeds>=2?'#e8a0ff':e.kind===5&&e.feeds===1?'#c69bff':e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':'#ffffff'}
+  function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.kind===5&&e.feeds>=2?'#e8a0ff':e.kind===5&&e.feeds===1?'#c69bff':e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':(['#a6ff81','#ffc287','#ffac80','#a3bcff','#80ffd4','#e7a4ff','#ffe2a2','#ff9a7d','#ffffff','#8bd9ff','#8bffcb','#ffd477','#c0a2ff','#ffab86','#81ffe3'][e.kind]??'#ffffff')}
   function drawEnemy(enemy, playerLane, time, timing, dead = false, quality='medium') {
     if(dead&&!enemy.boss&&!enemy.nest&&time-enemy.deathTime>=(adapters.deathBodyPose?.(enemy,0).duration??.58))return
     const { key, height: tall, horizontal } = enemyAppearance(enemy)
@@ -215,7 +216,7 @@ export function createBattleRenderer(canvas, adapters) {
       if (shieldFlash > .15) color = '#a9e8ff'
       if (reaction > .10) color = '#ffd2a0'
     }
-    actor.color(color, dead || enemy.nest ? 0 : (color==='#ffffff'?0:.16))
+    actor.color(color, dead || enemy.nest ? 0 : (color==='#ffffff'?0:enemy.kind===5&&enemy.feeds?.32:.20))
     actor.animationLag += timing.dt
     const interval = !enemy.boss && !dead ? (enemy.z > 1 ? (pressure < .83 ? .25 : .18) : enemy.z > .72 ? (pressure < .83 ? .15 : .10) : enemy.z > .40 ? .05 : pressure < .83 ? .033 : 0) : 0
     const distant = !enemy.boss && !dead && !enemy.rangedCast && !winding && !dashing && enemy.z > .72
@@ -295,7 +296,7 @@ export function createBattleRenderer(canvas, adapters) {
       if (!actor) continue
       actor.squadEvolved=evolved
       actor.contactVehicle=vehicle
-      if(isHero&&!vehicle)actor.identityParts=updateHeroIdentity(actor,state.role,quality,state.outfitTier)
+      if(isHero&&!vehicle){actor.identityParts=updateHeroIdentity(actor,state.role,quality,state.outfitTier);actor.funParts=updateFunCostume(actor,state.funCostume??0);if(actor.heroIdentity)actor.heroIdentity.visible=!state.funCostume}
       squadContacts.push(actor)
       let position
       if (isHero) position = { x: 0, z: .045 }
@@ -479,7 +480,7 @@ export function createBattleRenderer(canvas, adapters) {
     }finally{if(active)gpuTimer.end()}
     renderCost += (performance.now() - started - renderCost) * .05
     const equippedHero=state&&!state.heroRide?actors.get(slots[0]):null;
-    report = { heroIdentity:equippedHero?.heroIdentity?{role:state.role,parts:equippedHero.identityParts,tier:state.outfitTier??0}:null, heroEquipment:equippedHero?.weapon?{index:equippedHero.weaponIndex,quality:equippedHero.weaponQuality,rank:equippedHero.weaponRank,extent:equippedHero.weaponExtent,yaw:equippedHero.squadYaw,parts:equippedHero.weapon.getObjectByName('weapon-ornament')?.children.length??0}:null, engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
+    report = { funCostume:equippedHero?.funCostumeId??0,funParts:equippedHero?.funParts??0,heroIdentity:equippedHero?.heroIdentity?{role:state.role,parts:equippedHero.identityParts,tier:state.outfitTier??0}:null, heroEquipment:equippedHero?.weapon?{index:equippedHero.weaponIndex,quality:equippedHero.weaponQuality,rank:equippedHero.weaponRank,extent:equippedHero.weaponExtent,yaw:equippedHero.squadYaw,parts:equippedHero.weapon.getObjectByName('weapon-ornament')?.children.length??0}:null, engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,streetInstances:atmosphere.streetInstances,streetBatches:atmosphere.streetBatches,bossAtmosphere:atmosphere.bossMix,
       frame: generation, calls: gl.info.render.calls, triangles: gl.info.render.triangles,
       playerTrailCount:effects.playerTrailCount,hostileCoreCount:effects.hostileCoreCount,gateCount:effects.gateCount,warningCount:effects.warningCount,gateShardCount:effects.gateShardCount,deathFragmentCount:effects.deathFragmentCount,objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
       frameCpuMs: renderCost, ...gpuTimer.stats(), bufferResizes, selectedQuality, scale, pressure, bufferWidth:canvas.width,bufferHeight:canvas.height, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
