@@ -323,3 +323,9 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 #hud #airstrikeButton:disabled{background:#263945;color:#c0d0dc;border-color:#72838c;box-shadow:none;opacity:.85}
 #hud #airstrikeButton[hidden]{display:none!important}
 @media(max-height:460px){#hud #airstrikeButton{bottom:max(102px,calc(env(safe-area-inset-bottom) + 94px));min-height:53px;width:96px;padding:5px}}
+
+/* Confirmed regression: keep active buttons below the normal lane-tap zone. */
+#hud #manualSurge,#hud #airstrikeButton{bottom:max(8px,env(safe-area-inset-bottom));width:88px;min-height:50px;padding:5px;font-size:11px}
+#hud #blinkControls{bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));width:98px}
+#hud #sortieGuide{bottom:max(80px,calc(env(safe-area-inset-bottom) + 72px));left:12px;transform:none;max-width:calc(100% - 128px);font-size:11px}
+@media(max-height:460px){#hud #manualSurge,#hud #airstrikeButton{width:88px;min-height:48px}#hud #blinkControls{bottom:max(72px,calc(env(safe-area-inset-bottom) + 64px))}#hud #sortieGuide{bottom:max(72px,calc(env(safe-area-inset-bottom) + 64px));max-width:calc(100% - 130px)}}

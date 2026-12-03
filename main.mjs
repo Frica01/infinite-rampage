@@ -5,6 +5,8 @@ import game from './game.js?url&no-inline'
 import { createBattleRenderer } from './battle-renderer.mjs'
 import { startHeroPreview } from './preview-three.mjs'
 import { installSaveBackup } from './save-backup.mjs'
+import { paintStreet } from './dopamine-street.mjs'
+globalThis.rampagePaintStreet=paintStreet
 
 // Four lanes are the sole battle layout; legacy query strings are intentionally ignored.
 globalThis.createBattleRenderer = createBattleRenderer
