@@ -484,11 +484,44 @@ function enemyCanvasMetrics(e,k,lanePixels){
  const horizontal=special?1:Math.min(desired,Math.max(1,.88*lanePixels/Math.max(1,2.9*18*k*base)))/growth;
  return {k:k*height,r,horizontal};
 }
+// PLAYER FEEDBACK III: locomotion is a pure visual sample, never a combat position.
+ // A shared deterministic clock keeps the same species identity in Canvas and Three.
+ const locomotionTypes=['walk','run','roll','fly','hop','prowl','crawl','run','walk','heavy','hover','wheel','crawl','heavy','hover'];
+function enemyLocomotion(e,time,quality='medium',out={}){
+ const type=locomotionTypes[e.kind]||'walk',age=Math.max(0,time-(e.visualBornAt??0));
+ const speed=Math.max(0,Math.min(1,(e.walkSpeed??1.8)/1.8)),moving=speed>.08;
+ const phase=(age*(type==='run'?2.5:type==='roll'?1.15:type==='hop'?1.35:type==='crawl'?1.7:1.1)+(e.kind||0)*.173)%1;
+ const wave=Math.sin(phase*Math.PI*2),beat=Math.abs(wave),lite=quality==='low'&&e.z>.85;
+ out.mode=type;out.lift=out.pitch=out.bank=out.turn=0;out.squash=out.width=1;out.phase=phase;out.stride=0;
+ if(e.dead||e.boss||e.nest){out.mode='neutral';return out}
+ // Grounded warning positions and authentic dash/armed states always win.
+ const state=e.melee?.state;
+ if(state==='dash'){out.mode='charge';out.pitch=.19;out.squash=.91;out.stride=speed;return out}
+ if(e.cast||e.rangedCast||e.blinkCast||e.impact||['windup','armed','recover'].includes(state)){out.mode='warning';return out}
+ if(type==='fly'||type==='hover'){out.lift=(type==='fly'?.53:.32)+(type==='fly'?.16:.11)*wave;out.bank=lite?0:wave*.13*speed;out.pitch=type==='fly'?-.08*speed:0;return out}
+ if(!moving)return out;
+ out.stride=wave*speed;
+ switch(type){
+  case 'roll':out.turn=phase*Math.PI*2;out.squash=.70;out.width=.93;break;
+  case 'hop':{const arc=Math.sin(Math.PI*phase);out.lift=.43*arc*speed;out.squash=1+(.14*arc-.15*(1-arc))*speed;out.width=1/Math.sqrt(out.squash);break}
+  case 'run':out.pitch=.15*speed;out.lift=.09*beat*speed;out.bank=.075*wave*speed;break;
+  case 'crawl':out.pitch=.16*speed;out.squash=1-.18*speed;out.bank=.045*wave*speed;break;
+  case 'prowl':out.pitch=.09*speed;out.lift=.045*beat*speed;out.bank=.11*wave*speed;break;
+  case 'heavy':out.lift=.035*beat*speed;out.bank=.035*wave*speed;out.squash=1-.065*beat*speed;break;
+  case 'wheel':out.pitch=.09*speed;out.bank=.08*wave*speed;break;
+  default:out.lift=.055*beat*speed;out.bank=.07*wave*speed;break;
+ }
+ if(lite){out.bank*=.5;out.stride*=.65}
+ return out
+}
 function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
  const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#7950d3':e.themeColor||colors[0],dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
  const shape=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,Math.PI*2);ctx.fill()};
  ctx.save();ctx.translate(p.x,p.y);ctx.scale(r*horizontal,r);shape(0,0,.95,.34,'#0005');
- const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;const life=lifePose(e,t,((t*(kind===1?1.5:.8)+e.z*2)%1),move>0,e.z>.85?'low':'medium');ctx.translate(0,bob-life.lift);ctx.rotate(life.roll);ctx.scale(1-life.squash*.4,1+life.squash);if(!warning&&!e.nest){const v=elasticImpact(t-(e.lastBodyHit??-100),e.hitStrength??.5)*(e.boss?.035:.17);ctx.scale(1+v*.55,1-v)}const fill=flash?feedback:e.rareHunt?'#c74bf2':e.mutation==='晶化'?'#24c9ed':e.mutation==='狂暴'?'#ff493e':e.mutation==='巨型'?'#eaa34b':e.elite&&!e.boss&&!e.nest?'#f3b51c':base;
+ const locomotion=enemyLocomotion(e,t,e.z>.85?'low':'medium');
+ const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;const life=lifePose(e,t,((t*(kind===1?1.5:.8)+e.z*2)%1),move>0,e.z>.85?'low':'medium');ctx.translate(0,bob-life.lift-locomotion.lift*.82);ctx.rotate(life.roll+locomotion.bank);ctx.scale((1-life.squash*.4)*locomotion.width,(1+life.squash)*locomotion.squash);if(!warning&&!e.nest){const v=elasticImpact(t-(e.lastBodyHit??-100),e.hitStrength??.5)*(e.boss?.035:.17);ctx.scale(1+v*.55,1-v)}const fill=flash?feedback:e.rareHunt?'#c74bf2':e.mutation==='晶化'?'#24c9ed':e.mutation==='狂暴'?'#ff493e':e.mutation==='巨型'?'#eaa34b':e.elite&&!e.boss&&!e.nest?'#f3b51c':base;
+ // Roll the existing rock silhouette around its body centre, leaving the ground shadow fixed.
+ if(locomotion.mode==='roll'&&move>0){ctx.save();ctx.translate(0,-1.05);ctx.rotate(locomotion.turn);shape(0,0,.99,1.03,fill);for(let i=0;i<5;i++){const a=i*Math.PI*2/5;shape(Math.cos(a)*.58,Math.sin(a)*.58,.28,.22,dark)}shape(0,0,.36,.33,accent);ctx.restore();ctx.restore();return}
  if(e.nest){shape(0,-.68,.92,.68,dark);shape(0,-.83,.72,.43,accent);shape(0,-.55,.22,.22,fill);ctx.restore();return}
  const eyes=(y,w=.36)=>{const fierce=[0,1,2,7,8,9].includes(kind),blink=!warning&&((t+e.z*3+kind*.37)%4.3)<.10,openness=blink?.16:warning?1.18:1;for(const side of [-1,1]){shape(side*w,y,.20,(fierce?.16:.24)*openness,kind===6?'#4c4265':'#fff4db');shape(side*w,y+.015,.092,(fierce?.085:.13)*openness,kind===6?accent:'#26394c');if(!blink)shape(side*w-.025,y-.025,.032,.035,'#fff');if(fierce){ctx.save();ctx.translate(side*w,y-.15);ctx.rotate(side*.28);shape(0,0,.23,.05,dark);ctx.restore()}else if([4,5,10].includes(kind))shape(side*w*1.48,y+.19,.09,.04,'#f7a6af')}};
  if(e.boss&&e.bossArt){
@@ -516,8 +549,8 @@ function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
  else if(kind===14){const drift=.09*Math.sin(t*4);for(let j=0;j<5;j++){ctx.strokeStyle=dark;ctx.lineWidth=.12;ctx.beginPath();ctx.moveTo((j-2)*.26,-.85+drift);ctx.quadraticCurveTo((j-2)*.34+Math.sin(t*5+j)*.15,-.42,(j-2)*.25,-.12+drift);ctx.stroke()}shape(0,-1.35+drift,1.04,.84,fill);for(let j=0;j<5;j++)shape((j-2)*.29,-1.91+Math.abs(j-2)*.14+drift,.13,.15,accent);eyes(-1.28+drift);shape(0,-1.02+drift,.15,.06,dark)}
  else if(kind===4){shape(0,-.83,1.04,.94,fill);shape(0,-.47,.63,.32,accent);eyes(-1.08);shape(0,-.85,.16,.06,dark)}
  else if(kind===3){shape(0,-1.12,.95,.71,fill);for(const side of [-1,1]){shape(side*.97,-1.1,.45,.25,dark);shape(side*.97,-1.28,.34,.095,accent)}shape(0,-1.15,.66,.32,dark);shape(0,-1.15,.27,.22,accent);shape(0,-.43,.30,.16,accent)}
- else if(kind===1){for(const side of [-1,1])shape(side*.5,-.19+side*life.stride*.15,.22,.32,dark);shape(0,-.77,.99,.61,fill);shape(0,-1.35,.70,.62,fill);for(const side of [-1,1])shape(side*.53,-1.87,.22,.40,dark);eyes(-1.45,.29);shape(0,-1.11,.42,.22,accent);shape(0,-1.2,.16,.09,dark);for(const side of [-1,1])shape(side*.15,-1.01,.055,.075,'#fff4db')}
- else{const heavy=[2,8,9].includes(kind),width=heavy?.86:.64;for(const side of [-1,1]){shape(side*.34,-.22+side*(bob+life.stride*.11),.23,.34,dark);shape(side*(width+.08),-.95,heavy?.38:.25,heavy?.48:.36,fill)}shape(0,-1,width,.80,kind===6||kind===10?dark:fill);shape(0,-1.76,heavy?.73:.79,.65,fill);eyes(-1.85);shape(0,-1.55,.18,.06,dark);if(kind===6){for(const x of [-.11,0,.11])shape(x,-1.54,.04,.055,'#fff4db')}shape(0,-.97,.34,.31,accent);
+ else if(kind===1){for(const side of [-1,1])shape(side*.5,-.19+side*(life.stride*.15+locomotion.stride*.24),.22,.32,dark);shape(0,-.77,.99,.61,fill);shape(0,-1.35,.70,.62,fill);for(const side of [-1,1])shape(side*.53,-1.87,.22,.40,dark);eyes(-1.45,.29);shape(0,-1.11,.42,.22,accent);shape(0,-1.2,.16,.09,dark);for(const side of [-1,1])shape(side*.15,-1.01,.055,.075,'#fff4db')}
+ else{const heavy=[2,8,9].includes(kind),width=heavy?.86:.64;for(const side of [-1,1]){shape(side*.34,-.22+side*(bob+life.stride*.11+locomotion.stride*.15),.23,.34,dark);shape(side*(width+.08),-.95,heavy?.38:.25,heavy?.48:.36,fill)}shape(0,-1,width,.80,kind===6||kind===10?dark:fill);shape(0,-1.76,heavy?.73:.79,.65,fill);eyes(-1.85);shape(0,-1.55,.18,.06,dark);if(kind===6){for(const x of [-.11,0,.11])shape(x,-1.54,.04,.055,'#fff4db')}shape(0,-.97,.34,.31,accent);
  if(kind===0)shape(-.30,-2.27,.32,.12,dark);if(kind===5||kind===8){for(const side of [-1,1])shape(side*.54,-2.29,.20,.34,accent)}if(kind===6||kind===10){shape(.94,-1.1,.09,.88,dark);shape(.94,-1.95,.26,.26,accent)}if(kind===7){shape(0,-.93,.52,.51,dark);shape(0,-.93,.28,.28,accent);shape(0,-2.40,.10,.16,accent)}if(kind===9){shape(0,-.95,.91,.72,dark);shape(0,-.95,.73,.57,accent);shape(0,-.95,.33,.27,fill)}}
  ctx.restore();
 }

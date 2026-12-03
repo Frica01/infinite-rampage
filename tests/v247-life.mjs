@@ -40,3 +40,22 @@ run('s.t+=1;drawLifeDetails(ctx,()=>({x:100,y:100,k:1}),s,"low")');assert.equal(
 run('start("endless")');assert.equal(run('supportLife.has(s)'),false)
 run('Math.random=()=>{throw Error("visual RNG")};lifePose({kind:4,z:.5},1,.25,true,"high");drawLifeDetails(ctx,()=>({x:100,y:100,k:1}),s,"high")')
 console.log('PASS: four hero idle profiles, exact support lifecycle, bounded visual effects, fresh run and RNG isolation')
+
+// PLAYER FEEDBACK III: shared pure locomotion, bounded and deterministic for all species.
+const modes=new Set();
+for(let k=0;k<15;k++)for(const q of ['low','high'])for(let j=0;j<40;j++){
+ const p=run('enemyLocomotion({kind:'+k+',z:.5,walkSpeed:2,visualBornAt:0},'+j/10+',"'+q+'")');
+ modes.add(p.mode);assert(Object.entries(p).every(([k,v])=>k==='mode'||Number.isFinite(v)));
+ assert(p.lift>=0&&p.lift<=.70&&p.squash>=.70&&p.squash<=1.15&&Math.abs(p.pitch)<=.19&&Math.abs(p.bank)<=.13);
+}
+for(const mode of ['walk','run','roll','fly','hop','crawl','hover','heavy'])assert(modes.has(mode));
+for(let k=0;k<15;k++){
+ const p=run('enemyLocomotion({kind:'+k+',z:.5,walkSpeed:2,melee:{state:"windup"}},2,"high")');assert.equal(p.mode,'warning');assert.equal(p.turn,0);assert.equal(p.lift,0);
+ const d=run('enemyLocomotion({kind:'+k+',z:.5,dead:true},2,"high")');assert.equal(d.mode,'neutral');
+}
+assert.equal(run('enemyLocomotion({kind:13,melee:{state:"dash"}},2).mode'),'charge');
+assert(run('enemyLocomotion({kind:3,walkSpeed:2},1).lift>.3'));
+assert(run('enemyLocomotion({kind:2,walkSpeed:2},1).turn>0'));
+assert.equal(run('enemyLocomotion({kind:2,walkSpeed:0},1).turn'),0);
+assert(run('(()=>{const e={kind:4,z:.4,lane:1,walkSpeed:2,hp:50},before=JSON.stringify(e);enemyLocomotion(e,2);return before===JSON.stringify(e)})()'));
+console.log('PASS: shared species locomotion, warning/death precedence, bounds, deterministic and no combat mutation');

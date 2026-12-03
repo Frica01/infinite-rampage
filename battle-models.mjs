@@ -216,7 +216,7 @@ export function createModelActor(key, animated = true) {
 export function createFarModelBatch(key, scene, capacity = 180) {
   const asset = models.get(key)
   if (!asset) return null
-  const model = clone(asset.frame), dummy = new Object3D(), tint = new Color(), point = new Vector3()
+  const model = clone(asset.frame), dummy = new Object3D(), tint = new Color(), point = new Vector3(), pivot=new Vector3()
   const mixer = asset.animations.length ? new AnimationMixer(model) : null
   const order=key==='ChibiEnemy3'?['Fast_Flying','Flying_Idle','Run','Idle']:['Walk','Run','Fast_Flying','Flying_Idle','Crawl','Idle']
   const clip = order.map(name => asset.animations.find(a => a.name === name)).find(Boolean)
@@ -266,10 +266,19 @@ export function createFarModelBatch(key, scene, capacity = 180) {
   }
   return {
     clear() { for (const group of poses) for (const batch of group) batch.count=0 },
-    add(phase, x, y, z, height, heading, color, horizontal=height) {
+    add(phase, x, y, z, height, heading, color, horizontal=height, locomotion=null) {
       const group=poses[phase&1]
       if (group[0].count>=capacity) return false
-      dummy.position.set(x,y,z); dummy.scale.set(horizontal,height,horizontal); dummy.rotation.set(0,heading,0); dummy.updateMatrix()
+      dummy.position.set(x,y,z); dummy.scale.set(horizontal,height,horizontal); dummy.rotation.set(0,heading,0);
+      if(locomotion){
+        dummy.scale.y*=locomotion.squash;dummy.scale.x*=locomotion.width;dummy.scale.z*=locomotion.width;
+        if(locomotion.mode==='roll'&&locomotion.turn!==0){
+          dummy.rotation.set(locomotion.turn,heading,0,'YXZ');
+          pivot.set(0,-dummy.scale.y*.5,0).applyEuler(dummy.rotation);
+          dummy.position.add(pivot);dummy.position.y+=height*.58;
+        }else dummy.rotation.set(locomotion.pitch,heading,locomotion.bank,'YXZ');
+      }
+      dummy.updateMatrix()
       tint.set(color)
       for (const batch of group) { const i=batch.count++; batch.setMatrixAt(i,dummy.matrix); batch.setColorAt(i,tint) }
       return true
