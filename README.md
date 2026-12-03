@@ -1,3 +1,9 @@
+## PLAYER REVOLUTION III FINAL · 声临其境（2026-12-04，实际阻塞修复）
+
+- 复查PR #44 HEAD 51407877ce77d6bc48f7a90faee0027556e2dc1a / CI 47166204968：FAST、npm test、build成功，Canvas test:ui失败（sensory-battle-browser.mjs:31 weapons did not continue firing），其后40组平衡/WebGL/Docker未执行。未合并main。下载真实Canvas产物15755928032（322 PNG/9 JSON/2 WAV），实际目视抽查9张神掌/吞噬横竖屏截图；5份技能报告均实际解码2、有效神掌/闪现触发、失败闪现不增播；3份融合报告验证锁定、爆发、成长、1.16→1.566→2.03。实际WAV 24kHz mono，闪身0.42秒SHA256 b1907d742f8b06008a014fdb6b1a412f607b108b98de9e9eef8546f7be0694a7，神掌2.18秒SHA256 be666843acca0a66dac9dfa4246e9e0da077e50b5d77bb5b13391eb4a835d5a3；供用户试听，不是人工听感或真机证明。连续实战失败之前技能与普通总线PCM阈值断言已通过，但原测试未在失败前写出计量报告，不能声称具体幅值或完整实战通过。
+- 精确确认测试错误：game.js s.shots 是弹道数量属性（buff增减、伤害/弹数计算），不是累计开火次数。正常射击更新 s.lastFire[i]=s.t，并经recordVisualShot和sound产生实际武器音源；battleAudio.stats().shotStarts记录真实开播声部数。仅修tests/sensory-battle-browser.mjs：连招后每样本记录lastFire、shotStarts、原PCM/混音数据；要求在技能仍活跃、普通混音26%时出现新的实际开火时间及新增武器音源，两项同时成立；原双PCM阈值、连招、自然吞噬、正常开局、原40组与全量门禁均未移除或放宽。先落盘实际音频计量JSON及截图再进行后续断言，失败也保留证据。没有修改运行时代码。候选重新集中CI，待真实产物验收。
+- V2.8.3不变、不新增功能、不新增闪现按钮、不自动部署。真人喝喊及微信真机听感未验；未达到最终冻结条件。仅修确认失败的测试语义，保留实际连续战斗门禁。
+
 ## PLAYER REVOLUTION III · 声震四方·异种觉醒（候选，2026-12-04）
 
 - 本轮基于真实玩家技能听不到、吞噬看不到反馈解冻。旧24声部满载复现闪身/神掌请求均false；新普通高优先级上限22，原总24内保留两主动技能、独立技能/普通增益通道，双技能可同时播（同技能不叠放），普通音效在技能时26%、音乐32%相对音量，短渐变恢复，用户静音/音量仍最高优先。原生WAV解码及原冷却保留，未解码使用有保留位的分层降级。捕获pointerup/touchend等手势尝试WebKit恢复；仅实际已成功技能请求可在450ms内等待resume，暂停/切局epoch丢弃，不补播旧技能。音色增加短打及手机扬声器更容易呈现的谐波；非语言原创foley，非真人喝喊，仍需人工试听。

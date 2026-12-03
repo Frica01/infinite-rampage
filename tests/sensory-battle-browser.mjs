@@ -24,12 +24,17 @@ export async function sensoryBattleEvidence(browser,port,out,engine){
    if(!skill&&state.energy>=100&&state.ready&&state.targets>=4){
     const before=await page.evaluate(()=>battleAudio.stats());await page.waitForFunction(()=>battleAudio.stats().skillTypes.length===0,undefined,{timeout:10000});
     const armed=await page.evaluate(()=>phase==='play'&&s.airstrikeEnergy>=100&&s.t>=s.playerBlinkReady&&s.enemies.some(airstrikeTarget));if(!armed)continue;
-    const launch=await page.evaluate(()=>{const before=battleAudio.stats(),target=s.lane>=1?-1:2;const blink=moveToLane(target),palm=launchAirstrike();return {before,blink,palm,after:battleAudio.stats(),shots:s.shots,kills:s.kills,enemies:s.enemies.length}});
+    const launch=await page.evaluate(()=>{const before=battleAudio.stats(),target=s.lane>=1?-1:2;const blink=moveToLane(target),palm=launchAirstrike();return {before,blink,palm,after:battleAudio.stats(),t:s.t,lastFire:Math.max(-100,...(s.lastFire||[])),projectilesPerVolley:s.shots,kills:s.kills,enemies:s.enemies.length}});
     assert(launch.blink&&launch.palm&&launch.after.skillTypes.includes('playerBlink')&&launch.after.skillTypes.includes('airstrike')&&launch.after.voices<=24&&launch.after.ordinaryMix===.26,JSON.stringify(launch));
-    const meters=[];for(let i=0;i<15;i++){await page.waitForTimeout(60);meters.push(await page.evaluate(()=>({rms:__sensoryRead(),audio:battleAudio.stats(),t:s.t,shots:s.shots})))}
+    const meters=[];for(let i=0;i<15;i++){await page.waitForTimeout(60);meters.push(await page.evaluate(()=>({rms:__sensoryRead(),audio:battleAudio.stats(),t:s.t,lastFire:Math.max(-100,...(s.lastFire||[])),projectilesPerVolley:s.shots})))}
+    // s.shots is projectiles per volley, not a monotonically increasing fire counter.
+    // Require a new real weapon emission AND a new weapon audio source during the skill mix.
+    // Preserve raw evidence even if a later assertion fails.
+    skill={before,launch,meters};await writeFile(resolve(out,'sensory-live-skill-meters.json'),JSON.stringify({engine,...skill},null,2));
+    await page.screenshot({path:resolve(out,'sensory-live-skills.png')});
     assert(meters.some(x=>x.rms[1]>.015),'no measured skill-bus PCM');assert(meters.some(x=>x.rms[0]>.001),'ordinary combat bus did not produce PCM');
-    assert(meters.some(x=>x.shots>launch.shots),'weapons did not continue firing');
-    skill={before,launch,meters};await page.screenshot({path:resolve(out,'sensory-live-skills.png')});await page.evaluate(()=>{window.__sensorySkillDone=true});
+    assert(meters.some(x=>x.lastFire>launch.t&&x.audio.shotStarts>launch.after.shotStarts&&x.audio.skillTypes.length>0&&x.audio.ordinaryMix===.26),'no new actual weapon fire and weapon audio while active skill mix: '+JSON.stringify({launch,meters}));
+    await page.evaluate(()=>{window.__sensorySkillDone=true});
    }
    if(!lock&&state.cast){lock=state;await page.screenshot({path:resolve(out,'sensory-natural-lock.png')});await page.evaluate(()=>{window.__sensoryLock=true})}
    if(state.completed>0&&!merge){merge=state;await page.screenshot({path:resolve(out,'sensory-natural-evolution.png')});await page.evaluate(()=>{window.__sensoryMerge=true})}
