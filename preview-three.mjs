@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { updateHeroIdentity } from './hero-identity.mjs'
+import { updateFunCostume } from './fun-costumes.mjs'
 import { portraitFraming, heroShowcasePose } from './cartoon-style.mjs'
 import { battleAssets, createModelActor, heroModels } from './battle-models.mjs'
 
@@ -103,6 +104,7 @@ export function startHeroPreview() {
       angle += (targetAngle-angle)*(1-Math.exp(-dt*16))
       actor.root.rotation.y = angle
       const tier=globalThis.rampageOutfitTier??0;updateHeroIdentity(actor,role,'high',tier);canvas.dataset.outfitTier=String(tier);
+      const fun=globalThis.rampageFunPreview??0;const count=updateFunCostume(actor,fun);if(actor.heroIdentity)actor.heroIdentity.visible=!fun;canvas.dataset.funCostume=String(fun);canvas.dataset.funParts=String(count);
       const epic=Boolean(globalThis.rampageEpicPreview),epicColors=['#25f1bd','#ffad40','#b67aff','#30caff'];
       actor.color(epic?epicColors[role]:['#ffffff', '#f4adef', '#ffdc9e', '#89dfff', '#c5a4ff', '#83e6c6', '#d69be9'][+skin.value],epic?.23:0)
       stage.material.color.set(epic?epicColors[role]:'#5b7b86')
@@ -131,7 +133,7 @@ export function startHeroPreview() {
       nextFrame = undefined
       actor?.dispose()
       actor = null
-      delete canvas.dataset.identityRole;delete canvas.dataset.outfitTier;
+      delete canvas.dataset.identityRole;delete canvas.dataset.outfitTier;delete canvas.dataset.funCostume;delete canvas.dataset.funParts;
       last = lastTick = undefined
       angle=targetAngle=-.42;pointer=undefined;poseClock=0
     } else if (!fallback && nextFrame === undefined) nextFrame = requestAnimationFrame(frame)

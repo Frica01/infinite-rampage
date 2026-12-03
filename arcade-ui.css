@@ -329,3 +329,18 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 #hud #blinkControls{bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));width:98px}
 #hud #sortieGuide{bottom:max(80px,calc(env(safe-area-inset-bottom) + 72px));left:12px;transform:none;max-width:calc(100% - 128px);font-size:11px}
 @media(max-height:460px){#hud #manualSurge,#hud #airstrikeButton{width:88px;min-height:48px}#hud #blinkControls{bottom:max(72px,calc(env(safe-area-inset-bottom) + 64px))}#hud #sortieGuide{bottom:max(72px,calc(env(safe-area-inset-bottom) + 64px));max-width:calc(100% - 130px)}}
+
+/* Confirmed horizontal HUD overlap regression: fixed-size rows and noninteractive blink status above. */
+#hud #airstrikeButton,#hud #manualSurge{box-sizing:border-box;height:62px;min-height:62px;max-height:62px;grid-template-rows:24px 12px 5px;row-gap:3px;align-content:center;line-height:12px}
+#hud #manualSurge{grid-template-rows:24px 12px;height:56px;min-height:56px;max-height:56px}
+#hud #airstrikeButton span,#hud #manualSurge span{min-width:0;font-size:10px;line-height:12px}
+#hud #blinkControls{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px)}
+#hud #sortieGuide{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 64px)}
+@media(max-height:460px){#hud #airstrikeButton,#hud #manualSurge{right:auto;left:auto;width:88px}#hud #airstrikeButton{right:max(12px,env(safe-area-inset-right))}#hud #manualSurge{left:max(12px,env(safe-area-inset-left))}}
+#funWardrobe{margin:12px 0;padding:12px;border:1px solid #688da965;border-radius:12px;background:#172d3a}
+#funWardrobe summary{font-size:14px;font-weight:750;cursor:pointer;color:#d5f5e8}
+.funWardrobeBody{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:center;margin-top:10px}
+#funCostumePortrait{width:86px;height:100px;object-fit:contain;border-radius:10px;background:#223f50}
+.funWardrobeBody select,.funWardrobeBody button{width:100%;min-height:38px;margin:3px 0;font-size:13px}
+#funCostumeStatus{min-height:2.4em;font-size:11px;line-height:1.35;margin:4px 0;color:#bbd8e3}
+#funCostumeHint{font-size:11px;margin:5px 0;color:#bcd8e2}

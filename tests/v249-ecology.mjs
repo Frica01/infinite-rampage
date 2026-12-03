@@ -109,3 +109,18 @@ assert(run('s.feedAttempts>=1&&s.feedCompleted===1&&s.kills===0&&s.enemies.some(
 run('prepare();s.wave=3;s.t=44;enemy(false,5,0,.9);enemy(false,0,0,.96);globalThis.p4=s.enemies[0];globalThis.prey4=s.enemies[1];p4.predatorPack=prey4.predatorPack=1;prey4.elite=false;p4.feedTimer=0;updatePredator(s,p4,.01);damage(prey4,1);updatePredator(s,p4,.01)')
 assert(run('s.feedAttempts===1&&s.feedInterrupted===1&&!p4.feedCast&&!prey4.dead'))
 console.log('PASS: natural wave-three spawn replacement and real update feed, same-frame prey damage interrupts')
+
+// DOPAMINE VI: old saves, preview/ownership isolation and real write failure.
+run('menu();best={coins:300};globalThis.oldSave=JSON.stringify(best);localStorage.setItem("rampage-v01",oldSave)')
+assert(run('funCostumeState().mask===0&&funCostumeState().equipped===0&&previewFunCostume(1)&&JSON.stringify(best)===oldSave&&localStorage.getItem("rampage-v01")===oldSave'))
+assert(run('equipFunCostume(1)&&best.coins===120&&funCostumeOwned(1)&&funCostumeState().equipped===1'))
+assert(run('equipFunCostume(1)&&best.coins===120&&!equipFunCostume(3)&&!equipFunCostume(5)&&!equipFunCostume(6)'))
+assert(run('equipFunCostume(2)&&best.coins===0&&funCostumeState().mask===3&&equipFunCostume(0)&&equipFunCostume(1)&&best.coins===0'))
+run('best.wins=3;best.kills=200')
+assert(run('equipFunCostume(5)&&equipFunCostume(6)&&best.coins===0&&funCostumeState().mask===51'))
+run('globalThis.oldWrite=localStorage.setItem;localStorage.setItem=()=>{throw Error("quota")}');assert(run('!equipFunCostume(0)&&funCostumeState().equipped===6'));run('localStorage.setItem=oldWrite')
+run('start("endless");globalThis.stats=[s.damage,s.rate,s.hp,s.maxHp,s.armor,s.weapon,s.team];globalThis.cos=s.funCostume')
+assert(run('cos===6&&!equipFunCostume(0)'))
+run('menu();equipFunCostume(0);start("endless")')
+assert(run('s.funCostume===0&&JSON.stringify([s.damage,s.rate,s.hp,s.maxHp,s.armor,s.weapon,s.team])===JSON.stringify(stats)'))
+console.log('PASS: six costume ownership, preview-only, repeat unlock, achievements, failed write rollback, no combat stats change')

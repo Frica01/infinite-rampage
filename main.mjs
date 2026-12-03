@@ -6,6 +6,8 @@ import { createBattleRenderer } from './battle-renderer.mjs'
 import { startHeroPreview } from './preview-three.mjs'
 import { installSaveBackup } from './save-backup.mjs'
 import { paintStreet } from './dopamine-street.mjs'
+import { paintFunCostume, costumePortrait } from './fun-costumes.mjs'
+globalThis.rampagePaintCostume=paintFunCostume;globalThis.rampageCostumePortrait=costumePortrait
 globalThis.rampagePaintStreet=paintStreet
 
 // Four lanes are the sole battle layout; legacy query strings are intentionally ignored.
