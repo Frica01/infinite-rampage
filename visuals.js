@@ -213,7 +213,7 @@ function drawGateVeil(ctx,P,g,i,t,c,reveal,playerLane){
  const quad=(a,b,c,d)=>{ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath()};
  ctx.save();
  // Low opacity so monster silhouettes and dangerous incoming fire remain visible.
- ctx.globalAlpha=alpha*(selected?.30:.21);ctx.fillStyle=c;quad(A,B,C,D);ctx.fill();
+ ctx.globalAlpha=alpha*(selected?.28:.19);ctx.fillStyle=c;quad(A,B,C,D);ctx.fill();
  // One broad moving band and two narrow filaments. No blur, shadow or extra GPU pass.
  const scan=((t*.54+i*.21)%1+1)%1,lo=Math.max(0,scan-.075),hi=Math.min(1,scan+.075);
  ctx.globalAlpha=alpha*(selected?.65:.48);ctx.fillStyle=c;quad(at(A,D,lo),at(B,C,lo),at(B,C,hi),at(A,D,hi));ctx.fill();
