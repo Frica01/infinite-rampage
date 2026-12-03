@@ -12,7 +12,7 @@ export async function dopamineCostumeEvidence(browser,port,out,engine){
    for(let id=1;id<=6;id++){
     await page.evaluate(()=>menu());await activate('#lobbyTab-hero');
     const before=await page.evaluate(()=>localStorage.getItem('rampage-v01'));
-    await page.locator('#funCostumeSelect').selectOption(String(id));
+    await activate('#heroHallTab-costumes');await page.locator('#funCostumeSelect').selectOption(String(id));
     assert.equal(await page.evaluate(()=>localStorage.getItem('rampage-v01')),before);
     await page.waitForFunction(()=>{const i=document.getElementById('funCostumePortrait');return i.complete&&i.naturalWidth>0});
     if(engine==='three-webgl2')await page.waitForFunction(i=>document.getElementById('heroPreview').dataset.funCostume===String(i),id,{timeout:30000});

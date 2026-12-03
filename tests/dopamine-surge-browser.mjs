@@ -15,14 +15,18 @@ export async function dopamineSurgeEvidence(browser,port,out,engine){
    assert(await button.isDisabled());assert.equal(await page.evaluate(()=>s.manualSurges),1);
    await page.evaluate(()=>{phase='pause';draw(0)});
    const initial=await page.evaluate(()=>s.enemies.map(e=>[e.z,formationDepth(e)]));
-   assert.equal(initial.length,6);assert(initial.every(([z,b])=>z>b&&z<=4.5));
+   assert.equal(initial.length,20);assert(initial.every(([z,b])=>z>b&&z<=4.5));
    // A deterministic real simulation step supplies the same world positions to both renderers.
    for(const [name,dt] of [['mid',.30],['joined',.72]]){
     const data=await page.evaluate(async dt=>{update(dt);for(let i=0;i<3;i++){await new Promise(r=>requestAnimationFrame(r));draw(0)}return {depths:s.enemies.map(e=>({z:e.z,base:formationDepth(e),entry:!!e.roadEntry})),engine:window.__battleRenderStats.engine}},dt)
-    assert.equal(data.engine,engine);assert.equal(data.depths.length,6);
+    assert.equal(data.engine,engine);assert.equal(data.depths.length,20);
     if(name==='joined')assert(data.depths.every(e=>!e.entry&&e.z===e.base&&e.z<=1.65));
     await captureDesktopWebGL(page,resolve(out,'dopamine-surge-'+name+'-'+width+'x'+height+'.png'),engine,width);
    }
+   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=300;s.wave=1+Math.floor(s.t/22);s.bossWave=s.wave;draw(0)});
+   assert.match(await button.getAttribute('aria-label'),/40只/);assert(await button.isEnabled());if(width<900)await button.tap();else await button.click();
+   const late=await page.evaluate(()=>{phase='pause';draw(0);return {count:s.manualSurgeSpawned,enemies:s.enemies.filter(e=>e.bonusWave).length}});assert.deepEqual(late,{count:40,enemies:40});
+   await captureDesktopWebGL(page,resolve(out,'player-experience-surge-40-'+width+'x'+height+'.png'),engine,width);
    await page.evaluate(()=>{start('campaign');draw(0)});assert(await button.isHidden());assert.deepEqual(errors,[]);
    results.push({mode:'DOPAMINE II physical road entry and manual wave',engine,width,height,initial})
   }finally{await page.close()}

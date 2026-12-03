@@ -49,6 +49,7 @@ const battleAudio=(()=>{
   hitLaser:[.12,1,[[980,190,.12,.07,'triangle'],[260,90,.11,.065,'triangle']]],
   boss:[.28,3,[[105,35,.46,.12,'triangle'],[720,90,.19,.07,'noise'],[392,523,.22,.045,'triangle',.12],[523,784,.26,.045,'sine',.25]]],
   bossIntro:[.4,3,[[48,36,.72,.12,'triangle'],[110,55,.56,.07,'sawtooth'],[220,165,.42,.06,'triangle',.06],[880,90,.22,.04,'noise']]],
+  airstrike:[1.55,3,[[1250,180,.24,.060,'triangle'],[82,35,.42,.13,'sine',.19],[2200,90,.22,.09,'noise',.20],[72,30,.40,.11,'triangle',.44],[1650,85,.24,.08,'noise',.57],[52,28,.48,.11,'sine',.82]]],
   bossRage:[.4,2,[[85,48,.32,.09,'triangle'],[155,100,.23,.05,'sawtooth',.07]]],
   bossPhase:[.4,2,[[147,220,.24,.06,'triangle'],[294,440,.22,.045,'sine',.10]]],
   bossFinal:[.4,3,[[65,38,.42,.085,'triangle'],[196,98,.26,.045,'sawtooth',.08],[392,196,.21,.035,'triangle',.17]]],
@@ -107,6 +108,7 @@ const battleAudio=(()=>{
   let pattern=null,priority=1;
   if(type==='tank'||type==='charged')pattern=12;
   else if(type==='hitHeavy'||type==='shieldBreak'||type==='bossWeaponBreak'||type==='bossArmorBreak')pattern=18;
+  else if(type==='airstrike'){pattern=[35,45,55,65,80];priority=3}
   else if(type==='bossIntro'||type==='boss'){pattern=[45,35,65];priority=3}
   else if(type.startsWith('heroEpic')||type.startsWith('fusion')||type.startsWith('evolve')){pattern=[25,30,40];priority=3}
   else if(type.startsWith('combo')||type.startsWith('awaken')){pattern=[15,25,24];priority=2}
@@ -115,7 +117,7 @@ const battleAudio=(()=>{
   if(now-lastHaptic<180&&priority<=hapticPriority)return;
   try{navigator.vibrate(pattern);lastHaptic=now;hapticPriority=priority}catch{}
  }
- function play(type,lane=0,depth=.045){
+ function play(type,lane=0,depth=.045,quality=0,level=0){
   const spec=describe(type);if(!spec)return false;haptic(type);
   if(!a||muted||!audioPrefs.values.master||!audioPrefs.values.sfx||a.state!=='running')return false;
   const [interval,priority,layers]=spec,t=a.currentTime,isShot=shots.has(type);
@@ -123,7 +125,12 @@ const battleAudio=(()=>{
   const count=Math.min(layers.length,ceiling-voices,isShot?10-shotVoices:24);
   if(t-(last[type]??-100)<interval||count<=0)return false;
   last[type]=t;const attenuation=1/(1+Math.max(0,(Number.isFinite(depth)?depth:.045)-.045)*(type.startsWith('hit')?1.4:2.6));
-  for(let i=0;i<count;i++)layer(layers[i],t,attenuation,Number.isFinite(lane)?lane:0,isShot);
+  // Upgrade existing layers rather than introducing extra voices or new cooldown keys.
+  const q=isShot&&Number.isInteger(quality)?Math.max(0,Math.min(4,quality)):0,rank=isShot?Math.min(3,Math.floor(Math.max(0,Number.isFinite(level)?level:0)/3)):0;
+  for(let i=0;i<count;i++){
+   const l=layers[i],pitch=1+q*.12+rank*.045,modified=(q||rank)?[l[0]*(i===0?1/pitch:pitch),l[1]*(i===0?1/pitch:pitch),l[2]*(1+q*.055+rank*.025),Math.min(.15,l[3]*(1+q*.06+rank*.025)),l[4],l[5]??0]:l;
+   layer(modified,t,attenuation,Number.isFinite(lane)?lane:0,isShot)
+  }
   return true;
  }
  function syncVibration(){const b=document.getElementById('vibration');if(!b)return;b.disabled=!supports();b.textContent=b.disabled?'震动不可用':'震动'+(vibration?'开':'关');b.setAttribute?.('aria-pressed',String(vibration&&!b.disabled))}

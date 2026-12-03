@@ -30,6 +30,11 @@ for(let kind=0;kind<11;kind++){
 for(const [e,h] of [[{nest:true,kind:2},1.35],[{boss:true,kind:8},3.6],[{boss:true,fixed:true},5.1],[{boss:true,giant:true},5.5],[{boss:true,worldBoss:true},7.4]]){
  const m=a(e);assert.equal(m.height,h);assert.equal(m.horizontal,h);assert.equal(growth(e),1)
 }
+for(const kind of [0,1,4,5,6]){
+ const normal=a({kind}),mid=a({kind,feeds:1,feedVisualScale:1.17}),stage2=a({kind,feeds:1}),stage3=a({kind,feeds:2});
+ assert(Math.abs(mid.height/normal.height-1.17)<1e-8);assert(Math.abs(stage2.height/normal.height-1.35)<1e-8);assert(Math.abs(stage3.height/normal.height-1.75)<1e-8);
+ assert.equal(stage3.horizontal,normal.horizontal);assert(Math.abs(growth({kind,feeds:2})/growth({kind})-1.75)<1e-8);
+}
 assert(a({kind:2}).height>a({kind:0}).height*1.3)
 assert(a({kind:4,small:true}).height<a({kind:4}).height*.6)
 console.log('PASS: all species and mutations, visual growth parity, authored rest bounds width guard, boss/nest isolation, no forced width shrink')

@@ -14,5 +14,6 @@ events.length=0;run('s.buildPoints=[1,0,0,0,0,0];applyBuildGate(s,0)');assert(ev
 run('s.buildPoints=[3,2,0,0,0,0];applyBuildGate(s,0)');assert(events.includes('evolve0')&&events.includes('fusion3'));
 events.length=0;run('s.buildPoints=[4,4,0,0,0,2];acceptMystery(s,"fusion")');assert(events.includes('fusion4'));
 events.length=0;run('start("campaign");s.t=88;update(.01)');assert(events.includes('bossIntro'));assert.equal(events.filter(t=>t==='bossIntro').length,1);
+events.length=0;run('start("endless");s.airstrikeEnergy=100;enemy(false,0,0,.5);launchAirstrike()');assert.equal(events.filter(t=>t==='airstrike').length,1);assert(!events.includes('bossIntro'));assert.equal(run('s.airstrikeUses'),1);
 run('toggle()');assert.equal(haptics.at(-1),false);els.resume.onclick();assert.equal(haptics.at(-1),true);run('menu()');assert.equal(haptics.at(-1),false);
 console.log('PASS: real firing/cap/charge, kill/combo, awakening/fusion, Boss entry and pause/resume lifecycle events (headless game)');

@@ -344,3 +344,45 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 .funWardrobeBody select,.funWardrobeBody button{width:100%;min-height:38px;margin:3px 0;font-size:13px}
 #funCostumeStatus{min-height:2.4em;font-size:11px;line-height:1.35;margin:4px 0;color:#bbd8e3}
 #funCostumeHint{font-size:11px;margin:5px 0;color:#bcd8e2}
+
+/* PLAYER EXPERIENCE I: top skill dock, no lower-road hit targets. */
+#topBattleHUD{display:flex;flex-direction:column;align-items:stretch;gap:6px;pointer-events:none}
+#skillDock{display:flex;justify-content:flex-end;align-items:flex-start;gap:6px;pointer-events:none;min-width:0}
+#skillDock:not(:has(button:not([hidden]))){display:none}
+#hud #skillDock #manualSurge,#hud #skillDock #airstrikeButton{position:static;inset:auto;width:100px;height:52px;min-height:52px;max-height:52px;grid-template-columns:20px minmax(0,1fr);grid-template-rows:20px 12px 4px;gap:2px 4px;padding:4px 6px;align-content:center;box-shadow:0 2px 0 #39281e;border-radius:10px}
+#hud #skillDock #manualSurge{grid-template-rows:20px 12px;background:linear-gradient(145deg,#a95438,#713a32)}
+#hud #skillDock #manualSurge:disabled{background:#263943;box-shadow:none}
+#hud #skillDock #airstrikeButton:disabled{box-shadow:none}
+#hud #skillDock button svg{width:20px;height:20px}
+#hud #skillDock button small{margin:0;white-space:nowrap;font-size:10px;line-height:12px;overflow:hidden;text-overflow:ellipsis}
+#hud #skillDock button:not(:disabled){border-color:#ffdc91;box-shadow:0 0 10px #ff9e4a66,0 2px 0 #39281e}
+#hud #skillDock button span{font-size:10px;line-height:12px}
+#hud #blinkControls{bottom:max(10px,env(safe-area-inset-bottom))}
+#hud #sortieGuide{bottom:max(10px,env(safe-area-inset-bottom))}
+@media(min-width:640px){#topBattleHUD{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px}#hud .combatHud{max-width:100%;min-width:min(100%,280px)}#skillDock{justify-self:end}}
+@media(max-width:360px){#hud #skillDock #manualSurge,#hud #skillDock #airstrikeButton{width:96px}}
+
+/* PLAYER EXPERIENCE V — shared preview, four explicit hero categories; no extra modal. */
+#menu #heroHallNav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 10px}
+#menu #heroHallNav button{min-width:0;min-height:44px;font-size:12px;padding:7px 3px;white-space:normal}
+#menu #heroHallNav button.active{color:#e6fff4;border-color:#83dfbc;background:linear-gradient(145deg,#315f64,#234653);box-shadow:inset 0 -3px #83dfbc}
+#menu .heroHallGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+#menu .heroHallPreview,#menu .heroHallContent,#menu .heroHallSection{min-width:0}
+#menu .heroHallSection[hidden]{display:none!important}
+#menu .heroHallSection h3{font-size:15px;margin:0 0 10px}
+#menu .heroHallGrowth{display:grid;gap:5px;padding:9px 12px;border:1px solid #688da965;border-radius:12px;background:#172d3a;margin-top:8px;text-align:left}
+#menu .heroHallGrowth progress{width:100%;height:10px;accent-color:#83dfbc}
+#menu .heroHallGrowth small,#menu .heroHallGrowth span{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#menu .heroHallSection #characters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#menu .heroHallSection #characters button{min-width:0;min-height:48px}
+#menu .heroHallSection #heroWardrobe,#menu .heroHallSection #funWardrobe,#menu .heroHallSection .trainingPanel{margin:0}
+#menu #trainingNext{border-left:3px solid #83dfbc;padding:8px 10px;margin:8px 0;background:#152b39;color:#d9f7e7;line-height:1.5;font-size:13px}
+#menu #funCostumeCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+#menu #funCostumeCards button{min-width:0;display:grid;justify-items:center;gap:4px;min-height:100px;padding:6px 3px;line-height:1.25;font-size:12px;white-space:normal;border:1px solid #688da965;background:#203b49;border-radius:9px}
+#menu #funCostumeCards img{width:min(100%,60px);height:54px;object-fit:contain}
+#menu #funCostumeCards strong,#menu #funCostumeCards small{max-width:100%;overflow-wrap:anywhere}
+#menu #funCostumeCards small{font-size:10px;color:#cfdfd6}
+#menu #funCostumeCards button.active{border-color:#83dfbc;background:#31565f}
+#menu #heroHall-costumes select,#menu #heroHall-costumes #funCostumeAction,#menu #heroHall-training #train,#menu #heroHall-evolution #heroOutfit{min-height:44px;width:100%}
+@media(max-width:620px) and (orientation:portrait){#menu .heroHallGrid{grid-template-columns:1fr;gap:10px}#menu #heroHallNav{gap:4px}#menu .heroHallPreview{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:7px;align-items:stretch}#menu .heroHallGrowth{margin-top:0;padding:8px}#menu .heroHallPreview #previewPanel{min-height:150px}#menu .heroHallPreview #heroPreview{height:112px}#menu .heroHallSection #characters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:450px) and (orientation:landscape){#menu .heroHallGrid{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:8px}#menu #heroHallNav button{min-height:44px}#menu .heroHallGrowth{padding:6px 8px}#menu .heroHallPreview #heroPreview{height:112px}}

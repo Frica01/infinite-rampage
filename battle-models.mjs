@@ -30,6 +30,16 @@ function pump() {
           if (cartoonActor) for (const material of Array.isArray(node.material)?node.material:[node.material]) softenActorMaterial(material)
         }
       })
+      if(heroModels.includes(key)){
+        const role=heroModels.indexOf(key),body=scene.getObjectByName(['Sam','Matt','Lis','Shaun'][role]),parts=[];
+        body?.traverse(n=>{if(n.isSkinnedMesh)parts.push(n)});
+        // Never hide the base skinned body. Only the second, independently authored costume primitive.
+        if(parts.length===2)parts[1].userData.rampageOriginalLayer='costume';
+        for(const name of ['Pistol','Knife','WoodenBat_Saw','Guitar','SMG','Shoulder']){
+          const node=scene.getObjectByName(name);
+          if(node)node.userData.rampageOriginalLayer=name==='Shoulder'?'costume':'held';
+        }
+      }
       if (key.startsWith('Characters_') && key.endsWith('_SingleWeapon')) {
         for (const name of ['Knife', 'WoodenBat_Saw', 'Guitar', 'Pistol', 'SMG']) scene.getObjectByName(name)?.removeFromParent()
       }
@@ -208,7 +218,18 @@ export function createModelActor(key, animated = true) {
     model.traverse(node => { if (node.isSkinnedMesh) node.skeleton.dispose() })
     root.removeFromParent()
   }
-  return { root, pose, model, key, color, animate, shadows, reset, dispose, animated: Boolean(mixer), hasDeath:Boolean(mixer&&asset.animations.some(a=>a.name==='Death')), weapon: null, weaponIndex: -1 }
+  const actor={ root, pose, model, key, color, animate, shadows, reset, dispose, animated: Boolean(mixer), hasDeath:Boolean(mixer&&asset.animations.some(a=>a.name==='Death')), weapon: null, weaponIndex: -1 };
+  if(heroModels.includes(key)){
+    pose.updateWorldMatrix(true,true);
+    actor.costumeAnchors={};
+    for(const [slot,name] of [['head','Head'],['back','Spine1']]){
+      const bone=model.getObjectByName(name);
+      if(bone?.isBone)actor.costumeAnchors[slot]={bone,bind:bone.matrixWorld.clone().invert().multiply(pose.matrixWorld)};
+    }
+    actor.costumeOriginals=[];
+    model.traverse(n=>{if(n.userData.rampageOriginalLayer)actor.costumeOriginals.push({node:n,kind:n.userData.rampageOriginalLayer,visible:n.visible})});
+  }
+  return actor
 }
 
 // Low-quality far-field fallback: bake two poses of the ORIGINAL asset, then instance them.
@@ -310,7 +331,7 @@ export function enemyAppearance(enemy) {
   const baseHeight=height;
   if(enemy.boss||enemy.giant||enemy.worldBoss||enemy.fixed)return {key,height,horizontal:height,baseHeight};
   const growth=enemy.small?1.05:enemy.mutation==='巨型'?1.10:([1.22,1.16,1.35,1.24,1.14,1.25,1.21,1.20,1,1.34,1.23,1.22,1.24,1.32,1.24][enemy.kind]??1.15);
-  height=Math.min(4.6,baseHeight*growth*(enemy.kind===5?1+.12*Math.min(2,enemy.feeds||0):1));
+  height=Math.min(4.6,baseHeight*growth*(enemy.feedVisualScale??(enemy.feeds>=2?1.75:enemy.feeds===1?1.35:1)));
   const desired=enemy.small?1.05:enemy.mutation==='巨型'?1.04:[2,9,13].includes(enemy.kind)?1.12:1.08;
   // Width growth is bounded by model footprint; never make the previous silhouette narrower.
   const footprint=models.get(key)?.footprint??1;
@@ -387,9 +408,9 @@ function weaponQualityMaterial(material,quality,epic=-1){
  let variants=qualityMaterials.get(base);if(!variants)qualityMaterials.set(base,variants=[]);
  if(!variants[index]){
   const m=base.clone(),tint=new Color(qualityPalette[quality]);
-  if(quality)m.color.lerp(tint,.42+.065*quality);
+  if(quality)m.color.lerp(tint,.50+.075*quality);
   if(epic>=0){tint.copy(new Color(['#25f1bd','#ffad40','#b67aff','#30caff'][epic]));m.color.lerp(tint,.36);}
-  if(m.emissive){m.emissive.copy(tint);m.emissiveIntensity=.035+quality*.055+(epic>=0?.12:0)}
+  if(m.emissive){m.emissive.copy(tint);m.emissiveIntensity=.035+quality*.10+(epic>=0?.12:0)}
   variants[index]=m;qualityOriginals.set(m,base);
  }
  return variants[index];
