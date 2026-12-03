@@ -33,7 +33,26 @@ export async function rebirthHeroEvidence(browser,port,out,engine){
       if(width===390)await page.screenshot({path:resolve(out,'rebirth-outfit-lobby-'+role+'-'+tier+'.png')})
       const state=await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;phase='pause';draw(0);return {tier:s.outfitTier,identity:window.__battleRenderStats.heroIdentity??null}})
       assert.equal(state.tier,tier);if(engine==='three-webgl2')assert.equal(state.identity.tier,tier)
+      // A synchronous draw reports the current JS state, not necessarily the composited browser frame.
+      // Pause freezes simulation; explicitly repaint across animation frames before capturing.
+      const painted=await page.evaluate(async({role,tier,engine})=>{
+        for(let i=0;i<3;i++)await new Promise(resolve=>requestAnimationFrame(()=>{draw(0);resolve()}))
+        await new Promise(resolve=>requestAnimationFrame(resolve))
+        const st=window.__battleRenderStats;
+        const empty=s.gates.length===0&&s.enemies.length===0;
+        // WebGL overlay in this controlled empty scene must not retain old gate/monster labels.
+        // Inspect only the middle/upper field, not the hero or bottom guide.
+        let stale=0;
+        if(engine==='three-webgl2'&&innerWidth===390){
+          const y=Math.floor(canvas.height*.20),h=Math.floor(canvas.height*.40),d=ctx.getImageData(0,y,canvas.width,h).data;
+          for(let i=3;i<d.length;i+=4)if(d[i]>0)stale++;
+        }
+        return {engine:st.engine,role:s.role,tier:s.outfitTier,identity:st.heroIdentity??null,empty,stale,sceneVisible:document.getElementById('scene3d').style.visibility!=='hidden'}
+      },{role,tier,engine})
+      assert.equal(painted.engine,engine);assert.equal(painted.role,role);assert.equal(painted.tier,tier);assert(painted.empty);
+      if(engine==='three-webgl2'){assert.equal(painted.identity?.role,role);assert.equal(painted.identity?.tier,tier);assert(painted.sceneVisible);assert.equal(painted.stale,0,JSON.stringify(painted))}
       if(width===390)await page.screenshot({path:resolve(out,'rebirth-outfit-battle-'+role+'-'+tier+'.png')})
+      results.push({width,height,mode:'REBIRTH FINAL painted outfit evidence',...painted})
       await page.evaluate(()=>menu())
     }
     await page.locator('#heroOutfit').selectOption('0')
