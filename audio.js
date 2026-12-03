@@ -12,21 +12,47 @@ function setMixGain(p,t,value,seconds){
  if(value===0){p.value=0;p.setValueAtTime(0,t);return}
  p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(value,t+seconds);
 }
+// Original cinematic martial-arts foley, not speech and not sampled TV audio.
+// Deterministic 24 kHz mono PCM: filtered cloth/air, slap, drum and metal resonance.
+// Build once on audio unlock; no external request, speech engine or combat RNG.
+function martialSkillWave(type){
+ const blink=type==='playerBlink';if(!blink&&type!=='airstrike')throw Error('unknown martial cue');
+ const rate=24000,duration=blink?.42:2.18,n=Math.round(rate*duration),dry=new Float64Array(n);
+ let seed=blink?18321:98417;
+ const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2147483648-1);
+ const add=(at,length,fn)=>{const start=Math.round(at*rate),frames=Math.min(n-start,Math.round(length*rate));for(let i=0;i<frames;i++){const t=i/rate;dry[start+i]+=fn(t,i/Math.max(1,frames-1))}};
+ const air=(at,length,amp,fall=false)=>{let lo=0,hi=0;add(at,length,(t,u)=>{const x=random(),center=fall?1-u:u,fast=.09+.42*center,slow=.015+.04*center;hi+=(x-hi)*fast;lo+=(x-lo)*slow;return (hi-lo)*amp*Math.pow(Math.sin(Math.PI*u),1.1)*(.7+.3*center)})};
+ const snap=(at,length,amp)=>{let l=0;add(at,length,(t,u)=>{const x=random();l+=(x-l)*.27;return (x*.32+l*.68)*amp*Math.min(1,t/.0015)*Math.exp(-t*43)*(1-u)})};
+ const drum=(at,length,amp,f0,f1)=>{let p=0;add(at,length,(t,u)=>{p+=2*Math.PI*(f1+(f0-f1)*Math.exp(-t*13))/rate;return amp*Math.min(1,t/.005)*Math.exp(-t*6)*(1-u)*(.85*Math.sin(p)+.15*Math.sin(2*p))})};
+ const gong=(at,length,amp)=>{add(at,length,(t,u)=>amp*Math.min(1,t/.008)*Math.exp(-t*2.8)*(1-u)*(.46*Math.sin(2*Math.PI*211*t)+.27*Math.sin(2*Math.PI*347*t)+.16*Math.sin(2*Math.PI*613*t)+.08*Math.sin(2*Math.PI*1019*t)))};
+ if(blink){air(0,.22,1.25);snap(.104,.09,.88);drum(.105,.23,.53,148,62);air(.12,.19,.64,true);gong(.115,.23,.12)}
+ else{air(.015,.60,.79);air(.26,.39,.90,true);snap(.62,.16,.94);drum(.62,.78,1.3,118,39);drum(.70,.64,.53,76,34);gong(.625,1.40,.48);air(.62,.32,1.06,true);snap(.765,.10,.28);drum(.91,.56,.27,66,31)}
+ const mix=new Float64Array(n);let peak=0;const taps=blink?[[.037,.16],[.078,.085]]:[[.071,.19],[.139,.13],[.227,.08],[.347,.045]];
+ for(let i=0;i<n;i++){let x=dry[i];for(const [delay,gain] of taps){const j=i-Math.round(delay*rate);if(j>=0)x+=dry[j]*gain}x*=Math.min(1,i/(rate*.003),(n-1-i)/(rate*.035));mix[i]=x;peak=Math.max(peak,Math.abs(x))}
+ const bytes=new ArrayBuffer(44+n*2),v=new DataView(bytes),str=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i))};
+ str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.round(32767*.86*mix[i]/Math.max(.01,peak)),true);
+ return bytes;
+}
+
 /* V2.4.2 — original layered procedural audio, independent of combat RNG. */
 const battleAudio=(()=>{
  let a=null,bus=null,muted=!audioPrefs.values.sfxOn,noise=null,voices=0,shotVoices=0,active=false,lastHaptic=-Infinity,hapticPriority=0;
- // Offline original Mandarin callouts; trimmed MPEG frames, no network or speech synthesis dependency.
- const calloutMP3={"playerBlink":"/+MYxAAMYkpAAUEQAP///xuMf8Y////////////+hGUhJ6EIoAIZTnO6HOhGOBi0AwMCHCZcPwQcGP/y7+H1/////7B//b///+MYxAkPQubQAYEoAP////2vVv3V+2RqEqZkZnEBAg0y6ocXORRwz//qdBQhjM7O8TD4UBRcecz0GGZ/0/00FBQf///+wAD//+MYxAcO0Ts2WcNgAv/9MOBvEd9KBiz6HFwg4G9w4s8nc+hxbIDA3nTsG5bYdEMd4pQgEAEUL2jA/f9gwPCf9XoVtstsUsAg/+MYxAYOKYcqWBBMxvXy8Gbq3IbidCmeQK2dDbWSE8+ZCwDtiVkTmmtu2fduKaFLKYwiktxYRGwzlv//////UppHIy0wJfTQ/+MYxAgNASsWWChMxiI9FtnQfxNu2gx9h+o11OwUQFgPxc1ah0bJzhUNI+VqPiYCLb//////99nrR5+eK5OqjMFRKxgDgtPj/+MYxA8NCNrICUoIAk4ljVki2tyj9vzTdTSUkDQFGhMJB0NK//HnYNPER3+FmCcBFAnV9D5ieVIpz/whWGYQ5RnWJPAaXJtt/+MYxBURqjq8AY8QAJYENYlOW4/4rQw5i6BCU7k///////////6lGM/8rmT37C5BZz4xP7AQLvEDoP/9/+9CAAKAAqggp////+MYxAkPSlrhkYEQAP/wT////////9v+zOtv6vR3KdHBm+jFnp97OdbOijwoZa4WBYETL3NOnDRcYEPo91xL+OVVm222AVAA/+MYxAYMicMCWccQAfo3NG/q79hHJOxoWAMONQ8BgRlZw6Kgk8////////0JoEAzvYDCCFYEFFuiKl/45gCATPo2kCMb4aKJ/+MYxA4NAML2WDrQIOm7AU36BufhgDJfJAi19F+3//4diwljzsXO////qvcREiRD///rv7wAxP//uJ84ocj/OIVR8LUfPsk7/+MYxBUM6JbhkU8QAO/jK88prE7FK4ShN3///1hqVBp6jf+moCHP/+DVQNX7rmlgX3XyRe+rDLpS5eRRZ9fjpM7NiT15Spj7/+MYxBwTQgqwAZg4AP64W7qcvCtx4YeiMOxlBx1qaldDjv/////////8ccLx7/JIM3ZYFTv4qJvjgD/R/hn9uh+y2U0oLADY/+MYxAoPGQ7IAYooAItz3lDRkRnACxDo/48c6EUTOCBMD+SSiKJHOkrt3QJVizWf9+aEIUBr/+WlhMhBz//9alQOP/L/9f+2/+MYxAgPCSLcKY8oAFPyEp2jW0f3SzWlHiGYcYx4tnX1iFRUGiwTFhNQsgAB9pBjIAD/g6j/gw4d//////X/v/TV/+f/b/Gs/+MYxAYNoSLYAY8oALJBK2RUq9NQoB0oiClV3klDfJhUpn5HoOCoTc0ecVWeCiZBa3gOxfuPR//////2/rX5zX/Ov84SaRNY/+MYxAoPqQLIAY9IAL8yJlChu9En8aSANJqjEwZ03c6s6w6bzrIMugmsKRu4qrPVFM5b/+gPBnJN//////4jMetCmctaarT3/+MYxAYNCP5MAcwYAda60ZHyGCIAJaKoik2Jpd9f2rK13rNVmzS6zJiJK7Vq1bXGlylszUKAlQXwo6FVTEFNRTMuMTAwVVVV","airstrike":"/+MYxAANKc48AUI4AP//qRlO6BCKACJzyEkb/////////mGMpjHnoIgPBIHwGA4ID43JvwQlHRA4EP/+CEMf//DC/tRVySuU/+MYxAYNuibcAYIQABo4oHI1Q6tES/v9f/////7/1YgP+6ITf/cYELHKMSYhKwk6Wd/LIKMXrDZGZZ///9MQAAnqg/6E35Pn/+MYxAoPUULuYcd4AISI1RY75du7+fmDwLAcFjxMAIAAGDkLMOdzT52ExGuQhTH6PocJjPWUtw+T9cJFUhsCNpU0AgTAx/lE/+MYxAcOmO7RsALMEH2TQdl8tAsKYJ67Q/BMlr6oebrzk9+4lEWcWxBAwcgUZgKwZF3lhaFPt3f/////49C0oQqUJAYYWj6e/+MYxAcNkNbZuBJGLIPnrlRU3dJB4C6qKIVMt7FCxP1Vi84+XQrBEFQHZLHnf/rfDH////y1xITLDYZk6iAEALQK/+IuN5/t/+MYxAsPSa7puAjMeKats6PqCBjlYIdPdz/RE/3f4V/y//+v+8QsOLauDjgQLtMu708Hz///////KeIHRBKV1WBw/9uqeJ8n/+MYxAgO6aLgyUJIAJX5G66GtlCiES6IU53Y5LOkD9y6RKeY80E7/jL/4+/h1RLKVJqbTXYk8LN//////6cXq0Lv24KVHvez/+MYxAcOMWbkAYIoABLpujSIHayMJkIwgVWFRJtg8EhwjxEqf/9luUYg//13cqCwsc65IFg2f9HpIEM/m3hGgMAbNCZ3+aKj/+MYxAkO2sLUyYc4AAbf57kQFftKBN////////////1mohId+qql66zjzDqmTes0xnHVNd/2+cxxIfG3f//9dRbIzaIahgf+/+MYxAgNQcMaecEYAjHgXjfMamN8YF+wAB5TKJ/GunUzr51PO+Zl8yNA46cJCdw4uboACKD4X//9a3sx/8d43yPwtNGFuJjR/+MYxA4LsarwyCgK5looM/f/+qLqLlNOECuymHCTlA60UBr///PNa58p///1LXiHZmiwfDf/d0wMDNEFC8tnf0PmMzwopnkn/+MYxBoNQJtLGBDEJsO8eCn/+VMvDRpBNIKzLf///1qY0VqaJf//68C//7jf/KRLg61huCFPYt75UzhSjUfqOcP2JROHzjc9/+MYxCANGKbAKU8QACRf////2v/6hCAhYIIa7//9WTsDigtkYBH4hjPPmKM/hlANQT4Z1l0xNXfEwBJR6D+c1eXHTH6PT//9/+MYxCYWc6K0yY04ACv////92PY+TKEPlB0ePt//EgqTB2cQGhCPkzP/rN//yBjIaTPOMfM//////zz7jhAgPk7//////+lq/+MYxAcOKxLcAYAQAGYH///qUMQxakBij6o5lan2/1RTFIUx3PYjmMelWdHZznL+jGNpzFOUV7Tq1lPOBldVG2222tAA/6Ny/+MYxAkNORs+WcVIA3iBdGfQUfRUuRjc7qggNIYoDkq1mEzRK0UAtRuKyBWw/8DP/4DniHyF9up2emV2zLcAv9PAduPyF0CC/+MYxA8NII8K+CiEJLDjlzhjTMVPRFIHi4iUZjgVaN5cqMGTglaAn///////9iULkTiKOShAvN4vUGfsp8J/VF62ftPpX1Io/+MYxBUM0VrlcACGBExVnJzCy+upw8+cuuo4OiQFBwuws////////9D7JCq0QcAeVPnoB5PigtZyGdmC7zynzNqZtD9Dtu2Y/+MYxBwMyXLVWDmERFf5W//M3VswC2agtU2zDIYf///////LVaWU6ALhv9U99PGVc0NJ+5kdJPfbg9FhsDOkgusUKiRinw67/+MYxCMM2G7puUsQAv///9H3OLJnhAAVf/////Jq2FC4cKNstmqdKkLgP//CH562w1vOa6R/MgjTJMID//8IGGXFEAhla3Wk/+MYxCoUCdqEAZpoAMCNa//8BiBvhPyWG41JIcxNoo/vq/////////0lF1AJ+e/////1VRFUEQpcEICQ7JQak6P//////6nl"};
- const calloutBuffers=new Map(),calloutPending=new Set(),calloutPlaying=new Set();
+ // Keep the prior callout counters as an unchanged browser-test contract; buffers are now nonverbal foley.
+ const calloutBuffers=new Map(),calloutPending=new Set(),calloutPlaying=new Set(),calloutMeta=new Map();
  let calloutCount=0;
  function warmCallouts(){
-  if(!a?.decodeAudioData||typeof atob!=='function')return;
-  for(const [type,encoded] of Object.entries(calloutMP3)){
+  if(!a?.decodeAudioData)return;
+  for(const type of ['playerBlink','airstrike']){
    if(calloutBuffers.has(type)||calloutPending.has(type))continue;
    calloutPending.add(type);
    try{
-    const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-    a.decodeAudioData(bytes.buffer,buffer=>{calloutPending.delete(type);if(buffer?.duration>0)calloutBuffers.set(type,buffer)},()=>{calloutPending.delete(type)});
+    a.decodeAudioData(martialSkillWave(type),buffer=>{
+     calloutPending.delete(type);if(!buffer?.duration)return;
+     const samples=buffer.getChannelData(0);let peak=0,power=0;for(const x of samples){peak=Math.max(peak,Math.abs(x));power+=x*x}
+     if(!Number.isFinite(peak)||peak<=0)return;
+     calloutBuffers.set(type,buffer);calloutMeta.set(type,{type,duration:buffer.duration,sampleRate:buffer.sampleRate,peak,rms:Math.sqrt(power/samples.length)});
+    },()=>{calloutPending.delete(type)});
    }catch{calloutPending.delete(type)}
   }
  }
@@ -74,7 +100,8 @@ const battleAudio=(()=>{
   hitLaser:[.12,1,[[980,190,.12,.07,'triangle'],[260,90,.11,.065,'triangle']]],
   boss:[.28,3,[[105,35,.46,.12,'triangle'],[720,90,.19,.07,'noise'],[392,523,.22,.045,'triangle',.12],[523,784,.26,.045,'sine',.25]]],
   bossIntro:[.4,3,[[48,36,.72,.12,'triangle'],[110,55,.56,.07,'sawtooth'],[220,165,.42,.06,'triangle',.06],[880,90,.22,.04,'noise']]],
-  airstrike:[2.30,3,[[1500,220,.32,.052,'triangle',.14],[92,32,.56,.145,'sine',.49],[3400,125,.25,.13,'noise',.50],[78,28,.48,.13,'triangle',.91],[2800,100,.25,.12,'noise',.93],[65,25,.57,.14,'sine',1.31],[2100,85,.25,.10,'noise',1.34],[380,48,.35,.055,'triangle',1.62]]],
+  airstrike:[2.30,3,[[1800,300,.24,.08,'noise',.14],[110,42,.56,.14,'sine',.49],[3200,180,.25,.13,'noise',.62],[78,28,.48,.13,'triangle',.91],[1800,100,.23,.075,'noise',.93],[65,25,.57,.10,'sine',1.31],[1200,85,.25,.065,'noise',1.34],[190,48,.35,.035,'triangle',1.62]]],
+  fusionFeed:[.18,2,[[1100,220,.13,.065,'noise'],[180,64,.22,.09,'triangle',.08]]],
   bossRage:[.4,2,[[85,48,.32,.09,'triangle'],[155,100,.23,.05,'sawtooth',.07]]],
   bossPhase:[.4,2,[[147,220,.24,.06,'triangle'],[294,440,.22,.045,'sine',.10]]],
   bossFinal:[.4,3,[[65,38,.42,.085,'triangle'],[196,98,.26,.045,'sawtooth',.08],[392,196,.21,.035,'triangle',.17]]],
@@ -93,7 +120,7 @@ const battleAudio=(()=>{
   shieldBreak:[.14,1,[[1250,180,.24,.055,'triangle'],[1900,600,.11,.035,'noise']]],
   enemyDrone:[.12,0,[[760,310,.19,.032,'triangle']]],
   hunterBlink:[.18,1,[[240,1120,.14,.045,'triangle'],[880,330,.20,.025,'sine',.07]]],
-  playerBlink:[.18,2,[[190,1450,.13,.055,'triangle'],[980,460,.18,.035,'sine',.05]]],
+  playerBlink:[.18,2,[[3200,270,.19,.10,'noise'],[155,61,.18,.09,'triangle',.075]]],
   blinkReady:[.25,2,[[660,880,.10,.043,'sine'],[880,1320,.16,.032,'triangle',.085]]],
   enemyMage:[.16,0,[[360,680,.28,.035,'sine']]],
   enemyBoss:[.22,1,[[110,45,.29,.055,'sawtooth']]],
@@ -150,7 +177,7 @@ const battleAudio=(()=>{
   const ceiling=priority===3?24:priority===2?21:priority===1?18:14;
   const count=Math.min(layers.length,ceiling-voices,isShot?10-shotVoices:24);
   if(t-(last[type]??-100)<interval||count<=0)return false;
-  last[type]=t;playCallout(type,t);const attenuation=1/(1+Math.max(0,(Number.isFinite(depth)?depth:.045)-.045)*(type.startsWith('hit')?1.4:2.6));
+  last[type]=t;if(playCallout(type,t))return true;const attenuation=1/(1+Math.max(0,(Number.isFinite(depth)?depth:.045)-.045)*(type.startsWith('hit')?1.4:2.6));
   // Upgrade existing layers rather than introducing extra voices or new cooldown keys.
   const q=isShot&&Number.isInteger(quality)?Math.max(0,Math.min(4,quality)):0,rank=isShot?Math.min(3,Math.floor(Math.max(0,Number.isFinite(level)?level:0)/3)):0;
   const layerCount=Math.min(count,Math.max(0,ceiling-voices));
@@ -162,7 +189,7 @@ const battleAudio=(()=>{
  }
  function syncVibration(){const b=document.getElementById('vibration');if(!b)return;b.disabled=!supports();b.textContent=b.disabled?'震动不可用':'震动'+(vibration?'开':'关');b.setAttribute?.('aria-pressed',String(vibration&&!b.disabled))}
  function toggleVibration(){if(!supports())return false;vibration=!vibration;if(!vibration){try{navigator.vibrate(0)}catch{}}try{localStorage.setItem(key,vibration?'1':'0')}catch{}syncVibration();return vibration}
- return {unlock,play,begin(){if(!active){active=true;lastHaptic=-Infinity;hapticPriority=0}},stopHaptics,toggleVibration,syncVibration,stats(){return {voices,shotVoices,calloutReady:calloutBuffers.size,calloutPlaying:calloutPlaying.size,calloutCount}},syncVolume(){if(bus){const p=bus.gain,t=a.currentTime;setMixGain(p,t,muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx,.035)}},toggle(){muted=!muted;audioPrefs.set('sfxOn',!muted);this.syncVolume();return muted}};
+ return {unlock,play,begin(){if(!active){active=true;lastHaptic=-Infinity;hapticPriority=0}},stopHaptics,toggleVibration,syncVibration,stats(){return {voices,shotVoices,calloutReady:calloutBuffers.size,calloutPlaying:calloutPlaying.size,calloutCount,skillEffects:[...calloutMeta.values()]}},syncVolume(){if(bus){const p=bus.gain,t=a.currentTime;setMixGain(p,t,muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx,.035)}},toggle(){muted=!muted;audioPrefs.set('sfxOn',!muted);this.syncVolume();return muted}};
 })();
 document.addEventListener('pointerdown',()=>battleAudio.unlock());document.addEventListener('keydown',()=>battleAudio.unlock());document.addEventListener('click',()=>battleAudio.unlock());
 document.getElementById('sound').onclick=()=>{battleAudio.unlock();battleAudio.toggle();syncAudioControls()};
