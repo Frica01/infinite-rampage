@@ -418,3 +418,9 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 #menu #heroHall-costumes #funCostumeAction:not(:disabled){background:linear-gradient(135deg,#89efc4,#3caa99);color:#143c37;font-weight:850}
 #menu #heroHall-costumes #funCostumeCards button{min-height:74px}
 @media(min-width:621px),(orientation:landscape){#menu .heroHallPreview{position:sticky;top:0}}
+
+/* PLAYER REVOLUTION II: one existing toast, never a blocking modal or flash. */
+#hud .battleToast #notice[data-tone]:not([data-tone=""]):not(:empty){box-sizing:border-box;width:fit-content;max-width:100%;margin:0 auto;padding:5px 9px;border:1px solid #e0ac6a;border-left:3px solid #ffbe69;border-radius:7px;background:#23212aeb;color:#ffe8bb;font-weight:850;line-height:1.35;overflow-wrap:anywhere;pointer-events:none}
+#hud .battleToast #notice[data-tone="manual"]{border-color:#f09f54;color:#ffdd9f}
+#hud .battleToast #notice[data-tone="fusion"]{border-color:#cc9aef;color:#f1d2ff;background:#302038ed}
+#hud .battleToast #notice[data-tone="extreme"]{border-color:#f47677;color:#ffd4ba;background:#382127ed}

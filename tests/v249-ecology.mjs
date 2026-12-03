@@ -167,3 +167,14 @@ run('refreshFusionGrowth(cueEnemy,.1)');assert(run('Math.abs(cueEnemy.feedVisual
 run('refreshFusionGrowth(cueEnemy,1)');assert(run('cueEnemy.feedVisualScale===1.35&&fusionCuePlan(cueEnemy,10.7).mode==="complete"&&fusionCuePlan(cueEnemy,12.3).mode==="mature"'))
 for(const flag of ['dead','boss','nest','bonusWave'])assert(run('fusionCuePlan({...cueEnemy,'+flag+':true},10)===null'))
 console.log('PASS: read-only fusion cue phases, continuous 135% growth, reduced motion and exclusions')
+
+// Martial ecology: faster pack cast, wider same-pack-only match, retained interrupt/cap/reward rules.
+run('prepare();s.wave=6;s.t=120;enemy(false,5,0,.70,false,false,false,false,true);enemy(false,0,0,.38,false,false,false,false,true);globalThis.fastPred=s.enemies[0];globalThis.fastPrey=s.enemies[1];fastPred.predatorPack=fastPrey.predatorPack=1;fastPred.feedTimer=0;fastPrey.elite=false;fastPrey.mutation=null;updatePredator(s,fastPred,.01)');
+assert(run('fastPred.feedCast?.total===.45&&fastPred.feedCast.prey===fastPrey&&!fastPrey.dead'));
+run('updatePredator(s,fastPred,.44)');assert(run('fastPred.feedCast&&!fastPrey.dead'));
+run('updatePredator(s,fastPred,.02)');assert(run('fastPred.feeds===1&&fastPrey.dead&&fastPred.speedBoost===1.4&&fastPred.max<=fastPred.feedBase*1.4+1e-8&&s.kills===0&&s.coins===0'));
+run('prepare();s.t=8');assert(run('callManualSurge()&&s.noticeTone==="manual"&&s.notice.includes("无成长奖励")'));
+assert(run('!callManualSurge()&&s.manualSurges===1'));
+run('prepare();s.wave=9;s.noticeTime=0');assert(run('announceSurge(s,"fusion")&&!announceSurge(s,"fusion")&&s.noticeTone==="fusion"'));
+run('announce("防线告急")');assert(run('s.noticeTone===""'));
+console.log('PASS: accelerated natural pack, bounded evolution speed, unchanged reward/cast and real manual warning');
