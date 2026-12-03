@@ -415,8 +415,13 @@ assert.equal(run('armored.hp'), run('brokenHp-10'))
 pass('破甲')
 
 run('start("endless");s.t=110;s.bossWave=6;s.spawn=999;enemy(false,5,0,.5);enemy(false,0,0,.51);s.enemies[1].elite=false;let eater=s.enemies[0];let priorMax=eater.max;eater.feedTimer=0;update(.01)')
-assert(run('eater.max>priorMax&&eater.feeds===1'))
-pass('异形寄生吞噬')
+assert(run('eater.feedCast&&eater.max===priorMax&&!eater.feeds&&!s.enemies[1].dead'))
+// The real update starts the commitment; advance its isolated timer without unrelated bullets or spawns.
+run('updatePredator(s,eater,.89)')
+assert(run('eater.feedCast&&eater.max===priorMax&&!eater.feeds'))
+run('s.t+=.9;updatePredator(s,eater,.02)')
+assert(run('Math.abs(eater.max-priorMax*1.2)<1e-8&&eater.feeds===1'))
+pass('异形寄生吞噬：真实更新启动蓄力，计时结束后成长')
 
 run('start("endless");enemy(true,8,-.8,.52,false,true);enemy(true,8,.8,.52,false,true);s.enemies[1].variant=1;s.maxHp=s.hp=1e9;for(let i=0;i<6000;i++){s.x=battleLanes[Math.floor(i/37)%laneCount];updateBossSkills(s,.016);if(new Set(s.enemies.filter(e=>e.fixed&&!e.dead&&e.cast).flatMap(e=>e.cast.lanes)).size>=laneCount)throw Error("all lanes telegraphed")}')
 pass('96 秒双首领预警压力模拟')

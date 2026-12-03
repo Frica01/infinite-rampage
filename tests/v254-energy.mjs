@@ -16,7 +16,7 @@ for(const [w,h] of [[320,568],[390,844],[1280,720],[2560,1080]])for(const lane o
  assert(b.y>h)
  for(let i=1;i<pts.length;i++){assert(pts[i].y>pts[i-1].y);assert(Math.abs(pts[i].x-a.x-slope*(pts[i].y-a.y))<1e-6)}
 }
-const span=roadSpan();assert.equal(span.near,50);assert.equal(span.far,-1.65*48);assert(Math.abs(roadTextureOffset(150)-21)<1e-9)
+const span=roadSpan();assert.equal(span.near,50);assert.equal(span.far,-4.5*48);assert(span.far<-1.65*48);assert(Math.abs(roadTextureOffset(150)-21)<1e-9)
 for(const [w,h] of [[320,568],[390,844],[1280,720],[2560,1080]])for(const team of [1,24])for(const boss of [false,true]){
  const view=createBattleView();view.update({x:1,team,enemies:boss?[{fixed:true,dead:false}]:[]},0,w,h)
  const p=new Vector3(0,-1,.5).unproject(view.camera),d=p.sub(view.camera.position);const z=view.camera.position.z+d.z*(-view.camera.position.y/d.y)

@@ -36,7 +36,7 @@ console.log('PASS: all species and mutations, visual growth parity, authored res
 // Existing actor/body renderer and far instancing must share horizontal scaling.
 const renderer=fs.readFileSync('battle-renderer.mjs','utf8'),effects=fs.readFileSync('battle-effects.mjs','utf8')
 assert(renderer.includes('actor.root.scale.set(horizontal*deathScale,tall*deathScale,horizontal*deathScale)'))
-assert(renderer.includes('tall,enemyFacing(enemy.lane,playerLane,enemy.z),color,horizontal)'))
+assert(renderer.includes('tall,enemyFacing(enemy.lane,playerLane,enemy.z),color,horizontal,locomotion)'))
 assert(model.includes('dummy.scale.set(horizontal,height,horizontal)'))
 assert(effects.includes('horizontal*.53, h*.67, horizontal*.53'))
 assert(renderer.includes('actor.root.position.y+actor.root.scale.y*(actor.pose.scale.y+actor.pose.position.y)'))

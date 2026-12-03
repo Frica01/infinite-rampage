@@ -21,11 +21,18 @@ export async function rebirthColorEvidence(browser,port,out,engine){
       const P=engine==='three-webgl2'?renderer.project:project,pts=battleLanes.map(l=>P(l,.18,1))
       const times=[];for(let i=0;i<6;i++){const begin=performance.now();draw(0);times.push(performance.now()-begin)}times.sort((a,b)=>a-b)
       const stats=window.__battleRenderStats;
-      return {world:s.world,role:s.role,angle:rebirthAngle,engine:stats.engine,gateCount:stats.gateCount??s.gates[0].ids.length,visible:pts.every(p=>p.x>=0&&p.x<=innerWidth&&p.y>=0&&p.y<=innerHeight&&p.visible!==false),yaw:stats.heroEquipment?.yaw??null,calls:stats.calls??null,triangles:stats.triangles??null,medianMs:times[3],maxMs:times.at(-1),buffer:[canvas.width,canvas.height]}
+      const R=engine==='three-webgl2'?P:(l,z)=>canvasVisualRoadPoint(P,l,z,innerWidth,innerHeight);
+      const edges=z=>[R(laneCenter-laneCount/2,z),R(laneCenter+laneCount/2,z)];
+      const near=edges(1.65),far=edges(4.5);
+      const road={nearWidth:near[1].x-near[0].x,farWidth:far[1].x-far[0].x,nearY:near[0].y,farY:far[0].y,farVisible:far.every(p=>p.visible!==false&&Number.isFinite(p.x+p.y))};
+      return {road,world:s.world,role:s.role,angle:rebirthAngle,engine:stats.engine,gateCount:stats.gateCount??s.gates[0].ids.length,visible:pts.every(p=>p.x>=0&&p.x<=innerWidth&&p.y>=0&&p.y<=innerHeight&&p.visible!==false),yaw:stats.heroEquipment?.yaw??null,calls:stats.calls??null,triangles:stats.triangles??null,medianMs:times[3],maxMs:times.at(-1),buffer:[canvas.width,canvas.height]}
      }finally{Math.random=old}
     },{world,engine})
     assert.equal(result.world,world);assert.equal(result.role,world);assert.equal(result.angle,0);assert.equal(result.engine,engine);assert.equal(result.gateCount,4);assert(result.visible,JSON.stringify(result))
     if(engine==='three-webgl2')assert(Math.abs(result.yaw-Math.PI)<.08,JSON.stringify(result))
+    assert(result.road.farVisible&&result.road.farWidth>0&&result.road.farWidth<result.road.nearWidth&&result.road.farY<result.road.nearY,JSON.stringify(result.road))
+    // Wait for real composite frames before storing the extended-road evidence.
+    await page.evaluate(async()=>{for(let i=0;i<3;i++){await new Promise(resolve=>requestAnimationFrame(resolve));draw(0)}await new Promise(resolve=>requestAnimationFrame(resolve))})
     await page.screenshot({path:resolve(out,'rebirth-color-'+world+'-'+width+'x'+height+'.png')})
     results.push({width,height,mode:'REBIRTH II legacy view color evidence',...result})
    }

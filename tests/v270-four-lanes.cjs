@@ -19,5 +19,11 @@ const src=['visuals.js','boss-skills.js','game.js'].map(p=>fs.readFileSync(p,'ut
  run('s.enemies=[];s.hostile=[];s.gates=[];var masks=[];for(const l of battleLanes){for(const theme of ["keyboard","ball","cat","ai"]){const cast=bossCastLanes({theme},4,l);if(!cast.lanes.every(x=>battleLanes.includes(x))||cast.lanes.length>=laneCount)throw Error("unsafe cast");masks.push(cast.lanes)}}');
  assert(run('masks.length===laneCount*4'));
  assert(run('Math.abs(canvasRoadPoint(laneCenter,.2,390,844).x-195)<1e-8'));
+ // Road-only projection extends toward the vanishing point without changing gameplay projection.
+ for(const [w,h] of [[390,844],[844,390],[1280,720]])for(const lane of [-1.5,-1,0,1,2,2.5]){
+  const P=(l,z)=>run('canvasRoadPoint('+l+','+z+','+w+','+h+')');
+  for(const z of [-.11,0,.06,.52,1.65])assert.deepEqual(JSON.parse(JSON.stringify(run('canvasVisualRoadPoint((l,z)=>canvasRoadPoint(l,z,'+w+','+h+'),'+lane+','+z+','+w+','+h+')'))),JSON.parse(JSON.stringify(P(lane,z))));
+  assert(run('(()=>{const P=(l,z)=>canvasRoadPoint(l,z,'+w+','+h+'),a=canvasVisualRoadPoint(P,'+lane+',1.65,'+w+','+h+'),b=canvasVisualRoadPoint(P,'+lane+',4.5,'+w+','+h+');return b.y<a.y&&Math.abs(b.x-'+w+'/2)<Math.abs(a.x-'+w+'/2)&&Math.abs(P('+lane+',4.5).y-a.y)<1e-8})()'));
+ }
 }
 console.log('PASS: four-lane geometry, real gate choice and hit on outermost lane, movement and boss safe lanes (CPU only)');

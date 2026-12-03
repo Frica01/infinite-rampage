@@ -126,6 +126,7 @@ export function createBattleRenderer(canvas, adapters) {
     return T.MathUtils.lerp(actor.separation ?? 0, T.MathUtils.clamp(separation, -.155, .155), actor.start ? 1 : 1 - Math.exp(-timing.dt * 5))
   }
 
+  const locomotionScratch={};
   function drawFar(enemy, key, tall, horizontal, playerLane, time, quality, gait) {
     // Dense high/medium scenes may batch distant ordinary actors too.
     if (!farLodEligible(enemy,quality,farMembers.has(enemy),renderEnemyCount)) {
@@ -145,17 +146,18 @@ export function createBattleRenderer(canvas, adapters) {
       return false
     }
     const phase=gait.phase*2
-    const hover=[3,4,5,14].includes(enemy.kind) ? .26+Math.sin(time*4+gait.seed*6)*.14 : Math.sin(phase*Math.PI)*.018
+    const locomotion=adapters.enemyLocomotion?.(enemy,time,quality,locomotionScratch)
+    const hover=locomotion?.lift??([3,4,5,14].includes(enemy.kind) ? .26+Math.sin(time*4+gait.seed*6)*.14 : Math.sin(phase*Math.PI)*.018)
     let color=enemy.themeColor || variantTint(enemy)
     if(enemy.slow>0)color='#a0e2ff'
     if(time-(enemy.lastShieldHit??-100)<.12)color='#a9e8ff'
     if(time-(enemy.lastBodyHit??-100)<.16)color='#ffc7bd'
-    const ok=batch.add(Math.floor(phase),(enemy.lane-worldLaneCenter())*laneWidth,hover,-enemy.z*depthScale,tall,enemyFacing(enemy.lane,playerLane,enemy.z),color,horizontal)
+    const ok=batch.add(Math.floor(phase),(enemy.lane-worldLaneCenter())*laneWidth,hover,-enemy.z*depthScale,tall,enemyFacing(enemy.lane,playerLane,enemy.z),color,horizontal,locomotion)
     if(ok){farMembers.add(enemy);farCount++}
     return ok
   }
 
-  function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':'#ffffff'}
+  function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.kind===5&&e.feeds>=2?'#e8a0ff':e.kind===5&&e.feeds===1?'#c69bff':e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':'#ffffff'}
   function drawEnemy(enemy, playerLane, time, timing, dead = false, quality='medium') {
     if(dead&&!enemy.boss&&!enemy.nest&&time-enemy.deathTime>=(adapters.deathBodyPose?.(enemy,0).duration??.58))return
     const { key, height: tall, horizontal } = enemyAppearance(enemy)
@@ -187,8 +189,8 @@ export function createBattleRenderer(canvas, adapters) {
       : !enemy.boss && enemy.kind===3 ? (gait.moving?'fly':'hover') : stopped || !gait.moving ? 'idle' : enemy.kind === 6 ? 'crawl' : fast ? 'run' : 'walk'
     actor.recoilDepth = T.MathUtils.damp(actor.recoilDepth, dead ? 0 : Math.max(0, reaction) * (enemy.boss ? .0018 : .0045), 18, timing.dt)
     const visualDepth = enemy.z + actor.recoilDepth
-    const hover = [3, 4, 5, 14].includes(enemy.kind) && !enemy.boss && !dead
-      ? .26 + Math.sin(time * 4 + actor.sequence) * .14 : 0
+    const locomotion=adapters.enemyLocomotion?.(enemy,time,quality,locomotionScratch)
+    const hover = !dead?(locomotion?.lift??([3,4,5,14].includes(enemy.kind)&&!enemy.boss?.26+Math.sin(time*4+actor.sequence)*.14:0)):0
     battlePosition(actor.root.position, enemy.lane + actor.separation, visualDepth, hover)
     // 倒向远离镜头的方向：被击杀的怪物朝画面远端倒下，而不是朝镜头扑倒。
     if (dead) actor.root.position.y += Math.min(.09, age * .25) * tall * .12
@@ -239,6 +241,21 @@ export function createBattleRenderer(canvas, adapters) {
     position.y=T.MathUtils.damp(position.y,target.lift,14,poseDt)
     scale.y=T.MathUtils.damp(scale.y,target.squash,14,poseDt)
     scale.x=scale.z=T.MathUtils.damp(scale.x,target.width,14,poseDt)
+    // Body transforms only; never move enemy.lane/z or the collision box.
+    // Roll around the normalized model's middle rather than burying its feet in the road.
+    actor.rolling=false;position.z=0;
+    if(locomotion&&!dead&&!enemy.boss&&!enemy.nest){
+      if(locomotion.mode==='roll'&&gait.moving){
+        actor.rolling=true;rotation.x=locomotion.turn;rotation.z=0;
+        scale.y=locomotion.squash;scale.x=scale.z=locomotion.width;
+        position.y=.58-.5*scale.y*Math.cos(locomotion.turn);
+        position.z=-.5*scale.y*Math.sin(locomotion.turn);
+      }else if(locomotion.mode!=='warning'){
+        rotation.x=target.pitch+locomotion.pitch;rotation.z=target.roll+locomotion.bank;
+        scale.y=Math.max(.78,Math.min(1.22,target.squash*locomotion.squash));
+        scale.x=scale.z=Math.max(.92,Math.min(1.12,target.width*locomotion.width));
+      }else{rotation.x=target.pitch;rotation.z=target.roll;position.y=target.lift;scale.y=target.squash;scale.x=scale.z=target.width}
+    }
     if (actor.start || (timing.dt > 0 && due && (!distant || distantAnimationUpdates < budget || actor.animationLag > .5))) {
       if (distant) distantAnimationUpdates++
       actor.animate(motion, actor.start && dead ? Math.max(0, age) : Math.max(0,actor.animationLag), dead || attacking || stopped ? 1 : speed,
@@ -496,7 +513,8 @@ export function createBattleRenderer(canvas, adapters) {
     projectEnemy(enemy) {
       const actor=actors.get(enemy),shape=enemyAppearance(enemy);
       const anchor=actor?view.project(actor.root.position.x/laneWidth+worldLaneCenter(),-actor.root.position.z/depthScale,actor.root.position.y+actor.root.scale.y*(actor.pose.scale.y+actor.pose.position.y)+.25):view.project(enemy.lane,enemy.z,shape.height+.25);
-      return {...anchor,bodyWidth:shape.horizontal,bodyHeight:shape.height,baseHeight:shape.baseHeight,modelKey:actor?.key??null}
+      const label=actor?.rolling?view.project(enemy.lane,enemy.z,shape.height*1.05+.25):anchor;
+      return {...label,bodyWidth:shape.horizontal,bodyHeight:shape.height,baseHeight:shape.baseHeight,modelKey:actor?.key??null}
     },
     stats: () => report,
     get lost() { return lost },

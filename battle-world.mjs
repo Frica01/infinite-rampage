@@ -11,9 +11,9 @@ const palettes = [
   ['#abe0cb', '#80cdd5', '#fff4c7', '#3f6569', '#76aa90', '#4e9d85', '#dcf9a5'],
 ]
 const repeat = 126
-// The visible road ends at the existing ordinary-wave spawn envelope (z <= 1.65).
-// Geometry only: do not stretch simulation travel, spawn cadence or boss timing.
-const roadNear = 50, roadFar = -1.65 * 48
+// PLAYER FEEDBACK I: visual road extends beyond the unchanged 1.65 spawn envelope.
+ // End inside the existing fog/sky/ground volume; no change to battle coordinates or camera.
+const roadNear = 50, roadFar = -4.5 * 48
 const roadLength = roadNear-roadFar, roadCenter = (roadNear+roadFar)/2
 const asphaltDensity = 28/200
 const asphaltRepeat = roadLength*asphaltDensity
@@ -348,7 +348,7 @@ export function createBattleWorld(scene, assets, roadDistance) {
     lighting.weatherName=weatherProfiles[index].name
     sun.castShadow = quality === 'high'
     map.offset.y = roadTextureOffset(distance)
-    // Separate short tile periods keep all road markings inside the actual road span.
+    // Separate short tile periods keep the extended road markings inside the visual road span.
     traffic.position.z = distance % 3
     posts.position.z = distance % postSpacing
     outskirts.position.z = distance % repeat

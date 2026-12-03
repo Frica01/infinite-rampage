@@ -8,6 +8,8 @@ const portraits = import.meta.glob('./assets/portraits/*.png', { eager: true, im
 export function startHeroPreview() {
   const canvas = document.getElementById('heroPreview')
   const menu = document.getElementById('menu')
+  const heroPage = document.getElementById('lobbyPage-hero')
+  const hidden=()=>menu.hidden||heroPage.hidden
   const status = document.getElementById('previewStatus')
   const button = document.getElementById('rotatePreview')
   const characters = document.getElementById('characters')
@@ -69,7 +71,7 @@ export function startHeroPreview() {
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();failPreview('context lost')})
   function frame(now) {
     nextFrame = undefined
-    if (menu.hidden || fallback) return
+    if (hidden() || fallback) return
     // Preview simulation and drawing share the same 30 Hz budget; no hidden extra mixer updates.
     if (document.hidden || (last !== undefined && now-last<28)) {
       if(document.hidden)lastTick=undefined
@@ -124,15 +126,17 @@ export function startHeroPreview() {
     nextFrame = requestAnimationFrame(frame)
   }
   const observeMenu = new MutationObserver(() => {
-    if (menu.hidden) {
+    if (hidden()) {
       if (nextFrame !== undefined) cancelAnimationFrame(nextFrame)
       nextFrame = undefined
       actor?.dispose()
       actor = null
+      delete canvas.dataset.identityRole;delete canvas.dataset.outfitTier;
       last = lastTick = undefined
       angle=targetAngle=-.42;pointer=undefined;poseClock=0
     } else if (!fallback && nextFrame === undefined) nextFrame = requestAnimationFrame(frame)
   })
   observeMenu.observe(menu, { attributes: true, attributeFilter: ['hidden'] })
-  nextFrame = requestAnimationFrame(frame)
+  observeMenu.observe(heroPage, { attributes: true, attributeFilter: ['hidden'] })
+  if(!hidden())nextFrame = requestAnimationFrame(frame)
 }

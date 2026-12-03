@@ -107,13 +107,21 @@ function canvasRoadPoint(l,z,w,h,shake=0,height=0){
  const depth=Math.max(-.11,Math.min(1.65,z)),p=.35/(depth+.35),width=Math.min(w*.89,h*.85*(laneCount/3));
  return {x:w/2+(l-laneCenter)*width/laneCount*p,y:h*(.07+.78*p)+shake,k:1.2/(1+depth*4.5)+.13};
 }
-function drawRoadMarkings2d(ctx,P,time){
+// Road-only extension. The existing entity/gate projection remains clamped at 1.65.
+const visualRoadFar2d=4.5;
+function canvasVisualRoadPoint(P,l,z,w,h){
+ if(z<=1.65||typeof rebirthAngle!=='undefined'&&rebirthAngle)return P(l,z);
+ const edge=P(l,1.65),center=P(laneCenter,1.65),p=.35/(Math.min(visualRoadFar2d,z)+.35),old=.35/2;
+ return {x:center.x+(edge.x-center.x)*p/old,y:edge.y+h*.78*(p-old),k:1.2/(1+Math.min(visualRoadFar2d,z)*4.5)+.13};
+}
+function drawRoadMarkings2d(ctx,P,time,far=1.65){
  const travel=roadDistance(time)/48;
  ctx.save();
  const dashSpacing=3/48;
  ctx.strokeStyle='#aeae9fa0';
- for(let i=-1;i<=24;i++){
-  const z=i*dashSpacing-travel%dashSpacing;if(z<-.11)continue;
+ for(let i=-1;i<=Math.ceil(far/dashSpacing);i++){
+  const z=i*dashSpacing-travel%dashSpacing;if(z<-.11||z+.026>far)continue;
+  ctx.globalAlpha=z<=1.45?1:Math.max(0,(far-z)/(far-1.45));
   for(const lane of battleLanes.slice(0,-1).map(l=>l+.5)){
    const near=P(lane,z),far=P(lane,z+.026);
    ctx.lineWidth=Math.max(1,2.4*near.k);
@@ -121,9 +129,10 @@ function drawRoadMarkings2d(ctx,P,time){
   }
  }
  const postSpacing=14/48;
- for(let i=0;i<=5;i++){
+ for(let i=0;i<=Math.ceil(far/postSpacing);i++){
   const z=i*postSpacing-((6/48+travel)%postSpacing);
-  if(z<0)continue;
+  if(z<0||z>far)continue;
+  ctx.globalAlpha=z<=1.45?1:Math.max(0,(far-z)/(far-1.45));
   for(const side of [-1,1]){
    const p=P(laneCenter+side*(laneCount/2+.3),z),width=4.5*p.k,height=14*p.k;
    ctx.fillStyle='#59656b';ctx.fillRect(p.x-width/2,p.y-height,width,height);
@@ -189,14 +198,22 @@ function drawBattleRoad2d(ctx,P,w,h,index,time){
    }
   }
  }
- const near=typeof rebirthAngle!=='undefined'&&rebirthAngle?rebirthRoadNear(w,h):-.11;
- const roadShape=half=>[P(laneCenter-half,1.65),P(laneCenter+half,1.65),P(laneCenter+half,near),P(laneCenter-half,near)];
- scenePolygon2d(ctx,roadShape(laneCount/2+.19),p.curb);scenePolygon2d(ctx,roadShape(laneCount/2+.07),p.near);
- const asphalt=ctx.createLinearGradient(0,h*.34,0,h);asphalt.addColorStop(0,p.far);asphalt.addColorStop(.45,p.road);asphalt.addColorStop(1,p.road);
+ const experimental=typeof rebirthAngle!=='undefined'&&rebirthAngle;
+ const near=experimental?rebirthRoadNear(w,h):-.11,far=experimental?1.65:visualRoadFar2d;
+ const R=(l,z)=>canvasVisualRoadPoint(P,l,z,w,h),farY=R(laneCenter,far).y,edgeY=R(laneCenter,1.65).y;
+ const roadShape=half=>[R(laneCenter-half,far),R(laneCenter+half,far),R(laneCenter+half,near),R(laneCenter-half,near)];
+ // Transparent end blends with the existing sky/ground rather than exposing a hard edge.
+ const fade=color=>{if(experimental)return color;const g=ctx.createLinearGradient(0,farY,0,edgeY);g.addColorStop(0,color+'00');g.addColorStop(1,color);return g};
+ scenePolygon2d(ctx,roadShape(laneCount/2+.19),fade(p.curb));scenePolygon2d(ctx,roadShape(laneCount/2+.07),fade(p.near));
+ const asphalt=ctx.createLinearGradient(0,experimental?h*.34:farY,0,h);
+ if(!experimental){asphalt.addColorStop(0,p.far+'00');asphalt.addColorStop(Math.max(0,Math.min(.4,(edgeY-farY)/(h-farY))),p.far);asphalt.addColorStop(Math.max(0,Math.min(.5,(h*.34-farY)/(h-farY))),p.far)}
+ else asphalt.addColorStop(0,p.far);
+ asphalt.addColorStop(experimental?.45:Math.max(.51,Math.min(.95,(h*.637-farY)/(h-farY))),p.road);asphalt.addColorStop(1,p.road);
  scenePolygon2d(ctx,roadShape(laneCount/2),asphalt);
- // Subtle tire lanes stay below battle objects and never suggest extra playable lanes.
- for(const lane of battleLanes)scenePolygon2d(ctx,[P(lane-.13,1.65),P(lane+.13,1.65),P(lane+.13,near),P(lane-.13,near)],'#1724310d');
- drawRoadMarkings2d(ctx,P,time);
+ // Continuous shoulder rails and tire marks, without extra playable lanes.
+ for(const side of [-1,1]){const l=laneCenter+side*(laneCount/2+.12);scenePolygon2d(ctx,[R(l-.025,far),R(l+.025,far),R(l+.025,near),R(l-.025,near)],fade(p.curb))}
+ for(const lane of battleLanes)scenePolygon2d(ctx,[R(lane-.13,far),R(lane+.13,far),R(lane+.13,near),R(lane-.13,near)],experimental?'#1724310d':(()=>{const g=ctx.createLinearGradient(0,farY,0,edgeY);g.addColorStop(0,'#17243100');g.addColorStop(1,'#1724310d');return g})());
+ drawRoadMarkings2d(ctx,R,time,far);
 }
 // Screen-space energy veil: a translucent cue on the actual projected aperture.
  // Kept independent of Three.js depth, bloom, optional bullets and particle budgets.
@@ -456,7 +473,7 @@ const chibiPalette=[['#76d914','#26734b','#ffd329'],['#ff7416','#78224e','#ffe3a
 // Canvas uses the same species growth policy as enemyAppearance, with a separate screen-space width guard.
 function enemyVisualGrowth(e){
  if(e.nest||e.boss||e.giant||e.worldBoss||e.fixed)return 1;
- return e.small?1.05:e.mutation==='巨型'?1.10:([1.15,1.10,1.25,1.15,1.05,1.15,1.15,1.15,1,1.25,1.15][e.kind]??1.15);
+ return (e.small?1.05:e.mutation==='巨型'?1.10:([1.15,1.10,1.25,1.15,1.05,1.15,1.15,1.15,1,1.25,1.15][e.kind]??1.15))*(e.kind===5?1+.12*Math.min(2,e.feeds||0):1);
 }
 function enemyCanvasMetrics(e,k,lanePixels){
  const special=e.boss||e.nest||e.giant||e.worldBoss||e.fixed;
@@ -467,11 +484,44 @@ function enemyCanvasMetrics(e,k,lanePixels){
  const horizontal=special?1:Math.min(desired,Math.max(1,.88*lanePixels/Math.max(1,2.9*18*k*base)))/growth;
  return {k:k*height,r,horizontal};
 }
+// PLAYER FEEDBACK III: locomotion is a pure visual sample, never a combat position.
+ // A shared deterministic clock keeps the same species identity in Canvas and Three.
+ const locomotionTypes=['walk','run','roll','fly','hop','prowl','crawl','run','walk','heavy','hover','wheel','crawl','heavy','hover'];
+function enemyLocomotion(e,time,quality='medium',out={}){
+ const type=locomotionTypes[e.kind]||'walk',age=Math.max(0,time-(e.visualBornAt??0));
+ const speed=Math.max(0,Math.min(1,(e.walkSpeed??1.8)/1.8)),moving=speed>.08;
+ const phase=(age*(type==='run'?2.5:type==='roll'?1.15:type==='hop'?1.35:type==='crawl'?1.7:1.1)+(e.kind||0)*.173)%1;
+ const wave=Math.sin(phase*Math.PI*2),beat=Math.abs(wave),lite=quality==='low'&&e.z>.85;
+ out.mode=type;out.lift=out.pitch=out.bank=out.turn=0;out.squash=out.width=1;out.phase=phase;out.stride=0;
+ if(e.dead||e.boss||e.nest){out.mode='neutral';return out}
+ // Grounded warning positions and authentic dash/armed states always win.
+ const state=e.melee?.state;
+ if(state==='dash'){out.mode='charge';out.pitch=.19;out.squash=.91;out.stride=speed;return out}
+ if(e.cast||e.rangedCast||e.blinkCast||e.feedCast||e.huntCast||e.impact||['windup','armed','recover'].includes(state)){out.mode='warning';return out}
+ if(type==='fly'||type==='hover'){out.lift=(type==='fly'?.53:.32)+(type==='fly'?.16:.11)*wave;out.bank=lite?0:wave*.13*speed;out.pitch=type==='fly'?-.08*speed:0;return out}
+ if(!moving)return out;
+ out.stride=wave*speed;
+ switch(type){
+  case 'roll':out.turn=phase*Math.PI*2;out.squash=.70;out.width=.93;break;
+  case 'hop':{const arc=Math.sin(Math.PI*phase);out.lift=.43*arc*speed;out.squash=1+(.14*arc-.15*(1-arc))*speed;out.width=1/Math.sqrt(out.squash);break}
+  case 'run':out.pitch=.15*speed;out.lift=.09*beat*speed;out.bank=.075*wave*speed;break;
+  case 'crawl':out.pitch=.16*speed;out.squash=1-.18*speed;out.bank=.045*wave*speed;break;
+  case 'prowl':out.pitch=.09*speed;out.lift=.045*beat*speed;out.bank=.11*wave*speed;break;
+  case 'heavy':out.lift=.035*beat*speed;out.bank=.035*wave*speed;out.squash=1-.065*beat*speed;break;
+  case 'wheel':out.pitch=.09*speed;out.bank=.08*wave*speed;break;
+  default:out.lift=.055*beat*speed;out.bank=.07*wave*speed;break;
+ }
+ if(lite){out.bank*=.5;out.stride*=.65}
+ return out
+}
 function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
  const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#7950d3':e.themeColor||colors[0],dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
  const shape=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,Math.PI*2);ctx.fill()};
  ctx.save();ctx.translate(p.x,p.y);ctx.scale(r*horizontal,r);shape(0,0,.95,.34,'#0005');
- const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;const life=lifePose(e,t,((t*(kind===1?1.5:.8)+e.z*2)%1),move>0,e.z>.85?'low':'medium');ctx.translate(0,bob-life.lift);ctx.rotate(life.roll);ctx.scale(1-life.squash*.4,1+life.squash);if(!warning&&!e.nest){const v=elasticImpact(t-(e.lastBodyHit??-100),e.hitStrength??.5)*(e.boss?.035:.17);ctx.scale(1+v*.55,1-v)}const fill=flash?feedback:e.rareHunt?'#c74bf2':e.mutation==='晶化'?'#24c9ed':e.mutation==='狂暴'?'#ff493e':e.mutation==='巨型'?'#eaa34b':e.elite&&!e.boss&&!e.nest?'#f3b51c':base;
+ const locomotion=enemyLocomotion(e,t,e.z>.85?'low':'medium');
+ const move=e.nest||(e.boss&&e.z<=(e.fixed?.521:.231))?0:Math.min(1,Math.max(0,(e.walkSpeed??1.8)/1.8)),bob=Math.sin(t*(kind===1?9:5)+e.z*19)*.09*move;const life=lifePose(e,t,((t*(kind===1?1.5:.8)+e.z*2)%1),move>0,e.z>.85?'low':'medium');ctx.translate(0,bob-life.lift-locomotion.lift*.82);ctx.rotate(life.roll+locomotion.bank);ctx.scale((1-life.squash*.4)*locomotion.width,(1+life.squash)*locomotion.squash);if(!warning&&!e.nest){const v=elasticImpact(t-(e.lastBodyHit??-100),e.hitStrength??.5)*(e.boss?.035:.17);ctx.scale(1+v*.55,1-v)}const fill=flash?feedback:e.rareHunt?'#c74bf2':e.mutation==='晶化'?'#24c9ed':e.mutation==='狂暴'?'#ff493e':e.mutation==='巨型'?'#eaa34b':e.elite&&!e.boss&&!e.nest?'#f3b51c':base;
+ // Roll the existing rock silhouette around its body centre, leaving the ground shadow fixed.
+ if(locomotion.mode==='roll'&&move>0){ctx.save();ctx.translate(0,-1.05);ctx.rotate(locomotion.turn);shape(0,0,.99,1.03,fill);for(let i=0;i<5;i++){const a=i*Math.PI*2/5;shape(Math.cos(a)*.58,Math.sin(a)*.58,.28,.22,dark)}shape(0,0,.36,.33,accent);ctx.restore();ctx.restore();return}
  if(e.nest){shape(0,-.68,.92,.68,dark);shape(0,-.83,.72,.43,accent);shape(0,-.55,.22,.22,fill);ctx.restore();return}
  const eyes=(y,w=.36)=>{const fierce=[0,1,2,7,8,9].includes(kind),blink=!warning&&((t+e.z*3+kind*.37)%4.3)<.10,openness=blink?.16:warning?1.18:1;for(const side of [-1,1]){shape(side*w,y,.20,(fierce?.16:.24)*openness,kind===6?'#4c4265':'#fff4db');shape(side*w,y+.015,.092,(fierce?.085:.13)*openness,kind===6?accent:'#26394c');if(!blink)shape(side*w-.025,y-.025,.032,.035,'#fff');if(fierce){ctx.save();ctx.translate(side*w,y-.15);ctx.rotate(side*.28);shape(0,0,.23,.05,dark);ctx.restore()}else if([4,5,10].includes(kind))shape(side*w*1.48,y+.19,.09,.04,'#f7a6af')}};
  if(e.boss&&e.bossArt){
@@ -499,9 +549,9 @@ function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
  else if(kind===14){const drift=.09*Math.sin(t*4);for(let j=0;j<5;j++){ctx.strokeStyle=dark;ctx.lineWidth=.12;ctx.beginPath();ctx.moveTo((j-2)*.26,-.85+drift);ctx.quadraticCurveTo((j-2)*.34+Math.sin(t*5+j)*.15,-.42,(j-2)*.25,-.12+drift);ctx.stroke()}shape(0,-1.35+drift,1.04,.84,fill);for(let j=0;j<5;j++)shape((j-2)*.29,-1.91+Math.abs(j-2)*.14+drift,.13,.15,accent);eyes(-1.28+drift);shape(0,-1.02+drift,.15,.06,dark)}
  else if(kind===4){shape(0,-.83,1.04,.94,fill);shape(0,-.47,.63,.32,accent);eyes(-1.08);shape(0,-.85,.16,.06,dark)}
  else if(kind===3){shape(0,-1.12,.95,.71,fill);for(const side of [-1,1]){shape(side*.97,-1.1,.45,.25,dark);shape(side*.97,-1.28,.34,.095,accent)}shape(0,-1.15,.66,.32,dark);shape(0,-1.15,.27,.22,accent);shape(0,-.43,.30,.16,accent)}
- else if(kind===1){for(const side of [-1,1])shape(side*.5,-.19+side*life.stride*.15,.22,.32,dark);shape(0,-.77,.99,.61,fill);shape(0,-1.35,.70,.62,fill);for(const side of [-1,1])shape(side*.53,-1.87,.22,.40,dark);eyes(-1.45,.29);shape(0,-1.11,.42,.22,accent);shape(0,-1.2,.16,.09,dark);for(const side of [-1,1])shape(side*.15,-1.01,.055,.075,'#fff4db')}
- else{const heavy=[2,8,9].includes(kind),width=heavy?.86:.64;for(const side of [-1,1]){shape(side*.34,-.22+side*(bob+life.stride*.11),.23,.34,dark);shape(side*(width+.08),-.95,heavy?.38:.25,heavy?.48:.36,fill)}shape(0,-1,width,.80,kind===6||kind===10?dark:fill);shape(0,-1.76,heavy?.73:.79,.65,fill);eyes(-1.85);shape(0,-1.55,.18,.06,dark);if(kind===6){for(const x of [-.11,0,.11])shape(x,-1.54,.04,.055,'#fff4db')}shape(0,-.97,.34,.31,accent);
- if(kind===0)shape(-.30,-2.27,.32,.12,dark);if(kind===5||kind===8){for(const side of [-1,1])shape(side*.54,-2.29,.20,.34,accent)}if(kind===6||kind===10){shape(.94,-1.1,.09,.88,dark);shape(.94,-1.95,.26,.26,accent)}if(kind===7){shape(0,-.93,.52,.51,dark);shape(0,-.93,.28,.28,accent);shape(0,-2.40,.10,.16,accent)}if(kind===9){shape(0,-.95,.91,.72,dark);shape(0,-.95,.73,.57,accent);shape(0,-.95,.33,.27,fill)}}
+ else if(kind===1){for(const side of [-1,1])shape(side*.5,-.19+side*(life.stride*.15+locomotion.stride*.24),.22,.32,dark);shape(0,-.77,.99,.61,fill);shape(0,-1.35,.70,.62,fill);for(const side of [-1,1])shape(side*.53,-1.87,.22,.40,dark);eyes(-1.45,.29);shape(0,-1.11,.42,.22,accent);shape(0,-1.2,.16,.09,dark);for(const side of [-1,1])shape(side*.15,-1.01,.055,.075,'#fff4db')}
+ else{const heavy=[2,8,9].includes(kind),width=heavy?.86:.64;for(const side of [-1,1]){shape(side*.34,-.22+side*(bob+life.stride*.11+locomotion.stride*.15),.23,.34,dark);shape(side*(width+.08),-.95,heavy?.38:.25,heavy?.48:.36,fill)}shape(0,-1,width,.80,kind===6||kind===10?dark:fill);shape(0,-1.76,heavy?.73:.79,.65,fill);eyes(-1.85);shape(0,-1.55,.18,.06,dark);if(kind===6){for(const x of [-.11,0,.11])shape(x,-1.54,.04,.055,'#fff4db')}shape(0,-.97,.34,.31,accent);
+ if(kind===0)shape(-.30,-2.27,.32,.12,dark);if(kind===5||kind===8){for(const side of [-1,1])shape(side*.54,-2.29,.20,.34,accent);if(kind===5&&e.feeds){for(const side of [-1,1])shape(side*.70,-1.30,.20,.38,'#cb89ff');if(e.feeds>=2)shape(0,-2.48,.21,.33,'#f0beff')}}if(kind===6||kind===10){shape(.94,-1.1,.09,.88,dark);shape(.94,-1.95,.26,.26,accent)}if(kind===7){shape(0,-.93,.52,.51,dark);shape(0,-.93,.28,.28,accent);shape(0,-2.40,.10,.16,accent)}if(kind===9){shape(0,-.95,.91,.72,dark);shape(0,-.95,.73,.57,accent);shape(0,-.95,.33,.27,fill)}}
  ctx.restore();
 }
 
@@ -800,12 +850,21 @@ function recordEcology(a,source,target,kind){
  if(list.length>=24)list.shift();
  list.push({at:a.t,source,target,kind});
 }
+function drawPredatorWarnings(ctx,P,a){
+ for(const e of a.enemies){if(e.dead||(!e.feedCast&&!e.huntCast&&!(e.kind===5&&e.feeds)))continue;
+  const p=P(e.lane,e.z,.04),head=P(e.lane,e.z,2.6*enemyVisualGrowth(e));if(p.visible===false||head.visible===false||!Number.isFinite(p.x+p.y+head.x+head.y))continue;
+  const cast=e.feedCast||e.huntCast,c=e.feedCast?'#d9a3ff':e.huntCast?'#ffae80':'#cf98ff';
+  ctx.save();ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=2;ctx.font='bold 12px system-ui';ctx.textAlign='center';
+  if(cast){const target=e.feedCast?P(cast.prey.lane,cast.prey.z,.5):P(cast.to,e.z,.04);if(target.visible!==false){ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(target.x,target.y);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.ellipse(target.x,target.y,Math.max(8,18*target.k),Math.max(3,6*target.k),0,0,Math.PI*2);ctx.stroke()}const q=Math.max(0,Math.min(1,1-cast.left/cast.total));ctx.beginPath();ctx.arc(head.x,head.y,10,-Math.PI/2,-Math.PI/2+Math.PI*2*q);ctx.stroke()}
+  const label=e.feedCast?'吞噬蓄力 · 攻击打断':e.huntCast?'换道预警':e.feeds>=2?'成熟体 III':'变异体 II';ctx.strokeStyle='#152034';ctx.lineWidth=3;ctx.strokeText(label,head.x,head.y-14);ctx.fillText(label,head.x,head.y-14);ctx.restore();
+ }
+}
 function ecologyMark(e){
  if(e.boss||e.nest||e.small)return null;
  return e.rareHunt?['#e6a4ff','hunt']:e.mutation==='晶化'?['#86e9ff','crystal']:e.mutation==='狂暴'?['#ff9a83','rage']:e.mutation==='巨型'?['#edc18a','giant']:e.elite?['#ffd36a','elite']:null;
 }
 function ecologyPriority(e){
- return e.rareHunt?5:e.mutation?4:e.rangedCast||e.melee?.state==='windup'||e.melee?.state==='dash'||e.melee?.state==='armed'?3:e.elite?2:e.squadId!=null?1:0;
+ return e.feedCast||e.huntCast?6:e.rareHunt?5:e.feeds?4:e.mutation?4:e.rangedCast||e.melee?.state==='windup'||e.melee?.state==='dash'||e.melee?.state==='armed'?3:e.elite?2:e.squadId!=null?1:0;
 }
 function drawEcology(ctx,P,a,quality){
  const t=a.t,list=ecologyRuns.get(a),budget=quality==='low'?3:quality==='high'&&a.enemies.length<65?10:6;
