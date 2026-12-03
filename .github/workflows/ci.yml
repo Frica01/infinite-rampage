@@ -1,15 +1,11 @@
-name: Game CI
+name: FULL CI
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
+  workflow_call:
+  push:
+    tags: ['v*', 'release-*', 'candidate-*']
 permissions:
   contents: read
-concurrency:
-  group: game-ci-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
