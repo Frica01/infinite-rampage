@@ -1,3 +1,5 @@
+> 当前开发：PLAYER EXPERIENCE I · 天崩地裂，已授权解除本轮冻结，独立 feedback/player-experience-round3，基线 main 3f47e45 / CI 47067661441；六阶段路线见开发文档.md。滚动开发，不提前合并，不自动部署，不增加闪现按钮，V2.8.3不变。旧冻结说明仅留痕。
+
 > 当前开发：DOPAMINE REVOLUTION I（真实玩家第二轮反馈），独立 feedback/dopamine-revolution 候选分支，main 28e777e / CI 47048401761 已通过；遵循下方滚动开发规范，完整路线图见开发文档.md。仅当前阶段授权，不自动合并、不自动部署、V2.8.3不变。旧PLAYER FEEDBACK冻结说明为历史记录。
 
 ## 滚动开发与延迟验收（2026-12-03，当前有效）

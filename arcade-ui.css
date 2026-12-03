@@ -344,3 +344,20 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 .funWardrobeBody select,.funWardrobeBody button{width:100%;min-height:38px;margin:3px 0;font-size:13px}
 #funCostumeStatus{min-height:2.4em;font-size:11px;line-height:1.35;margin:4px 0;color:#bbd8e3}
 #funCostumeHint{font-size:11px;margin:5px 0;color:#bcd8e2}
+
+/* PLAYER EXPERIENCE I: top skill dock, no lower-road hit targets. */
+#topBattleHUD{display:flex;flex-direction:column;align-items:stretch;gap:6px;pointer-events:none}
+#skillDock{display:flex;justify-content:flex-end;align-items:flex-start;gap:6px;pointer-events:none;min-width:0}
+#skillDock:not(:has(button:not([hidden]))){display:none}
+#hud #skillDock #manualSurge,#hud #skillDock #airstrikeButton{position:static;inset:auto;width:100px;height:52px;min-height:52px;max-height:52px;grid-template-columns:20px minmax(0,1fr);grid-template-rows:20px 12px 4px;gap:2px 4px;padding:4px 6px;align-content:center;box-shadow:0 2px 0 #39281e;border-radius:10px}
+#hud #skillDock #manualSurge{grid-template-rows:20px 12px;background:linear-gradient(145deg,#a95438,#713a32)}
+#hud #skillDock #manualSurge:disabled{background:#263943;box-shadow:none}
+#hud #skillDock #airstrikeButton:disabled{box-shadow:none}
+#hud #skillDock button svg{width:20px;height:20px}
+#hud #skillDock button small{margin:0;white-space:nowrap;font-size:10px;line-height:12px;overflow:hidden;text-overflow:ellipsis}
+#hud #skillDock button:not(:disabled){border-color:#ffdc91;box-shadow:0 0 10px #ff9e4a66,0 2px 0 #39281e}
+#hud #skillDock button span{font-size:10px;line-height:12px}
+#hud #blinkControls{bottom:max(10px,env(safe-area-inset-bottom))}
+#hud #sortieGuide{bottom:max(10px,env(safe-area-inset-bottom))}
+@media(min-width:640px){#topBattleHUD{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px}#hud .combatHud{max-width:100%;min-width:min(100%,280px)}#skillDock{justify-self:end}}
+@media(max-width:360px){#hud #skillDock #manualSurge,#hud #skillDock #airstrikeButton{width:96px}}
