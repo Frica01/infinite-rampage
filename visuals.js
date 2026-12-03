@@ -943,7 +943,7 @@ function drawFusionCue(ctx,P,e,plan,options={}){
   if(visible(target)){
    const sx=target.x,sy=target.y,dy=centerY-sy,dx=x-sx,distance=Math.hypot(dx,dy),rr=Math.max(11,Math.min(26,radius*.65));
    ring(sx,sy,rr,rr*.55,'#201a34',1,5);ring(sx,sy,rr,rr*.55,'#8affde',1,2.5);
-   line(sx,sy,x,centerY,'#312143',7,.9);line(sx,sy,x,centerY,'#ab6be7',4,.9);line(sx,sy,x,centerY,'#f3e4ff',1.8,.98);
+   line(sx,sy,x,centerY,'#312143',11,.95);line(sx,sy,x,centerY,'#b75cff',7,.96);line(sx,sy,x,centerY,'#f9e9ff',3,.98);
    if(!plan.reduced&&distance>4)for(let i=0;i<plan.particles;i++){const q=(plan.progress+i/plan.particles)%1;dot(sx+dx*q,sy+dy*q,2.5+(i%2),i%2?'#8affde':'#fff2af',.95)}
    // Arrowhead points toward the actual absorber even when the two models overlap.
    if(distance>8){const theta=Math.atan2(dy,dx);for(const d of [-1,1])line(x,centerY,x-Math.cos(theta+d*.55)*9,centerY-Math.sin(theta+d*.55)*9,'#fff1c0',2.4)}
@@ -951,10 +951,11 @@ function drawFusionCue(ctx,P,e,plan,options={}){
   ring(x,top-3,11,11,'#261c36',.95,4);
   ctx.globalAlpha=1;ctx.strokeStyle='#9cffe0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,top-3,11,-Math.PI/2,-Math.PI/2+Math.PI*2*plan.progress);ctx.stroke();
  }else if(plan.mode==='burst'||plan.mode==='grow'||plan.mode==='complete'){
-  const q=Math.max(0,Math.min(1,plan.age/.8));
-  if(!plan.reduced&&plan.age<.85){
+  const q=Math.max(0,Math.min(1,plan.age/1.35));
+  if(!plan.reduced&&plan.age<1.35){
    const strength=1-q,spread=radius*(.65+q*.95);
-   ring(x,centerY,spread,Math.max(16,bodyH*.48)*(1+q*.25),c,.88*strength,3);
+   ring(x,centerY,spread,Math.max(16,bodyH*.48)*(1+q*.25),c,.95*strength,4);
+   if(e.feedTrace&&plan.age<.65){const trace=P(e.feedTrace.lane,e.feedTrace.z,.48);if(visible(trace))line(trace.x,trace.y,x,centerY,'#d8a3ff',5,Math.max(0,1-plan.age/.65))}
    ring(x,p.y,radius*(1+q*.9),radius*(.32+q*.21),'#fff0a6',.85*strength,3);
    for(let i=0;i<plan.particles;i++){const a=i*Math.PI*2/plan.particles,px=x+Math.cos(a)*spread,py=centerY+Math.sin(a)*spread*.85;line(x+Math.cos(a)*spread*.72,centerY+Math.sin(a)*spread*.60,px,py,i%2?c:'#fff1b1',2.7,.85*strength);dot(px,py,2.8,i%2?'#e69aff':'#fff2b1',strength)}
   }
@@ -965,8 +966,10 @@ function drawFusionCue(ctx,P,e,plan,options={}){
    line(rx-4,baseline-rh,rx+4,baseline-rh,c,2.5);
   }
  }
+ // Persistent two-tone ground halo remains after the burst; no full-screen flash.
+ if(plan.stage>0){ring(x,p.y,radius*1.10,radius*.38,'#291a39',.98,5);ring(x,p.y,radius*1.10,radius*.38,plan.stage===2?'#ff9de9':'#dca6ff',.95,3);if(plan.stage===2)ring(x,p.y,radius*.80,radius*.25,'#ffe6a0',.90,2)}
  // Persistent stage identity is compact; active events use larger, high-contrast labels.
- const size=plan.rich?Math.max(13,Math.min(16,unit*.039)):12;
+ const size=plan.rich?Math.max(14,Math.min(17,unit*.041)):13;
  const label=plan.label,half=Math.min(width*.43,label.length*size*.34+7);
  const lx=Math.max(half+3,Math.min(width-half-3,x)),ly=Math.max(size+4,Math.min(height-4,top-(plan.mode==='lock'?21:8)));
  ctx.globalAlpha=1;ctx.fillStyle='#221c35';ctx.fillRect(lx-half,ly-size-2,half*2,size+7);

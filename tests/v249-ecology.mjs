@@ -178,3 +178,12 @@ assert(run('!callManualSurge()&&s.manualSurges===1'));
 run('prepare();s.wave=9;s.noticeTime=0');assert(run('announceSurge(s,"fusion")&&!announceSurge(s,"fusion")&&s.noticeTone==="fusion"'));
 run('announce("防线告急")');assert(run('s.noticeTone===""'));
 console.log('PASS: accelerated natural pack, bounded evolution speed, unchanged reward/cast and real manual warning');
+
+// Sensory: orphaned or fully matured packs no longer prevent the next eligible pack.
+run('prepare();s.wave=3;s.t=44;spawnCampaignSquad(s,predatorPair,[0],.05);globalThis.sensPred=s.enemies[1];globalThis.sensPrey=s.enemies[0];sensPred.roadEntry=null;sensPrey.roadEntry=null');
+assert(run('naturalPredatorSquad(s,2,{})===null'));run('sensPred.feeds=2');assert(run('naturalPredatorSquad(s,2,{})!==null'));run('sensPred.feeds=0;sensPred.dead=true');assert(run('naturalPredatorSquad(s,2,{})!==null'));
+run('prepare();s.wave=3;s.t=44;enemy(false,5,0,.8,false,false,false,false,true);enemy(false,0,0,.85,false,false,false,false,true);globalThis.sensPred=s.enemies[0];globalThis.sensPrey=s.enemies[1];sensPred.predatorPack=sensPrey.predatorPack=1;sensPred.feedTimer=0;updatePredator(s,sensPred,.01);cancelPredatorFeed(s,sensPred)');
+assert(run('sensPred.feedTimer===1.2&&!sensPrey.dead'));
+run('sensPred.feedTimer=0;updatePredator(s,sensPred,.01);updatePredator(s,sensPred,.46);refreshBattleNotice(s)');
+assert(run('s.feedCompleted===1&&s.fusionNoticeText.includes("异种进化")&&s.fusionNoticeUntil===s.t+4&&s.kills===0&&s.coins===0'));
+console.log('PASS: sensory pack release, bounded retry, real success notice, no reward inflation');

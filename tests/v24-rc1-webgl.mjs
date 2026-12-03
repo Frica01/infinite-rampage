@@ -13,6 +13,7 @@ import {locomotionFeedbackEvidence} from './locomotion-feedback-browser.mjs'
 import {ecologyFeedbackEvidence} from './ecology-feedback-browser.mjs'
 import {dopamineSurgeEvidence} from './dopamine-surge-browser.mjs'
 import {dopamineAirstrikeEvidence} from './dopamine-airstrike-browser.mjs'
+import {sensoryBattleEvidence} from './sensory-battle-browser.mjs'
 import {weaponExperienceEvidence} from './weapon-experience-browser.mjs'
 import {dopamineStreetEvidence} from './dopamine-street-browser.mjs'
 import {dopamineCostumeEvidence} from './dopamine-costume-browser.mjs'
@@ -283,6 +284,7 @@ try{
  results.push(...await ecologyFeedbackEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await dopamineSurgeEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await dopamineAirstrikeEvidence(browser,server.address().port,out,'three-webgl2'))
+ results.push(...await sensoryBattleEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await weaponExperienceEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await dopamineStreetEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await dopamineCostumeEvidence(browser,server.address().port,out,'three-webgl2'))

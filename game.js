@@ -914,7 +914,7 @@ const predatorPair=[0,5],predatorTrio=[0,0,5];
 const fusionPairs=[predatorPair,[2,5],[3,1],[6,4],[9,0],[10,6]],fusionTrios=[predatorTrio,[0,2,5],[0,3,1],[1,6,4],[1,9,0],[0,10,6]];
 function isFusionPack(types){return fusionPairs.includes(types)||fusionTrios.includes(types)}
 function naturalPredatorSquad(a,available,d){
- if(a.mode!=='endless'||a.wave<3||available<2||d.rest||a.t<(a.nextPredatorAt??0)||a.enemies.some(e=>!e.dead&&(e.predatorPack||e.fixed)))return null;
+ if(a.mode!=='endless'||a.wave<3||available<2||d.rest||a.t<(a.nextPredatorAt??0)||a.enemies.some(e=>!e.dead&&(e.fixed||e.predatorPack&&e.fusionPredator&&(e.feeds||0)<2)))return null;
  // The first established exotic/eco rotation remains available in wave six and later.
  if(a.wave>=6&&!(a.epochTurns>0))return null;
  // Natural packs replace existing slots during a surge too.
@@ -1207,6 +1207,7 @@ function combatDetails(a){
   worldRules[a.world].name,
   `阵亡 ${a.casualties} · 伤员 ${(a.wounds||[]).filter(n=>n>0).length} · 诅咒 ${(a.curse||0)+(a.vulnerability||0)}`,
   `弹道 ${a.shots} · 闪电 ${a.chain} · 爆炸 ${a.blast} · 冰冻 ${a.frost}`,
+  a.mode==='endless'?'自然吞噬 '+(a.feedCompleted||0)+' 次 · 打断 '+(a.feedInterrupted||0)+' 次':'',
   buildSummary(a,true),
   heroTalentText(a,true),
   ultimate.join(' · '),
@@ -1400,7 +1401,7 @@ function surgeNoticePlan(kind,count=0){
  return {tone:'surge',text:'怪潮来袭 · 热身结束！'};
 }
 function refreshBattleNotice(a){
- const n=$('notice'),visible=!!a&&phase!=='end'&&a.noticeTime>0,t=visible?a.notice:'',tone=visible?a.noticeTone||'':'';
+ const n=$('notice'),visible=!!a&&phase!=='end'&&a.noticeTime>0,success=!!a&&phase!=='end'&&a.fusionNoticeUntil>a.t&&(!visible||a.noticeTone==='fusion'),t=success?a.fusionNoticeText:visible?a.notice:'',tone=success?'fusion':visible?a.noticeTone||'':'';
  if(n.textContent!==t)n.textContent=t;
  if(n.noticeTone!==tone){n.noticeTone=tone;n.setAttribute?.('data-tone',tone)}
 }
@@ -1532,12 +1533,12 @@ function predatorPrey(e,o){return o!==e&&!o.dead&&!o.bonusWave&&!o.boss&&!o.nest
 function fusionStageScale(feeds){return [1,1.35,1.75][Math.min(2,Math.max(0,feeds||0))]}
 function refreshFusionGrowth(e,dt){if(e.feeds){const target=fusionStageScale(e.feeds);e.feedVisualScale=Math.min(target,(e.feedVisualScale??target)+Math.max(0,dt)*.8)}}
 function predatorLaneFree(a,e,l){return !a.enemies.some(o=>o!==e&&!o.dead&&Math.abs(o.lane-l)<.4&&Math.abs(o.z-e.z)<.09)}
-function cancelPredatorFeed(a,e){if(!e.feedCast)return;e.feedCast=null;e.feedTimer=4;a.feedInterrupted=(a.feedInterrupted||0)+1}
+function cancelPredatorFeed(a,e){if(!e.feedCast)return;e.feedCast=null;e.feedTimer=e.predatorPack&&a.mode==='endless'?1.2:4;a.feedInterrupted=(a.feedInterrupted||0)+1}
 function updatePredator(a,e,dt,locked=false){
  if((e.kind!==5&&!e.fusionPredator)||e.dead||e.boss||e.nest||e.bonusWave)return;
  refreshFusionGrowth(e,dt);
  const early=!!e.predatorPack&&a.mode==='endless'&&a.wave>=3;
- if(locked||e.roadEntry||e.z<.25||e.z>(early?1.08:.85)||a.wave<6&&!early||e.blinkCast){cancelPredatorFeed(a,e);e.huntCast=null;return}
+ if(locked||e.roadEntry||e.z<.25||e.z>(early?1.16:.85)||a.wave<6&&!early||e.blinkCast){cancelPredatorFeed(a,e);e.huntCast=null;return}
  if(e.feedCast){
   const c=e.feedCast;
   if(!predatorPrey(e,c.prey)||(e.lastBodyHit??-100)>c.at||(c.prey.lastBodyHit??-100)>=c.at){cancelPredatorFeed(a,e);return}
@@ -1547,13 +1548,13 @@ function updatePredator(a,e,dt,locked=false){
   c.left-=dt;if(c.left>1e-9)return;
   e.feedCast=null;e.feedTimer=early?.55:5;
   if((e.feeds||0)>=predatorFeedCap)return;
-  c.prey.dead=true;recordEcology(a,e,c.prey,'feed');a.feedCompleted=(a.feedCompleted||0)+1;
+  e.feedTrace={lane:c.prey.lane,z:c.prey.z};c.prey.dead=true;recordEcology(a,e,c.prey,'feed');a.feedCompleted=(a.feedCompleted||0)+1;
   e.feedBase??=e.max;const gain=Math.min(e.feedBase*.20,Math.max(0,e.feedBase*1.4-e.max));
   e.feedVisualScale=e.feedVisualScale??fusionStageScale(e.feeds);
   e.feeds=(e.feeds||0)+1;if(early&&a.wave>=6)e.speedBoost=Math.max(e.speedBoost||1,1+e.feeds*.4);e.feedKinds??=[];e.feedKinds.push(c.prey.kind);
   if(c.prey.kind!==e.kind)a.crossSpeciesFeeds=(a.crossSpeciesFeeds||0)+1;
   a.feedSpeciesMask=(a.feedSpeciesMask||0)|(1<<e.kind);
-  e.max+=gain;e.hp=Math.min(e.max,e.hp+gain);e.feedEvolvedAt=a.t;if(e.feeds===2)a.feedMatured=(a.feedMatured||0)+1;burst(e.lane,e.z,'#e39aff',16);sound('fusionFeed',e.lane,e.z);return
+  e.max+=gain;e.hp=Math.min(e.max,e.hp+gain);e.feedEvolvedAt=a.t;if(a.mode==='endless'){a.fusionNoticeUntil=a.t+4;a.fusionNoticeText='异种进化！ · '+laneName(laneNearest(e.lane))+'道 · '+Math.round(fusionStageScale(e.feeds)*100)+'%'}if(e.feeds===2)a.feedMatured=(a.feedMatured||0)+1;burst(e.lane,e.z,'#e39aff',16);sound('fusionFeed',e.lane,e.z);return
  }
  if(e.huntCast){
   const c=e.huntCast;c.left-=dt;if(c.left>1e-9)return;
