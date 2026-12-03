@@ -28,7 +28,7 @@ export async function rebirthHeroEvidence(browser,port,out,engine){
     // Seed only the collection eligibility, exercise real UI selection and run initialization.
     await page.evaluate(i=>{menu();best.heroWardrobe=wardrobeCollection();best.heroWardrobe[i]={score:8,flags:7,outfit:0};selected=i;showRole();document.getElementById('heroWardrobe').open=true},role)
     for(const tier of [1,2]){
-      await page.locator('#lobbyTab-hero').click();await page.evaluate(()=>{document.getElementById('heroWardrobe').open=true});await page.locator('#heroOutfit').selectOption(String(tier))
+      await page.locator('#lobbyTab-hero').click();await page.locator('#heroHallTab-evolution').click();await page.evaluate(()=>{document.getElementById('heroWardrobe').open=true});await page.locator('#heroOutfit').selectOption(String(tier))
       if(engine==='three-webgl2')await page.waitForFunction(i=>document.getElementById('heroPreview').dataset.outfitTier===String(i),tier,{timeout:20000})
       assert.equal(await page.evaluate(()=>wardrobeEntry(selected).outfit),tier)
       if(width===390)await page.screenshot({path:resolve(out,'rebirth-outfit-lobby-'+role+'-'+tier+'.png')})
@@ -80,7 +80,7 @@ export async function rebirthHeroEvidence(browser,port,out,engine){
       results.push({width,height,mode:'REBIRTH FINAL painted outfit evidence',...diagnostic})
       await page.evaluate(()=>menu())
     }
-    await page.locator('#lobbyTab-hero').click();await page.evaluate(()=>{document.getElementById('heroWardrobe').open=true});await page.locator('#heroOutfit').selectOption('0')
+    await page.locator('#lobbyTab-hero').click();await page.locator('#heroHallTab-evolution').click();await page.evaluate(()=>{document.getElementById('heroWardrobe').open=true});await page.locator('#heroOutfit').selectOption('0')
     await page.evaluate(()=>{document.getElementById('heroWardrobe').open=false})
    }
    assert.deepEqual(errors,[])

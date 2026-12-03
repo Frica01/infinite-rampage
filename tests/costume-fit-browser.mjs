@@ -16,7 +16,7 @@ export async function costumeFitEvidence(browser,port,out,engine){
     await page.evaluate(()=>menu());await page.locator('#lobbyTab-hero').tap();await page.locator('#characters button').nth(role).tap();
     for(let id=1;id<=6;id++){
      await page.evaluate(()=>menu());await page.locator('#lobbyTab-hero').tap();
-     await page.locator('#funCostumeSelect').selectOption(String(id));
+     await page.locator('#heroHallTab-costumes').tap();await page.locator('#funCostumeSelect').selectOption(String(id));
      const prefix=role+'-'+id;
      if(engine==='three-webgl2'){
       const canvas=page.locator('#heroPreview');

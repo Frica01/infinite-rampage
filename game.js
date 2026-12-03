@@ -47,6 +47,63 @@ function selectHeroOutfit(value){
 }
 const lobbySections=['battle','hero','collection','settings'];
 let lobbySection='battle';
+const heroHallSections=['heroes','training','evolution','costumes'];
+let heroHallSection='heroes';
+const navToken='rampage-'+Date.now()+'-'+(typeof performance!=='undefined'?performance.now():0);
+let navReady=false,navReturning=false,navHandling=false;
+function navPanel(){return ['codexPanel','bestiaryPanel','achievementsPanel'].find(id=>!$(id).hidden)}
+function navAtHome(){return phase==='menu'&&lobbySection==='battle'&&!navPanel()}
+function navMark(guard){return {...(history.state&&typeof history.state==='object'?history.state:{}),rampageNav:{token:navToken,guard}}}
+function navSync(){
+ if(!navReady||navHandling||navReturning)return;
+ try{
+  const mark=history.state?.rampageNav,ours=mark?.token===navToken;
+  if(!ours){history.replaceState(navMark(false),'');}
+  if(navAtHome()){
+   if(ours&&mark.guard){navReturning=true;history.back()}
+  }else if(!ours||!mark.guard)history.pushState(navMark(true),'');
+ }catch{navReady=false;navReturning=false}
+}
+function gameBack(){
+ if(phase==='menu'){
+  const panel=navPanel();
+  if(panel){const id={codexPanel:'codexClose',bestiaryPanel:'bestiaryClose',achievementsPanel:'achievementsClose'}[panel];$(id).click();return true}
+  if(lobbySection==='hero'&&heroHallSection!=='heroes'){showHeroSection('heroes');return true}
+  if(lobbySection!=='battle'){showLobbySection('battle');return true}
+  return false;
+ }
+ if(phase==='play'||phase==='pause'){toggle();return true}
+ if(phase==='end'){menu();return true}
+ return false;
+}
+function initGameNavigation(){
+ if(typeof history==='undefined'||typeof history.pushState!=='function')return;
+ try{
+  history.replaceState(navMark(false),'');navReady=true;
+  addEventListener('popstate',event=>{
+   const mark=event.state?.rampageNav;if(mark?.token!==navToken)return;
+   if(mark.guard){
+    // Forward never resurrects a discarded fight. Normalize a stale guard at home.
+    if(navAtHome())history.replaceState(navMark(false),'');
+    return;
+   }
+   if(navReturning){navReturning=false;navSync();return}
+   navHandling=true;try{gameBack()}finally{navHandling=false;navSync()}
+  });
+ }catch{navReady=false}
+}
+function showHeroSection(key,sync=true){
+ if(!heroHallSections.includes(key)||phase!=='menu'||lobbySection!=='hero')return false;
+ heroHallSection=key;
+ for(const name of heroHallSections){
+  $('heroHall-'+name).hidden=name!==key;
+  const button=$('heroHallTab-'+name);button.classList.toggle('active',name===key);button.setAttribute?.('aria-pressed',String(name===key))
+ }
+ $('lobbyBack').setAttribute?.('aria-label',key==='heroes'?'返回首页':'返回英雄');$('lobbyBack').lastChild&&($('lobbyBack').lastChild.nodeType===3)&&($('lobbyBack').lastChild.textContent=key==='heroes'?'首页':'英雄');
+ if(key==='evolution')globalThis.rampageFunPreview=0;else previewFunCostume(funCostumeState().equipped);
+ $('lobbyContent').scrollTop=0;if(sync)navSync();return true
+}
+for(const name of heroHallSections)$('heroHallTab-'+name).onclick=()=>showHeroSection(name);
 function showLobbySection(key){
  if(!lobbySections.includes(key)||phase!=='menu')return false;
  lobbySection=key;
@@ -54,12 +111,12 @@ function showLobbySection(key){
  $('lobbySubTitle').textContent=({hero:'英雄殿堂',collection:'荣耀图鉴',settings:'游戏设置'})[key]||'';
  for(const name of lobbySections){$('lobbyPage-'+name).hidden=name!==key;const b=$('lobbyTab-'+name);b.classList.toggle('active',name===key);b.setAttribute?.('aria-pressed',String(name===key))}
  $('lobbyContent').scrollTop=0;
- if(key==='hero')refreshWardrobeLobby();
- return true;
+ if(key==='hero'){refreshWardrobeLobby();showHeroSection('heroes',false)}else{$('lobbyBack').setAttribute?.('aria-label','返回首页');if($('lobbyBack').lastChild?.nodeType===3)$('lobbyBack').lastChild.textContent='首页'}
+ navSync();return true;
 }
 for(const name of lobbySections)$('lobbyTab-'+name).onclick=()=>showLobbySection(name);
 $('lobbyHeroShortcut').onclick=()=>showLobbySection('hero');
-$('lobbyBack').onclick=()=>showLobbySection('battle');
+$('lobbyBack').onclick=()=>gameBack();
 function previewHeroOutfit(tier){
  if(phase!=='menu'||!Number.isInteger(tier)||tier<0||tier>2)return;
  globalThis.rampageOutfitTier=tier;
@@ -87,6 +144,7 @@ function previewFunCostume(id){
  $('funCostumePortrait').src=globalThis.rampageCostumePortrait?.(id)||globalThis.rampageHeroPortraits?.['./assets/portraits/hero'+selected+'.png']||'assets/portraits/hero'+selected+'.png';
  $('funCostumePortrait').alt=name+' 外观预览';
  $('funCostumeSummary').textContent='趣味战装 · '+funCostumes.slice(1).filter((_,i)=>funCostumeOwned(i+1,v)).length+'/6';
+ for(let i=0;i<funCostumes.length;i++){const [n,price,goal]=funCostumes[i],card=$('funCard'+i),pic=$('funCardImage'+i),source=globalThis.rampageCostumePortrait?.(i)||globalThis.rampageHeroPortraits?.['./assets/portraits/hero'+selected+'.png']||'assets/portraits/hero'+selected+'.png';card.classList.toggle('active',i===id);card.setAttribute?.('aria-pressed',String(i===id));if(pic.src!==source)pic.src=source;$('funCardStatus'+i).textContent=i===v.equipped?'穿戴中':funCostumeOwned(i,v)?'已收藏':price?price+' 金币':goal;}
  return true
 }
 function equipFunCostume(id){
@@ -99,6 +157,7 @@ function equipFunCostume(id){
  try{localStorage.setItem('rampage-v01',JSON.stringify(next))}catch{return false}
  best=next;refreshTraining();refreshLobbyRecord();refreshWardrobeLobby();return true
 }
+for(let i=0;i<funCostumes.length;i++)$('funCard'+i).onclick=()=>previewFunCostume(i);
 $('funCostumeSelect').onchange=()=>previewFunCostume(Number($('funCostumeSelect').value));
 $('funCostumeAction').onclick=()=>equipFunCostume(Number($('funCostumeSelect').value));
 function refreshWardrobeLobby(){
@@ -116,7 +175,7 @@ function refreshWardrobeLobby(){
  $('homeHeroPortrait').src=globalThis.rampageHeroPortraits?.['./assets/portraits/hero'+selected+'.png']||'assets/portraits/hero'+selected+'.png';
  for(let i=0;i<3;i++){$('outfitName'+i).textContent=names[i];$('outfitStatus'+i).textContent=i===e.outfit?'穿戴中':i>rank?'未解锁 · 可预览':'已收藏 · 可预览'}
  previewHeroOutfit(e.outfit);previewFunCostume(funCostumeState().equipped);
- const fun=funCostumeState().equipped;if(fun)$('battleHeroSummary').textContent+=' · '+funCostumes[fun][0];if(fun&&globalThis.rampageCostumePortrait)$('homeHeroPortrait').src=globalThis.rampageCostumePortrait(fun);
+ const fun=funCostumeState().equipped;$('heroHallProgress').textContent='熟练度 '+Math.min(e.score,8)+' / 8';$('heroHallMeter').value=Math.min(e.score,8);$('heroHallNext').textContent=$('heroMasteryNext').textContent;$('heroHallEquipped').textContent='当前穿戴 · '+(fun?funCostumes[fun][0]:names[e.outfit]);if(lobbySection==='hero'&&heroHallSection==='evolution')globalThis.rampageFunPreview=0;if(fun)$('battleHeroSummary').textContent+=' · '+funCostumes[fun][0];if(fun&&globalThis.rampageCostumePortrait)$('homeHeroPortrait').src=globalThis.rampageCostumePortrait(fun);
 }
 function heroEpicCount(role){const n=best.heroMastery?.[role];return Number.isSafeInteger(n)&&n>=0?Math.min(n,1e9):0}
 function settleHeroEpic(a){if(!a.heroEpic||a.heroEpicSettled)return;a.heroEpicSettled=true;best.heroMastery=roles.map((_,i)=>Math.min(1e9,heroEpicCount(i)+(i===a.role?1:0)))}
@@ -1047,7 +1106,7 @@ function catalogFlush(a){const r=catalogRuns.get(a);if(!r||!r.pending.length)ret
 function settleCatalog(a){const r=catalogRun(a);if(r.settled)return;catalogFlush(a);r.settled=true;const saved=catalogState();for(const [i,v] of r.entries){const old=saved[i];if(!old.seen)r.newCount++;saved[i]={seen:true,kills:Math.min(1e9,old.kills+v.kills),first:old.first||v.first}}best.bestiary=saved}
 function catalogCount(){return catalogState().filter(e=>e.seen).length}
 function showBestiary(){const saved=catalogState(),content=$('bestiaryContent');$('bestiaryPanel').hidden=false;content.textContent='';$('bestiaryProgress').textContent='已遭遇 '+catalogCount()+'/'+enemyCatalog.length+' · 结算后记录';const filter=$('bestiaryFilter').value;showVariantAtlas(content,filter);for(const family of ['失控都市','机械暴动','深渊炼狱','异星荒原']){if(filter!=='0'&&filter!==family)continue;const h=document.createElement('h3');h.textContent=family+'系';content.append(h);for(const [i,d] of enemyCatalog.entries()){if(d[1]!==family)continue;const r=saved[i],card=document.createElement('article'),body=document.createElement('div'),name=document.createElement('h4'),desc=document.createElement('p'),stat=document.createElement('small');card.className='bestiaryCard family'+['失控都市','机械暴动','深渊炼狱','异星荒原'].indexOf(family)+(r.seen?' discovered':' undiscovered');const secret=i===12&&!r.seen;if(d[4]!=null&&!secret){const image=document.createElement('img');image.alt=d[0]+'模型预览';const ext=typeof d[4]==='string'?'.svg':'.png',path='assets/portraits/enemy'+d[4]+ext;image.src=globalThis.rampageEnemyPortraits?.['./'+path]||path;if(r.seen)image.className='livingPortrait';card.append(image)}else{const glyph=document.createElement('span');glyph.className='bestiaryGlyph';glyph.textContent=secret?'?':'▣';card.append(glyph)}name.textContent=secret?'？？？':d[0]+' · '+d[2];desc.textContent=secret?'探索秘境，发现未知挑战。':d[3];stat.textContent=r.seen?'击败 '+r.kills+' · 首遇 '+r.first:'尚未遭遇';body.append(name);body.append(desc);body.append(stat);card.append(body);content.append(card)}}}
-$('bestiaryOpen').onclick=showBestiary;$('bestiaryClose').onclick=()=>{$('bestiaryPanel').hidden=true};$('bestiaryFilter').onchange=showBestiary;
+$('bestiaryOpen').onclick=()=>{showBestiary();navSync()};$('bestiaryClose').onclick=()=>{$('bestiaryPanel').hidden=true;navSync()};$('bestiaryFilter').onchange=showBestiary;
 function explorationUnlocked(id,e=explorationState()){const d=explorationDefs.find(x=>x.id===id);return !!d&&d.progress(e)>=d.max}
 function settleExploration(a,win){
  if(a.explorationSettled)return; a.explorationSettled=true;
@@ -1073,7 +1132,7 @@ function showExploration(){const e=explorationState();$('achievementsPanel').hid
  for(const d of explorationDefs){const item=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p'),track=document.createElement('div'),fill=document.createElement('i'),reward=document.createElement('p');const n=d.progress(e),done=n>=d.max;item.className='achievementCard'+(done?' complete':'');h.textContent=d.name+' · '+(done?'已解锁':`${n}/${d.max}`);p.textContent=d.goal;track.className='achievementTrack';fill.style.width=100*n/d.max+'%';track.append(fill);reward.textContent='奖励：'+d.reward;item.append(h);item.append(p);item.append(track);item.append(reward);content.append(item);}
  const p=document.createElement('p');p.textContent='融合收藏：'+fusionRecipes.map((r,i)=>((e.fusions&(1<<i))?'✓ ':'未发现 · ')+r.name).join(' / ');content.append(p);const q=document.createElement('p');q.textContent='精英挑战纪录：'+bitCount(e.eliteClears)+'/8 关';content.append(q);const m=document.createElement('p');m.textContent='秘境档案：'+(e.secretFusion?'虚空超频 · 虚空歼灭炮＋超频风暴后穿越命运之门；超频期间脉冲伤害+25个百分点、纵深半径.24。':'未知进化 · 尚未发现')+' / 星界试炼 '+(e.trial?'已完成':'未完成');content.append(m);
 }
-$('achievementsOpen').onclick=showExploration;$('achievementsClose').onclick=()=>{$('achievementsPanel').hidden=true};
+$('achievementsOpen').onclick=()=>{showExploration();navSync()};$('achievementsClose').onclick=()=>{$('achievementsPanel').hidden=true;navSync()};
 const graphicsPresets={low:{scale:.75,pixels:2073600,bloom:false},medium:{scale:1.5,pixels:3110400,bloom:false},high:{scale:2,pixels:4147200,bloom:false}};let graphics={preset:"medium",fps:60,showPerf:false};try{let g=JSON.parse(localStorage.getItem("rampage-graphics")||"{}");if(Object.hasOwn(graphicsPresets,g.preset))graphics.preset=g.preset;if([0,30,60].includes(g.fps))graphics.fps=g.fps;graphics.showPerf=g.showPerf===true}catch{};function applyGraphics(){globalThis.rampageGraphics={...graphicsPresets[graphics.preset],preset:graphics.preset,fps:graphics.fps};$("livePerf").hidden=!graphics.showPerf;$("perfToggle").textContent=graphics.showPerf?"实时诊断：开":"实时诊断：关";try{localStorage.setItem("rampage-graphics",JSON.stringify(graphics))}catch{}resize()}
 $("qualitySetting").value=graphics.preset;$("fpsLimit").value=String(graphics.fps);$("qualitySetting").onchange=()=>{if(Object.hasOwn(graphicsPresets,$("qualitySetting").value))graphics.preset=$("qualitySetting").value;applyGraphics()};$("fpsLimit").onchange=()=>{graphics.fps=+["0","30","60"].find(v=>v===$("fpsLimit").value)||0;applyGraphics()};
 $("perfToggle").onclick=()=>{graphics.showPerf=!graphics.showPerf;applyGraphics()};
@@ -1121,10 +1180,10 @@ function updateSortieGuide(){if(!guideEnabled)return;const el=$('sortieGuide');c
 $('guideToggle').onclick=()=>setGuideEnabled(!guideEnabled);
 $('guideToggle').textContent='新手提示：'+(guideEnabled?'开':'关');
 function trainingStatus(){const level=best.training||0,coins=best.coins||0,cost=100+50*level;return {level,coins,cost,affordable:coins>=cost,bonus:level*5}}
-function refreshTraining(){const {level,coins,cost,affordable,bonus}=trainingStatus(),text=`永久攻击 +${bonus}%（Lv.${level}） · 战役2–8关实际 +${Math.round((trainingAttackMultiplier('campaign',1,level)-1)*100)}% · 金币 ${coins}/${cost} · `+(affordable?'可强化，下局立即生效。':`还差 ${cost-coins} 金币，继续作战即可积累。`);$('trainingLevel').textContent='Lv.'+level;$('trainingBonus').textContent='攻击 +'+bonus+'%';$('trainingCoins').textContent=coins+' 金币';$('trainingHint').textContent=text;$('reportTrainHint').textContent='强化永久提高基础攻击；战役2–8关10级后边际增益递减。'+text;for(const id of ['train','reportTrain']){const b=$(id);b.disabled=!affordable;b.textContent=`强化攻击 ${level>=10?'（战役边际递减）':'+5%'} · ${cost} 金币`}}
+function refreshTraining(){const {level,coins,cost,affordable,bonus}=trainingStatus(),text=`永久攻击 +${bonus}%（Lv.${level}） · 战役2–8关实际 +${Math.round((trainingAttackMultiplier('campaign',1,level)-1)*100)}% · 金币 ${coins}/${cost} · `+(affordable?'可强化，下局立即生效。':`还差 ${cost-coins} 金币，继续作战即可积累。`);$('trainingLevel').textContent='Lv.'+level;$('trainingBonus').textContent='攻击 +'+bonus+'%';$('trainingCoins').textContent=coins+' 金币';$('trainingNext').textContent='Lv.'+level+' → Lv.'+(level+1)+' · 无限 / 战役首关 +'+bonus+'% → +'+(bonus+5)+'% · 战役2–8关 +'+Math.round((trainingAttackMultiplier('campaign',1,level)-1)*100)+'% → +'+Math.round((trainingAttackMultiplier('campaign',1,level+1)-1)*100)+'% · 消耗 '+cost+' 金币';$('trainingHint').textContent=text;$('reportTrainHint').textContent='强化永久提高基础攻击；战役2–8关10级后边际增益递减。'+text;for(const id of ['train','reportTrain']){const b=$(id);b.disabled=!affordable;b.textContent=`强化攻击 ${level>=10?'（战役边际递减）':'+5%'} · ${cost} 金币`}}
 function purchaseTraining(){if(phase!=='menu'&&phase!=='end')return false;const {cost,affordable,level}=trainingStatus();if(!affordable)return false;best.coins-=cost;best.training=level+1;try{localStorage.setItem('rampage-v01',JSON.stringify(best))}catch{}refreshTraining();refreshLobbyRecord();return true}
 function refreshLobbyRecord(){$('lobbyCoins').textContent=String(best.coins||0);$('record').textContent=`无限纪录：${best.kills||0} 击杀 · ${best.level||1} 级 | 通关 ${best.wins||0} 次 | 金币 ${best.coins||0}`;}
-function menu(){$('heroHealth').hidden=true;setHudDetails(false);combatHaptics(false);$('bestiaryPanel').hidden=true;$('sortieGuide').hidden=true;cancelGesture();hideRoundReport();showRole();refreshExploration();$('achievementsPanel').hidden=true;const unlocked=campaignUnlocked();campaignOptions.forEach((option,i)=>{option.disabled=i>unlocked});$('campaignStage').value=String(unlocked);campaignHint();refreshTraining();phase='menu';s=null;showLobbySection('battle');refreshWardrobeLobby();refreshBlinkHUD(null);$('menu').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;refreshLobbyRecord();}
+function menu(){$('heroHealth').hidden=true;setHudDetails(false);combatHaptics(false);$('bestiaryPanel').hidden=true;$('sortieGuide').hidden=true;cancelGesture();hideRoundReport();showRole();refreshExploration();$('achievementsPanel').hidden=true;$('codexPanel').hidden=true;const unlocked=campaignUnlocked();campaignOptions.forEach((option,i)=>{option.disabled=i>unlocked});$('campaignStage').value=String(unlocked);campaignHint();refreshTraining();phase='menu';s=null;showLobbySection('battle');refreshWardrobeLobby();refreshBlinkHUD(null);$('menu').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;refreshLobbyRecord();}
 roles.forEach((r,i)=>{let b=document.createElement('button'),img=document.createElement('img'),name=document.createElement('span'),tag=document.createElement('small');b.type='button';b.style.setProperty?.('--hero-accent',r.color);img.src=globalThis.rampageHeroPortraits?.['./assets/portraits/hero'+i+'.png']||'assets/portraits/hero'+i+'.png';img.alt='';name.textContent=r.name;tag.textContent=['策略','反击','元素','重炮'][i];b.append(img);b.append(name);b.append(tag);b.classList.toggle('active',i===selected);b.setAttribute?.('aria-pressed',String(i===selected));b.onclick=()=>{selected=i;showRole();[...$('characters').children].forEach((x,j)=>{x.classList.toggle('active',i===j);x.setAttribute?.('aria-pressed',String(i===j))})};$('characters').append(b)});
 // Reset the backing store on a new round, never during ordinary frame rendering.
  // Reassigning width (even unchanged) resets the bitmap and 2D drawing state per HTML canvas semantics.
@@ -1134,8 +1193,8 @@ function resetForeground(){canvas.width=canvas.width;ctx.setTransform(D,0,0,D,0,
  try{ctx.getImageData?.(0,0,1,1)}catch{}
 }
 function clearForeground(){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,canvas.width,canvas.height);ctx.setTransform(D,0,0,D,0,0)}
-function start(mode,requestedStage=0){resetForeground();setHudDetails(false);$('heroHealth').hidden=true;$('weatherStatus').hidden=true;$('bestiaryPanel').hidden=true;cancelGesture();hideRoundReport();const campaignStage=mode==='campaign'&&Number.isInteger(requestedStage)&&requestedStage>=0&&requestedStage<=campaignUnlocked()?requestedStage:0;$('nextStage').hidden=true;$('codexPanel').hidden=true;$('achievementsPanel').hidden=true;let r=roles[selected];const research=Number($('researchRoute').value)-1,eliteChallenge=mode==='campaign'&&$('eliteMode').value==='1'&&explorationUnlocked('conqueror');floats=[];effects=[];particles.length=0;portalFlashes.length=0;s={eliteChallenge,researchRecipe:Number.isInteger(research)&&research>=0&&research<fusionRecipes.length&&explorationUnlocked('collector')?research:-1,fusionMask:0,iceStormReady:0,overclockReady:0,overclockUntil:0,talentCount:0,talentCharge:0,counterReady:0,counterUntil:0,buildPoints:buildRoutes.map(()=>0),voidReady:0,peakTeam:1,peakDps:0,defeated:[],support:[],supportIncoming:[],mode,campaignStage,world:mode==='campaign'?campaignStages[campaignStage].world:selectedWorld(),skin:selectedSkin(),role:selected,outfitTier:wardrobeEntry(selected).outfit,funCostume:funCostumeState().equipped,t:0,lane:0,x:0,laneVelocity:0,hp:r.hp,maxHp:r.hp,damage:r.damage*trainingAttackMultiplier(mode,campaignStage,best.training||0),rate:r.rate,shots:1,team:1,army:[1,0,0,0,0,0,0,0],timers:[0,0,0,0,0,0,0,0],casualties:0,coins:0,nestTimer:30,weapon:0,weaponLevel:0,quality:0,loot:[],lootTimer:8,element:null,flame:0,chain:0,blast:0,leech:0,crit:.08,armor:0,frost:0,fusion:false,level:1,xp:0,kills:0,wave:1,enemies:[],gates:[],bullets:[],hostile:[],spawn:0,gate:.5,fire:0,bossWave:0,lockedTime:0,rageUntil:0,breach:null,defense:defenseMax,heroRide:false,notice:'',noticeTime:0};particles=[];$('defense').style.width='100%';$('defense').style.background='#64c9bd';$('defenseText').textContent='防线 100%';$('buildProgress').textContent=buildSummary(s);$('heroTalent').textContent=heroTalentText(s);refreshTacticalStrip(s);phase='play';refreshBlinkHUD(s);refreshAirstrikeHUD(s);refreshBattleHeader(s,{surge:false,rest:false},false);$('tacticalAlert').hidden=true;$('bossPanel').hidden=true;$('hudCombatStats').textContent='击杀 0 · 金币 0';growthState(s);eventRun(s);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(true);$('menu').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;sampleRoundGrowth(s,armyDps(s));updateSortieGuide();}
-$('train').onclick=()=>{if(phase==='menu')purchaseTraining()};$('reportTrain').onclick=()=>{if(phase==='end'&&s&&!s.won)purchaseTraining()};$('endless').onclick=()=>{if(syncLaunchReadiness())start('endless')};$('campaign').onclick=()=>{if(syncLaunchReadiness())start('campaign',Number($('campaignStage').value))};$('nextStage').onclick=()=>{if(phase==='end'&&s.won&&s.mode==='campaign'&&s.campaignStage+1<campaignStages.length)start('campaign',s.campaignStage+1)};$('retry').onclick=()=>{if(phase==='end'&&s)start(s.mode,s.campaignStage)};$('reportDiagnostics').onclick=()=>{if(phase!=='end')return;const open=$('perfInfo').hidden;$('perfInfo').hidden=!open;$('reportDiagnostics').textContent=open?'收起性能详情':'展开性能详情';$('reportDiagnostics').setAttribute?.('aria-expanded',String(open))};$('home').onclick=menu;$('resume').onclick=()=>{if(phase!=='pause')return;phase='play';refreshBlinkHUD(s);combatHaptics(true);$('overlay').hidden=true};$('pause').onclick=toggle;
+function start(mode,requestedStage=0){resetForeground();setHudDetails(false);$('heroHealth').hidden=true;$('weatherStatus').hidden=true;$('bestiaryPanel').hidden=true;cancelGesture();hideRoundReport();const campaignStage=mode==='campaign'&&Number.isInteger(requestedStage)&&requestedStage>=0&&requestedStage<=campaignUnlocked()?requestedStage:0;$('nextStage').hidden=true;$('codexPanel').hidden=true;$('achievementsPanel').hidden=true;let r=roles[selected];const research=Number($('researchRoute').value)-1,eliteChallenge=mode==='campaign'&&$('eliteMode').value==='1'&&explorationUnlocked('conqueror');floats=[];effects=[];particles.length=0;portalFlashes.length=0;s={eliteChallenge,researchRecipe:Number.isInteger(research)&&research>=0&&research<fusionRecipes.length&&explorationUnlocked('collector')?research:-1,fusionMask:0,iceStormReady:0,overclockReady:0,overclockUntil:0,talentCount:0,talentCharge:0,counterReady:0,counterUntil:0,buildPoints:buildRoutes.map(()=>0),voidReady:0,peakTeam:1,peakDps:0,defeated:[],support:[],supportIncoming:[],mode,campaignStage,world:mode==='campaign'?campaignStages[campaignStage].world:selectedWorld(),skin:selectedSkin(),role:selected,outfitTier:wardrobeEntry(selected).outfit,funCostume:funCostumeState().equipped,t:0,lane:0,x:0,laneVelocity:0,hp:r.hp,maxHp:r.hp,damage:r.damage*trainingAttackMultiplier(mode,campaignStage,best.training||0),rate:r.rate,shots:1,team:1,army:[1,0,0,0,0,0,0,0],timers:[0,0,0,0,0,0,0,0],casualties:0,coins:0,nestTimer:30,weapon:0,weaponLevel:0,quality:0,loot:[],lootTimer:8,element:null,flame:0,chain:0,blast:0,leech:0,crit:.08,armor:0,frost:0,fusion:false,level:1,xp:0,kills:0,wave:1,enemies:[],gates:[],bullets:[],hostile:[],spawn:0,gate:.5,fire:0,bossWave:0,lockedTime:0,rageUntil:0,breach:null,defense:defenseMax,heroRide:false,notice:'',noticeTime:0};particles=[];$('defense').style.width='100%';$('defense').style.background='#64c9bd';$('defenseText').textContent='防线 100%';$('buildProgress').textContent=buildSummary(s);$('heroTalent').textContent=heroTalentText(s);refreshTacticalStrip(s);phase='play';refreshBlinkHUD(s);refreshAirstrikeHUD(s);refreshBattleHeader(s,{surge:false,rest:false},false);$('tacticalAlert').hidden=true;$('bossPanel').hidden=true;$('hudCombatStats').textContent='击杀 0 · 金币 0';growthState(s);eventRun(s);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(true);$('menu').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;sampleRoundGrowth(s,armyDps(s));updateSortieGuide();navSync();}
+$('train').onclick=()=>{if(phase==='menu')purchaseTraining()};$('reportTrain').onclick=()=>{if(phase==='end'&&s&&!s.won)purchaseTraining()};$('endless').onclick=()=>{if(syncLaunchReadiness())start('endless')};$('campaign').onclick=()=>{if(syncLaunchReadiness())start('campaign',Number($('campaignStage').value))};$('nextStage').onclick=()=>{if(phase==='end'&&s.won&&s.mode==='campaign'&&s.campaignStage+1<campaignStages.length)start('campaign',s.campaignStage+1)};$('retry').onclick=()=>{if(phase==='end'&&s)start(s.mode,s.campaignStage)};$('reportDiagnostics').onclick=()=>{if(phase!=='end')return;const open=$('perfInfo').hidden;$('perfInfo').hidden=!open;$('reportDiagnostics').textContent=open?'收起性能详情':'展开性能详情';$('reportDiagnostics').setAttribute?.('aria-expanded',String(open))};$('home').onclick=menu;$('resume').onclick=()=>{if(phase!=='pause')return;phase='play';refreshBlinkHUD(s);refreshAirstrikeHUD(s);combatHaptics(true);$('overlay').hidden=true;navSync()};$('pause').onclick=toggle;
 function combatDetails(a){
  const roster=a.army.flatMap((n,i)=>n?[units[i].name+' '+n]:[]).join(' · ');
  const ultimate=[ultimateKind(a)==='orbital'?'轨道歼灭炮':ultimateKind(a)==='void'?'虚空黑洞':'',a.army[4]>=3?'末日战车':'',a.army[5]>=3?'泰坦机甲':'',a.fusion?'雷霆爆破':''].filter(Boolean);
@@ -1151,7 +1210,7 @@ function combatDetails(a){
   ultimate.join(' · '),
  ].filter(Boolean).join('\n');
 }
-function toggle(){cancelGesture();if(phase==='play'){hideRoundReport();phase='pause';refreshBlinkHUD(s);refreshAirstrikeHUD(s);$('heroHealth').hidden=true;setHudDetails(false);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(false);$('sortieGuide').hidden=true;$('overlay').hidden=false;$('result').textContent='已暂停';$('summary').textContent='';$('pauseStats').hidden=false;$('perfInfo').hidden=false;$('combatDetails').hidden=false;$('combatDetails').textContent=combatDetails(s);$('resume').hidden=false}else if(phase==='pause'){$('resume').click()}}
+function toggle(){cancelGesture();if(phase==='play'){hideRoundReport();phase='pause';refreshBlinkHUD(s);refreshAirstrikeHUD(s);$('heroHealth').hidden=true;setHudDetails(false);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(false);$('sortieGuide').hidden=true;$('overlay').hidden=false;$('result').textContent='已暂停';$('summary').textContent='';$('pauseStats').hidden=false;$('perfInfo').hidden=false;$('combatDetails').hidden=false;$('combatDetails').textContent=combatDetails(s);$('resume').hidden=false;navSync()}else if(phase==='pause'){$('resume').click()}}
 // Exact critically damped lateral motion: smooth acceleration and braking, independent of step partition.
 function advanceLane(a,dt){
  const target=laneClamp(a.lane),v=a.laneVelocity||0,delta=a.x-target;
@@ -1212,7 +1271,7 @@ function handleBattleKey(e){
  // Keep native keyboard controls in the lobby, forms and focused editable fields.
  const target=e.target,key=e.key;
  if(target?.isContentEditable||['INPUT','SELECT','TEXTAREA'].includes(target?.tagName))return;
- if(key==='Escape'&&(phase==='play'||phase==='pause')){e.preventDefault();if(!e.repeat)toggle();return}
+ if(key==='Escape'&&!navAtHome()){e.preventDefault();if(!e.repeat)gameBack();return}
  if(phase!=='play')return;
  if(['q','Q','e','E'].includes(key)){e.preventDefault();if(!e.repeat)move(key.toLowerCase()==='q'?-2:2);return}
  if(!['ArrowLeft','ArrowRight','a','d','A','D','f','F'].includes(key))return;
@@ -1331,7 +1390,7 @@ function showRoundReport(a,win,cause){$('reportMore').open=false;$('reportSettin
  $('reportBestiary').textContent=catalogRun(a).newCount?'图鉴新增 '+catalogRun(a).newCount+' 种敌人':'图鉴遭遇与击败记录已保存';$('reportHealth').textContent=`生命 ${hp}%`;$('reportHealthBar').style.width=hp+'%';$('reportDefense').textContent=`防线 ${defense}%`;$('reportDefenseBar').style.width=defense+'%';
  $('reportTrainPanel').hidden=win;refreshTraining();showRoundMoments(a);showGrowthReport(a,win,cause);$('reportEvents').textContent='战场见闻 · '+(fieldEvents.filter((_,i)=>eventRun(a).mask&(1<<i)).map(d=>d.name).join(' · ')||'本局无特殊事件')+(eventRun(a).hunts?' · 猎手击破 '+eventRun(a).hunts:'');$('hud').hidden=true;$('resultReport').hidden=false;$('retry').hidden=false;$('retry').textContent=a.mode==='campaign'?'再战本关':'再战一次';$('overlay').classList.toggle('roundResult',true);$('perfInfo').hidden=true;$('reportDiagnostics').textContent='展开性能详情';$('reportDiagnostics').setAttribute?.('aria-expanded','false');$('overlay').scrollTop=0;
 }
-function announce(t){s.notice=t;s.noticeTime=2.2}function finish(win,cause=null){if(phase==='end')return;cancelGesture();phase='end';refreshBlinkHUD(s);refreshAirstrikeHUD(s);$('heroHealth').hidden=true;setHudDetails(false);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(false);$('sortieGuide').hidden=true;if(s.mysteryTrial?.status==='active')s.mysteryTrial.status='expired';s.won=win;s.breach=cause==='breach'?s.breach:null;settleExploration(s,win);settleCatalog(s);settleVariants(s);settleFieldEvents(s);settleHeroEpic(s);settleHeroWardrobe(s,win);const hasNext=win&&s.mode==='campaign'&&s.campaignStage+1<campaignStages.length;if(hasNext)best.campaignUnlocked=Math.max(campaignUnlocked(),s.campaignStage+1);$('nextStage').hidden=!hasNext;best.kills=Math.max(best.kills||0,s.kills);best.level=Math.max(best.level||1,s.level);if(win)best.wins=(best.wins||0)+1;try{localStorage.setItem('rampage-v01',JSON.stringify(best))}catch{}$('overlay').hidden=false;$('resume').hidden=true;$('combatDetails').hidden=true;$('pauseStats').hidden=true;$('perfInfo').hidden=false;$('bossPanel').hidden=true;$('notice').textContent='';$('result').textContent=win?'通关成功！':cause==='breach'?'防线失守':'暴走终止';showRoundReport(s,win,cause)}
+function announce(t){s.notice=t;s.noticeTime=2.2}function finish(win,cause=null){if(phase==='end')return;cancelGesture();phase='end';refreshBlinkHUD(s);refreshAirstrikeHUD(s);$('heroHealth').hidden=true;setHudDetails(false);refreshFieldHUD(s);refreshGrowthHUD(s);combatHaptics(false);$('sortieGuide').hidden=true;if(s.mysteryTrial?.status==='active')s.mysteryTrial.status='expired';s.won=win;s.breach=cause==='breach'?s.breach:null;settleExploration(s,win);settleCatalog(s);settleVariants(s);settleFieldEvents(s);settleHeroEpic(s);settleHeroWardrobe(s,win);const hasNext=win&&s.mode==='campaign'&&s.campaignStage+1<campaignStages.length;if(hasNext)best.campaignUnlocked=Math.max(campaignUnlocked(),s.campaignStage+1);$('nextStage').hidden=!hasNext;best.kills=Math.max(best.kills||0,s.kills);best.level=Math.max(best.level||1,s.level);if(win)best.wins=(best.wins||0)+1;try{localStorage.setItem('rampage-v01',JSON.stringify(best))}catch{}$('overlay').hidden=false;$('resume').hidden=true;$('combatDetails').hidden=true;$('pauseStats').hidden=true;$('perfInfo').hidden=false;$('bossPanel').hidden=true;$('notice').textContent='';$('result').textContent=win?'通关成功！':cause==='breach'?'防线失守':'暴走终止';showRoundReport(s,win,cause);navSync()}
 function rangedBoltHp(e){return Math.max(45,e.max*.18*projectileBaseHp/(enemyBaseHp*normalHpGrowth(e.bornWave)))}
 // Ranged attacks commit to a lane before firing. The original cadence is measured
 // from charge start, not release, so warning time does not compound every cycle.
@@ -1913,10 +1972,10 @@ function showCodex(){
  groups.forEach(([title,glyph,cards],i)=>{const tab=document.createElement('button');tab.type='button';tab.className='codexTab';tab.append(gloryIcon(glyph));tab.append(gloryText('span',title));tab.onclick=()=>select(i);nav.append(tab);tabs.push(tab);const section=document.createElement('section');section.className='codexSection';section.append(gloryText('h3',title+' · '+cards.length+' 项'));const grid=document.createElement('div');grid.className='codexGrid';for(const card of cards)grid.append(card);section.append(grid);content.append(section);sections.push(section)});
  select(0);
 }
-$('codexOpen').onclick=showCodex;$('codexClose').onclick=()=>{$('codexPanel').hidden=true;$('codexOpen').focus?.()};
+$('codexOpen').onclick=()=>{showCodex();navSync()};$('codexClose').onclick=()=>{$('codexPanel').hidden=true;$('codexOpen').focus?.();navSync()};
 function showReportBuild(a){
  const content=$('reportBuildGlyphs');content.textContent='';const weapon=gloryIcon(weaponGlyphs[a.weapon]||'pistol');weapon.className+=' reportBuildWeapon';weapon.style.color=weapons[a.weapon].color;content.append(weapon);
  for(const [i,p] of (a.buildPoints||[]).entries()){if(!p)continue;const chip=document.createElement('span');chip.className='reportBuildChip';chip.style.setProperty?.('--codex-accent',buildRoutes[i].color);chip.append(gloryIcon(routeGlyphs[i]));chip.append(gloryText('span',buildRoutes[i].short+' '+p+'/4'));content.append(chip)}
  for(const [i,recipe] of fusionRecipes.entries()){if(!fusionActive(a,i))continue;const chip=document.createElement('span');chip.className='reportBuildChip';chip.style.setProperty?.('--codex-accent',recipe.color);chip.append(gloryIcon('fusion'));chip.append(gloryText('span',recipe.name));content.append(chip)}
 }
-menu();requestAnimationFrame(frame);
+menu();initGameNavigation();requestAnimationFrame(frame);

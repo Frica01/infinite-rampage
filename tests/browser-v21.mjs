@@ -60,7 +60,7 @@ try {
   await page.selectOption('#world', '3')
   await page.waitForFunction(() => window.__battleRenderStats?.backdrop === 3, undefined, { timeout: 3500 })
   await page.selectOption('#world', '0')
-  await page.locator('#lobbyTab-hero').click();await page.locator('#train').click();await page.locator('#lobbyTab-battle').click()
+  await page.locator('#lobbyTab-hero').click();await page.locator('#heroHallTab-training').click();await page.locator('#train').click();await page.locator('#lobbyTab-battle').click()
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('rampage-v01')).training), 2)
   await page.screenshot({ path: resolve(evidence, '01-lobby.png') })
   await page.locator('#lobbyTab-battle').click();await page.locator('#endless').click()
