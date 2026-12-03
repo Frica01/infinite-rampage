@@ -11,7 +11,7 @@ const c=vm.createContext({models,enemyModels})
 vm.runInContext(model.slice(model.indexOf('export function enemyAppearance'),model.indexOf('// Resolve world-facing aim')).replace('export ',''),c)
 vm.runInContext(visuals.slice(visuals.indexOf('function enemyVisualGrowth'),visuals.indexOf('function drawChibiEnemy2d')),c)
 const a=c.enemyAppearance,metrics=c.enemyCanvasMetrics,growth=c.enemyVisualGrowth;
-const base=[1.96,1.62,2.48,1.55,1.24,1.85,1.85,1.92,2.4,2.48,1.94],factors=[1.15,1.10,1.25,1.15,1.05,1.15,1.15,1.15,1,1.25,1.15]
+const base=[1.96,1.62,2.48,1.55,1.24,1.85,1.85,1.92,2.4,2.48,1.94],factors=[1.22,1.16,1.35,1.24,1.14,1.25,1.21,1.20,1,1.34,1.23,1.22,1.24,1.32,1.24]
 for(let kind=0;kind<11;kind++){
  assert.equal(a({kind}).height,base[kind]*factors[kind]);assert.equal(growth({kind}),factors[kind])
  for(const flags of [{},{elite:true},{small:true},{mutation:'巨型'},{mutation:'巨型',elite:true}]){

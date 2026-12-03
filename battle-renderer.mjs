@@ -157,7 +157,7 @@ export function createBattleRenderer(canvas, adapters) {
     return ok
   }
 
-  function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.kind===5&&e.feeds>=2?'#e8a0ff':e.kind===5&&e.feeds===1?'#c69bff':e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':'#ffffff'}
+  function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.kind===5&&e.feeds>=2?'#e8a0ff':e.kind===5&&e.feeds===1?'#c69bff':e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':(['#a6ff81','#ffc287','#ffac80','#a3bcff','#80ffd4','#e7a4ff','#ffe2a2','#ff9a7d','#ffffff','#8bd9ff','#8bffcb','#ffd477','#c0a2ff','#ffab86','#81ffe3'][e.kind]??'#ffffff')}
   function drawEnemy(enemy, playerLane, time, timing, dead = false, quality='medium') {
     if(dead&&!enemy.boss&&!enemy.nest&&time-enemy.deathTime>=(adapters.deathBodyPose?.(enemy,0).duration??.58))return
     const { key, height: tall, horizontal } = enemyAppearance(enemy)
@@ -215,7 +215,7 @@ export function createBattleRenderer(canvas, adapters) {
       if (shieldFlash > .15) color = '#a9e8ff'
       if (reaction > .10) color = '#ffd2a0'
     }
-    actor.color(color, dead || enemy.nest ? 0 : (color==='#ffffff'?0:.16))
+    actor.color(color, dead || enemy.nest ? 0 : (color==='#ffffff'?0:enemy.kind===5&&enemy.feeds?.32:.20))
     actor.animationLag += timing.dt
     const interval = !enemy.boss && !dead ? (enemy.z > 1 ? (pressure < .83 ? .25 : .18) : enemy.z > .72 ? (pressure < .83 ? .15 : .10) : enemy.z > .40 ? .05 : pressure < .83 ? .033 : 0) : 0
     const distant = !enemy.boss && !dead && !enemy.rangedCast && !winding && !dashing && enemy.z > .72

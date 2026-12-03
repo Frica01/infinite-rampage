@@ -473,7 +473,7 @@ const chibiPalette=[['#76d914','#26734b','#ffd329'],['#ff7416','#78224e','#ffe3a
 // Canvas uses the same species growth policy as enemyAppearance, with a separate screen-space width guard.
 function enemyVisualGrowth(e){
  if(e.nest||e.boss||e.giant||e.worldBoss||e.fixed)return 1;
- return (e.small?1.05:e.mutation==='巨型'?1.10:([1.15,1.10,1.25,1.15,1.05,1.15,1.15,1.15,1,1.25,1.15][e.kind]??1.15))*(e.kind===5?1+.12*Math.min(2,e.feeds||0):1);
+ return (e.small?1.05:e.mutation==='巨型'?1.10:([1.22,1.16,1.35,1.24,1.14,1.25,1.21,1.20,1,1.34,1.23,1.22,1.24,1.32,1.24][e.kind]??1.15))*(e.kind===5?1+.12*Math.min(2,e.feeds||0):1);
 }
 function enemyCanvasMetrics(e,k,lanePixels){
  const special=e.boss||e.nest||e.giant||e.worldBoss||e.fixed;
@@ -515,7 +515,7 @@ function enemyLocomotion(e,time,quality='medium',out={}){
  return out
 }
 function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
- const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#7950d3':e.themeColor||colors[0],dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
+ const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#7950d3':e.themeColor||(kind===5&&e.feeds>=2?'#ff91e9':kind===5&&e.feeds===1?'#bd80ff':colors[0]),dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
  const shape=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,Math.PI*2);ctx.fill()};
  ctx.save();ctx.translate(p.x,p.y);ctx.scale(r*horizontal,r);shape(0,0,.95,.34,'#0005');
  const locomotion=enemyLocomotion(e,t,e.z>.85?'low':'medium');
@@ -856,6 +856,7 @@ function drawPredatorWarnings(ctx,P,a){
   const cast=e.feedCast||e.huntCast,c=e.feedCast?'#d9a3ff':e.huntCast?'#ffae80':'#cf98ff';
   ctx.save();ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=2;ctx.font='bold 12px system-ui';ctx.textAlign='center';
   if(cast){const target=e.feedCast?P(cast.prey.lane,cast.prey.z,.5):P(cast.to,e.z,.04);if(target.visible!==false){ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(target.x,target.y);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.ellipse(target.x,target.y,Math.max(8,18*target.k),Math.max(3,6*target.k),0,0,Math.PI*2);ctx.stroke()}const q=Math.max(0,Math.min(1,1-cast.left/cast.total));ctx.beginPath();ctx.arc(head.x,head.y,10,-Math.PI/2,-Math.PI/2+Math.PI*2*q);ctx.stroke()}
+  const evolvedAge=a.t-(e.feedEvolvedAt??-100);if(evolvedAge>=0&&evolvedAge<1.4){const q=evolvedAge/1.4,r=Math.max(12,28*p.k)*(1+q*.6);ctx.globalAlpha=1-q*.65;ctx.strokeStyle='#ffaceb';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.42,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;ctx.fillStyle='#ffb6ef'}
   const label=e.feedCast?'吞噬蓄力 · 攻击打断':e.huntCast?'换道预警':e.feeds>=2?'成熟体 III':'变异体 II';ctx.strokeStyle='#152034';ctx.lineWidth=3;ctx.strokeText(label,head.x,head.y-14);ctx.fillText(label,head.x,head.y-14);ctx.restore();
  }
 }

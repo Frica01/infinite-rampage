@@ -99,3 +99,13 @@ run('prepare();s.airstrikeEnergy=100;enemy(false,0,0,.5);phase="pause"');assert(
 run('start("campaign");s.airstrikeEnergy=100;enemy(false,0,0,.5)');assert(run('launchAirstrike()&&s.enemies[0].dead&&s.airstrikeEnergy===0'))
 run('prepare()');assert(run('!s.airstrikeEnergy&&!s.airstrikeFX'))
 console.log('PASS: real 25-kill charge, no bonus/strike recharge, light clear, fixed ratios/nonlethal floor, boss approach guard, no extra coins/heal/split, pause and new round isolation')
+
+run('prepare();s.wave=2');assert(run('naturalPredatorSquad(s,3,{})===null'))
+run('s.wave=3');assert(run('naturalPredatorSquad(s,2,{})===predatorPair&&naturalPredatorSquad(s,3,{})===predatorTrio&&naturalPredatorSquad(s,3,{rest:true})===null'))
+run('prepare();s.t=44;s.wave=3;s.bossWave=3;s.spawn=0;s.x=s.lane=2;update(1/60)')
+assert(run('s.predatorPacks===1&&s.enemies.filter(e=>e.predatorPack).length===2&&s.enemies.filter(e=>e.predatorPack&&e.kind===0).every(e=>!e.elite&&!e.mutation)'))
+run('for(let i=0;i<300&&!(s.feedCompleted>0);i++)update(1/60)')
+assert(run('s.feedAttempts>=1&&s.feedCompleted===1&&s.kills===0&&s.enemies.some(e=>e.kind===5&&e.feeds===1&&e.max<=e.feedBase*1.4+1e-8)'))
+run('prepare();s.wave=3;s.t=44;enemy(false,5,0,.9);enemy(false,0,0,.96);globalThis.p4=s.enemies[0];globalThis.prey4=s.enemies[1];p4.predatorPack=prey4.predatorPack=1;prey4.elite=false;p4.feedTimer=0;updatePredator(s,p4,.01);damage(prey4,1);updatePredator(s,p4,.01)')
+assert(run('s.feedAttempts===1&&s.feedInterrupted===1&&!p4.feedCast&&!prey4.dead'))
+console.log('PASS: natural wave-three spawn replacement and real update feed, same-frame prey damage interrupts')
