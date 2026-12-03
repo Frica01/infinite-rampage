@@ -1644,7 +1644,7 @@ function airstrikeFramePlan(age,reduce=false,low=false){
  const plan=[];
  if(age<0||age>=airstrikeDuration)return plan;
  for(let j=0;j<(reduce?1:3);j++)for(let i=0;i<4;i++){
-  const impact=.49+j*.36+i*.065,local=age-impact;
+  const impact=.46+j*.36+i*.025,local=age-impact;
   plan.push({i,j,local,impact,fall:!reduce&&local>=-.32&&local<0,fire:!reduce&&local>=0&&local<.48,smoke:!reduce&&local>=.15&&local<.85,scar:!reduce&&local>=0&&local<1.10,sparks:low?4:8,puffs:low?3:6});
  }
  return plan
@@ -1664,9 +1664,9 @@ function drawAirstrike(P){
   const {i,j,local}=m,lane=battleLanes[i],target=f.marks.find(v=>v.lane===lane);
   // Far, middle, near staggered shots in each physical lane. At the middle
   // wave use a real victim's depth, but avoid the distant horizon cluster.
-  const depth=reduce?.30:j===0?.88:j===1?Math.max(.42,Math.min(.72,target?.z??.56)):.28;
+  const depth=reduce?.30:j===0?.88:j===1?Math.max(.34,Math.min(.46,target?.z??.40)):.20;
   const p=P(lane,depth,.02),x=Number.isFinite(p.x)&&p.visible!==false?Math.max(unit*.065,Math.min(W-unit*.065,p.x)):W*(i+.5)/4,y=Number.isFinite(p.y)&&p.visible!==false?Math.max(H*.24,Math.min(H*.79,p.y)):H*(.47+j*.10);
-  const r=unit*(.115+j*.014);
+  const r=unit*(.13+j*.018);
   if(reduce){
    // No moving particles, pulses or camera shake. One fixed impact emblem per lane.
    ellipse(x,y,r*1.28,r*.64,'#d5522e',.65);ellipse(x,y,r*.79,r*.39,'#f7a644',.85);
