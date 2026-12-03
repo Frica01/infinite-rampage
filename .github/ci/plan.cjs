@@ -14,6 +14,30 @@ const cfg=JSON.parse(fs.readFileSync('.github/ci/policy.json','utf8'));
 const git=(...a)=>cp.execFileSync('git',a,{encoding:'utf8',maxBuffer:32*1024*1024}).trim();
 const api=p=>JSON.parse(cp.execFileSync('gh',['api',p],{encoding:'utf8',maxBuffer:16*1024*1024}));
 function ancestor(a,b){try{git('merge-base','--is-ancestor',a,b);return true}catch{return false}}
+// The current plan is the authority; an earlier run must prove every required job on the same tree.
+function reusable(jobs,groups){
+ const ok=n=>jobs.some(j=>j.name===n&&j.status==='completed'&&j.conclusion==='success');
+ if(!ok('FAST CI')||jobs.some(j=>j.status!=='completed'||!['success','skipped'].includes(j.conclusion)))return false;
+ const full=cfg.fullJobs.every(n=>ok('FULL fallback / '+n));
+ return full||(!groups.includes('full')&&groups.length>0&&groups.every(g=>ok('SMART '+g)));
+}
+// The Actions API head_sha may be the PR source rather than the checked-out merge tree.
+function receiptMatches(receipt,run,tree,repo,groups){
+ if(!receipt||receipt.schema!==1||receipt.repository!==repo||receipt.runId!==run.id||receipt.attempt!==run.run_attempt||receipt.tree!==tree)return false;
+ return receipt.full===true||(!groups.includes('full')&&Array.isArray(receipt.groups)&&groups.every(g=>receipt.groups.includes(g)));
+}
+function readReceipt(repo,run){
+ const name='ci-plan-'+run.run_attempt;
+ const artifacts=api('repos/'+repo+'/actions/runs/'+run.id+'/artifacts?per_page=100').artifacts;
+ const a=artifacts.find(a=>a.name===name&&!a.expired&&a.size_in_bytes>0&&a.size_in_bytes<1024*1024);
+ if(!a)return null;
+ const tmp=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'rampage-ci-'));
+ try{
+  const zip=require('node:path').join(tmp,'receipt.zip');
+  fs.writeFileSync(zip,cp.execFileSync('gh',['api','repos/'+repo+'/actions/artifacts/'+a.id+'/zip'],{maxBuffer:1024*1024}));
+  return JSON.parse(cp.execFileSync('unzip',['-p',zip,'ci-plan.json'],{encoding:'utf8',maxBuffer:64*1024}));
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+}
 function selftest(){
  assert.deepEqual(classify(['README.md','docs/DEPLOYMENT.md','.agents/skills/game-development-workflow/SKILL.md'],cfg.rules),[]);
  assert.deepEqual(classify(['unknown/new-core.ts'],cfg.rules),['full']);
@@ -22,7 +46,26 @@ function selftest(){
  const union=[...new Set(cfg.examples.slice(0,2).flatMap(([,x])=>x))].sort();
  assert.deepEqual(classify(cfg.examples.slice(0,2).map(([p])=>p),cfg.rules),union.includes('full')?['full']:union);
  for(const [,groups] of cfg.rules)for(const g of groups)assert(g==='full'||cfg.groups.includes(g),g);
- console.log('PASS routing, docs, unknown fallback, mixed changes and group inventory');
+ const ok=name=>({name,status:'completed',conclusion:'success'});
+ assert.deepEqual(classify(['audio.js','README.md'],cfg.rules),['audio']);
+ assert.deepEqual(classify(['audio.js','game.js'],cfg.rules),['full']);
+ assert.deepEqual(classify(['audio.js','tests/player-revolution-balance.cjs','tests/ecology-feedback-browser.mjs'],cfg.rules),['audio','balance','effects']);
+ assert.deepEqual(classify(['audio.js','battle-renderer.mjs'],cfg.rules),['audio','logic','render']);
+ assert(reusable([ok('FAST CI'),ok('SMART audio')],['audio']));
+ assert(!reusable([ok('FAST CI'),ok('SMART audio')],['audio','effects']));
+ assert(!reusable([ok('FAST CI'),ok('SMART audio')],['full']));
+ assert(!reusable([ok('FAST CI'),ok('SMART audio'),{...ok('SMART effects'),conclusion:'failure'}],['audio']));
+ assert(!reusable([ok('FAST CI'),{...ok('SMART audio'),conclusion:'skipped'}],['audio']));
+ assert(reusable([ok('FAST CI'),...cfg.fullJobs.map(n=>ok('FULL fallback / '+n))],['full']));
+ assert(!reusable([ok('FAST CI'),...cfg.fullJobs.slice(1).map(n=>ok('FULL fallback / '+n))],['full']));
+ const run={id:42,run_attempt:1},receipt={schema:1,repository:'repo',runId:42,attempt:1,tree:'tree',full:false,groups:['audio']};
+ assert(receiptMatches(receipt,run,'tree','repo',['audio']));
+ assert(!receiptMatches(receipt,run,'other','repo',['audio']));
+ assert(!receiptMatches(receipt,{...run,run_attempt:2},'tree','repo',['audio']));
+ assert(!receiptMatches(receipt,run,'tree','repo',['full']));
+ assert(!receiptMatches(receipt,run,'tree','repo',['audio','effects']));
+ assert(receiptMatches({...receipt,full:true},run,'tree','repo',['full']));
+ console.log('PASS routing, cumulative mixed scope, unknown fallback, group inventory and exact-tree evidence coverage');
 }
 function checkFiles(paths){
  for(const p of paths){if(!fs.existsSync(p)||!fs.statSync(p).isFile())continue;
@@ -35,31 +78,36 @@ function checkFiles(paths){
 function plan(){
  const head=git('rev-parse','HEAD'),event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')),repo=process.env.GITHUB_REPOSITORY;
  let base=null,why='';
- if(process.env.GITHUB_EVENT_NAME==='pull_request'){
-  const candidate=event.pull_request.base.sha;if(ancestor(candidate,head))base=candidate;
-  why='PR merged-tree comparison';
- }else{
-  try{const runs=api('repos/'+repo+'/actions/workflows/smart-ci.yml/runs?branch=main&event=push&status=success&per_page=100').workflow_runs;
-   base=runs.find(r=>r.id!==Number(process.env.GITHUB_RUN_ID)&&r.head_sha!==head&&ancestor(r.head_sha,head))?.head_sha||null;
-  }catch(e){console.warn('No proven previous baseline:',e.message)}
-  why=base?'cumulative main changes since successful SMART CI':'no proven baseline; fail closed to FULL';
- }
+ const isPR=process.env.GITHUB_EVENT_NAME==='pull_request';
+ // PRs must include unresolved cumulative main changes as well, not just their own diff.
+ const target=isPR?event.pull_request.base.sha:head;
+ try{
+  if(!ancestor(target,head))throw Error('target is not an ancestor of tested checkout');
+  const runs=api('repos/'+repo+'/actions/workflows/smart-ci.yml/runs?branch=main&event=push&status=success&per_page=100').workflow_runs;
+  base=runs.find(r=>r.id!==Number(process.env.GITHUB_RUN_ID)&&r.head_sha!==head&&ancestor(r.head_sha,target))?.head_sha||null;
+ }catch(e){console.warn('No proven previous baseline:',e.message)}
+ why=base?(isPR?'PR plus cumulative main changes':'cumulative main changes since successful SMART CI'):'no proven baseline; fail closed to FULL';
  let paths=[],groups=['full'];
  if(base){
   paths=cp.execFileSync('git',['diff','--name-only','--no-renames','-z',base,head],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean);
   groups=classify(paths,cfg.rules);checkFiles(paths);
  }
- // Reuse only a successful FULL PR with identical tree, not as release evidence.
- if(groups.includes('full')&&process.env.GITHUB_EVENT_NAME==='push'){
+ // Reuse complete successful PR evidence only on an identical tree; never a release receipt.
+ if(groups.length&&process.env.GITHUB_EVENT_NAME==='push'){
   try{const tree=git('rev-parse','HEAD^{tree}'),runs=api('repos/'+repo+'/actions/workflows/smart-ci.yml/runs?event=pull_request&status=success&per_page=30').workflow_runs;
-   for(const r of runs){if(api('repos/'+repo+'/git/commits/'+r.head_sha).tree.sha!==tree)continue;
+   for(const r of runs){
+    let receipt;try{receipt=readReceipt(repo,r)}catch(e){console.warn('Unreadable plan receipt',r.id,e.message);continue;}
+    if(!receiptMatches(receipt,r,tree,repo,groups))continue;
     const jobs=api('repos/'+repo+'/actions/runs/'+r.id+'/jobs?per_page=100').jobs;
-    if(cfg.fullJobs.every(n=>jobs.some(j=>j.name==='FULL fallback / '+n&&j.status==='completed'&&j.conclusion==='success'))){groups=[];why+='; reused identical fully tested PR tree '+r.id;break;}
+    if(reusable(jobs,groups)){groups=[];why+='; reused identical PR tree with all selected checks '+r.id;break;}
    }
-  }catch(e){console.warn('No reusable FULL evidence; running fallback:',e.message)}
+  }catch(e){console.warn('No reusable evidence; running planned checks:',e.message)}
  }
  const full=groups.includes('full'),selected=full?[]:groups;
- console.log(JSON.stringify({head,base,why,paths,full,groups:selected},null,2));
+ const tree=git('rev-parse','HEAD^{tree}');
+ const receipt={schema:1,repository:repo,runId:Number(process.env.GITHUB_RUN_ID),attempt:Number(process.env.GITHUB_RUN_ATTEMPT),head,tree,base,why,paths,full,groups:selected};
+ fs.writeFileSync('ci-plan.json',JSON.stringify(receipt,null,2));
+ console.log(JSON.stringify(receipt,null,2));
  fs.appendFileSync(process.env.GITHUB_OUTPUT,'full='+full+'\ngroups='+JSON.stringify(selected)+'\n');
  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## CI plan\n- Base: '+(base||'unproven')+'\n- Head: '+head+'\n- '+why+'\n- '+(full?'FULL fallback':selected.length?'SMART: '+selected.join(', '):'No game tests selected')+'\n');
 }

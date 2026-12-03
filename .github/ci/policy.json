@@ -66,6 +66,25 @@
       [
         "docker"
       ]
+    ],
+    [
+      "^tests/(?:sensory-battle-browser|ecology-feedback-browser|dopamine-airstrike-browser|dopamine-surge-browser)\\.mjs$",
+      [
+        "effects"
+      ]
+    ],
+    [
+      "^tests/player-revolution-(?:balance\\.cjs|paired-reference\\.json)$",
+      [
+        "balance"
+      ]
+    ],
+    [
+      "^tests/v249-ecology\\.mjs$",
+      [
+        "logic",
+        "effects"
+      ]
     ]
   ],
   "examples": [
@@ -93,6 +112,32 @@
       [
         "full"
       ]
+    ],
+    [
+      "tests/sensory-battle-browser.mjs",
+      [
+        "effects"
+      ]
+    ],
+    [
+      "tests/player-revolution-balance.cjs",
+      [
+        "balance"
+      ]
+    ],
+    [
+      "visuals.js",
+      [
+        "logic",
+        "render"
+      ]
+    ],
+    [
+      "tests/v249-ecology.mjs",
+      [
+        "effects",
+        "logic"
+      ]
     ]
   ],
   "groups": [
@@ -101,6 +146,7 @@
     "audio",
     "render",
     "balance",
-    "docker"
+    "docker",
+    "effects"
   ]
 }
