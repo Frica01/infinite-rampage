@@ -1,4 +1,5 @@
 import { heroWeaponYaw } from './weapon-evolution.mjs'
+import { updateHeroIdentity } from './hero-identity.mjs'
 import * as T from 'three'
 import { allowBloom, bodyPoseTargets, advanceEnemyGait, squadGait, hitPulse, chibiMotion, chibiDeathTilt } from './cartoon-style.mjs'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
@@ -13,7 +14,9 @@ import { createBattleEffects } from './battle-effects.mjs'
 import { farLodEligible, adaptiveQuality, nextRenderPressure, createGpuTimer } from './gpu-performance.mjs'
 
 const squadTints = ['#ffffff', '#c8ead3', '#d2c5f6', '#e9c696', '#bfcdac', '#edc1cb', '#b3ecd5', '#afd6f3']
-const skinTints = [null, '#f4adef', '#ffdc9e', '#89dfff', '#c5a4ff', '#83e6c6', '#d69be9']
+const skinTints = [null, '#ff9ae9', '#ffe299', '#8de9ff', '#c8a4ff', '#80f0c7', '#f2a0c9']
+// Restrained identity tint for original costumes, preserving dark trim and actual model textures.
+const heroIdentityTints=['#b2fff1','#fff1c3','#eadbff','#b9e6ff']
 const unitModels = [null, supportHumanModels[0], supportHumanModels[2], supportHumanModels[3], 'Vehicle_Pickup_Armored', 'Mech_FinnTheFrog', supportHumanModels[2], supportHumanModels[1]]
 const blockedContext = { alpha: false, antialias: false, powerPreference: 'high-performance', stencil: false }
 
@@ -23,7 +26,7 @@ export function createBattleRenderer(canvas, adapters) {
   const gl = new T.WebGLRenderer({ canvas, context, ...blockedContext })
   let gpuTimer=createGpuTimer(context), bufferResizes=0, renderEnemyCount=0
   gl.toneMapping = T.ACESFilmicToneMapping
-  gl.toneMappingExposure = 1.16
+  gl.toneMappingExposure = 1.08
   gl.shadowMap.type = T.PCFShadowMap
   gl.info.autoReset = false
   const scene = new T.Scene()
@@ -34,7 +37,7 @@ export function createBattleRenderer(canvas, adapters) {
   const farFailed = new Set(), farPending = new Set()
   let farMembers = new WeakSet(), farSeeds = new WeakMap(), farCount = 0
   const viewFrustum = new T.Frustum(), viewProjection = new T.Matrix4(), actorBounds = new T.Sphere()
-  const squadContacts=[]
+  const squadContacts=[], auraPoint=new T.Vector3()
   const slots = Array.from({ length: 24 }, () => ({}))
   const squadVisuals = createSupportVisuals(slots.length-1)
   const styles = { .75: 'low', 1: 'medium', 1.5: 'medium', 2: 'high' }
@@ -250,7 +253,7 @@ export function createBattleRenderer(canvas, adapters) {
   const spot = (offset, vehicle) => ({ x: (offset?.x ?? 0) * (vehicle ? 1.16 : 1),
     z: .034 - ((offset.z * 1.08) + .63 + (vehicle ? .28 : 0)) / depthScale })
 
-  function drawSquad(state, time, timing, roadTime) {
+  function drawSquad(state, time, timing, roadTime, quality) {
     const distance = adapters.roadDistance(roadTime)
     const advance = distance - previousSquadDistance
     const sideways = (state.x - previousSquadX) * laneWidth
@@ -275,6 +278,7 @@ export function createBattleRenderer(canvas, adapters) {
       if (!actor) continue
       actor.squadEvolved=evolved
       actor.contactVehicle=vehicle
+      if(isHero&&!vehicle)actor.identityParts=updateHeroIdentity(actor,state.role,quality,state.outfitTier)
       squadContacts.push(actor)
       let position
       if (isHero) position = { x: 0, z: .045 }
@@ -319,7 +323,7 @@ export function createBattleRenderer(canvas, adapters) {
       actor.pose.position.y=T.MathUtils.damp(actor.pose.position.y,pose.bob*Math.abs(Math.sin(actor.squadPhase*Math.PI*2))+(pose.idleLift??0)+travelLift,16,timing.dt)
       actor.pose.scale.y=T.MathUtils.damp(actor.pose.scale.y,pose.idleScale??1,12,timing.dt)
       actor.root.scale.setScalar((isHero ? 1.68 : tank ? (evolved ? 1.60 : 1.25) : type === 5 ? (evolved ? 2.65 : 1.98) : 1.46) * (vehicle && isHero ? 1.12 : 1))
-      actor.color((isHero&&state.heroEpic?['#25f1bd','#ffad40','#b67aff','#30caff'][state.role]:isHero&&skinTints[state.skin]) || (evolved ? '#ffdc93' : squadTints[type]), isHero ? state.heroEpic?.23:.10 : 0)
+      actor.color((isHero&&state.heroEpic?['#25f1bd','#ffad40','#b67aff','#30caff'][state.role]:isHero&&(skinTints[state.skin]??heroIdentityTints[state.role])) || (evolved ? '#ffdc93' : squadTints[type]), isHero ? state.heroEpic?.23:.07 : 0)
       // 每个兵种独立使用实际装备；不能被其他单位的旧弹道改变。
       if (!vehicle && (!actor.start || actor.weaponIndex == null) && actor.weaponIndex !== equipped) setWeapon(actor, equipped, 0, true)
       if (actor.start || timing.dt > 0) {
@@ -431,7 +435,7 @@ export function createBattleRenderer(canvas, adapters) {
     buildBins(state)
     squadContacts.length=0
     if (state) {
-      drawSquad(state, time, timing, roadTime)
+      drawSquad(state, time, timing, roadTime, quality)
       for (const enemy of state.enemies) if (!enemy.dead) drawEnemy(enemy, state.x, time, timing, false, quality)
       for (const enemy of state.defeated) drawEnemy(enemy, state.x, time, timing, true, quality)
       for (const item of state.loot) {
@@ -458,7 +462,7 @@ export function createBattleRenderer(canvas, adapters) {
     }finally{if(active)gpuTimer.end()}
     renderCost += (performance.now() - started - renderCost) * .05
     const equippedHero=state&&!state.heroRide?actors.get(slots[0]):null;
-    report = { heroEquipment:equippedHero?.weapon?{index:equippedHero.weaponIndex,quality:equippedHero.weaponQuality,rank:equippedHero.weaponRank,extent:equippedHero.weaponExtent,yaw:equippedHero.squadYaw,parts:equippedHero.weapon.getObjectByName('weapon-ornament')?.children.length??0}:null, engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
+    report = { heroIdentity:equippedHero?.heroIdentity?{role:state.role,parts:equippedHero.identityParts,tier:state.outfitTier??0}:null, heroEquipment:equippedHero?.weapon?{index:equippedHero.weaponIndex,quality:equippedHero.weaponQuality,rank:equippedHero.weaponRank,extent:equippedHero.weaponExtent,yaw:equippedHero.squadYaw,parts:equippedHero.weapon.getObjectByName('weapon-ornament')?.children.length??0}:null, engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
       frame: generation, calls: gl.info.render.calls, triangles: gl.info.render.triangles,
       playerTrailCount:effects.playerTrailCount,hostileCoreCount:effects.hostileCoreCount,gateCount:effects.gateCount,warningCount:effects.warningCount,gateShardCount:effects.gateShardCount,deathFragmentCount:effects.deathFragmentCount,objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
       frameCpuMs: renderCost, ...gpuTimer.stats(), bufferResizes, selectedQuality, scale, pressure, bufferWidth:canvas.width,bufferHeight:canvas.height, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
@@ -476,6 +480,18 @@ export function createBattleRenderer(canvas, adapters) {
       const actor=actors.get(slots[0]);
       const height=(actor?.root.scale.y??(state.heroRide?1.88:1.68))*(actor?.pose.scale.y??1)+(actor?.pose.position.y??0)+.18;
       return view.project(state.x+(actor?.offsetX??0)/laneWidth,actor?.offsetZ??.045,height)
+    },
+    auraAnchors(state) {
+      const actor=actors.get(slots[0]);if(!actor||actor.seen!==generation)return null;
+      const root=actor.root, lane=root.position.x/laneWidth+worldLaneCenter(),z=-root.position.z/depthScale;
+      const h=root.scale.y*(actor.pose.scale.y+actor.pose.position.y);
+      const gun=actor.combatPose?.left?actor.secondWeapon??actor.weapon:actor.weapon;
+      let weapon=null;
+      if(gun&&!state.heroRide&&actor.weaponIndex===state.weapon&&actor.muzzleLocal){
+        gun.localToWorld(auraPoint.copy(actor.muzzleLocal));
+        weapon=view.project(auraPoint.x/laneWidth+worldLaneCenter(),-auraPoint.z/depthScale,auraPoint.y)
+      }
+      return {foot:view.project(lane,z,0),head:view.project(lane,z,h),middle:view.project(lane,z,h*.52),weapon}
     },
     projectEnemy(enemy) {
       const actor=actors.get(enemy),shape=enemyAppearance(enemy);

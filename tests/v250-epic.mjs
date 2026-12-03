@@ -50,3 +50,17 @@ for(let i=0;i<12;i++){
  const attr=new Float32BufferAttribute(data,3);assert(boostEnemyVertexColors(attr)>0);assert(Array.from(attr.array).every(v=>Number.isFinite(v)&&v>=0&&v<=1))
 }
 console.log('PASS: all 12 actual model palettes strengthened, bounded, neutral details preserved')
+
+// Real finish path: independent cosmetic progression, one settlement, no reward for abandon or short runs.
+run('delete best.heroWardrobe;prepare(0);finish(false)');assert.equal(run('best.heroWardrobe'),undefined);
+run('prepare(0);s.t=60;s.kills=10;s.wave=5;finish(false);finish(false)');assert.equal(run('wardrobeEntry(0).score'),2);assert.equal(run('wardrobeEntry(1).score'),0);
+run('menu();globalThis.locked=selectHeroOutfit(1)');assert.equal(run('locked'),false);
+run('prepare(0);s.t=61;s.kills=10;s.wave=5;finish(false);menu()');assert.equal(run('wardrobeEntry(0).score'),3);assert(run('selectHeroOutfit(1)'));assert.equal(run('wardrobeEntry(0).outfit'),1);
+run('prepare(0)');assert.equal(run('s.outfitTier'),1);run('s.t=600;s.kills=100;menu()');assert.equal(run('wardrobeEntry(0).score'),3);
+run('prepare(1);s.t=70;s.kills=12;finish(false)');assert.equal(run('wardrobeEntry(1).score'),1);assert.equal(run('wardrobeEntry(0).score'),3);
+run('menu();selected=0;showRole();selectHeroOutfit(0)');assert.equal(run('wardrobeEntry(0).outfit'),0);
+const saved=JSON.parse(store['rampage-v01']);assert.deepEqual(parseBackup(encodeBackup(saved)).heroWardrobe,saved.heroWardrobe);
+for(const bad of [[{score:0,flags:0,outfit:1}],Array.from({length:4},()=>({score:0,flags:0,outfit:2})),Array.from({length:4},()=>({score:2,flags:8,outfit:0}))])assert.throws(()=>encodeBackup({heroWardrobe:bad}));
+assert.deepEqual(parseBackup(encodeBackup({coins:4,heroMastery:[1,2,3,4]})),{coins:4,heroMastery:[1,2,3,4]});
+run('best.heroWardrobe=[{score:8,flags:7,outfit:2},null,null,null];selected=0;menu();prepare(0)');assert.equal(run('s.outfitTier'),2);assert.equal(run('s.damage'),run('roles[0].damage*trainingAttackMultiplier(s.mode,s.campaignStage,best.training||0)'));
+console.log('PASS: cosmetic-only per-role settlement, first milestone bonus, locked choice, abandon, backup validation and old save');

@@ -23,10 +23,10 @@ const weaponVisualProfiles=Object.freeze([
 ].map(p=>Object.freeze({width:p[0],length:p[1],core:p[2],intensity:p[3],duration:p[4],flash:p[5],kick:p[6],muzzle:p[7],canvasLength:p[8]})));
 function weaponVisualProfile(weapon,unit=0){return weaponVisualProfiles[unit===4||unit===5?9:Number.isInteger(weapon)&&weapon>=0&&weapon<9?weapon:0]}
 const heroMotionProfiles=[
- {lean:.075,roll:.145,rate:1.08,bob:.021,kick:.90}, // agile hacker
- {lean:.038,roll:.095,rate:1.00,bob:.013,kick:1.00}, // controlled agent
- {lean:.018,roll:.105,rate:.91,bob:.017,kick:.75}, // upright cultivator
- {lean:.095,roll:.072,rate:.86,bob:.009,kick:1.12}, // heavy mech
+ {lean:.082,roll:.145,rate:1.12,bob:.021,kick:.90}, // agile hacker
+ {lean:.032,roll:.085,rate:1.00,bob:.011,kick:1.00}, // controlled agent
+ {lean:.012,roll:.095,rate:.91,bob:.018,kick:.75}, // upright cultivator
+ {lean:.095,roll:.065,rate:.84,bob:.008,kick:1.12}, // heavy mech
  {lean:.055,roll:.13,rate:1,bob:.014,kick:1} // support
 ];
 function combatPose(role,weapon,shot,time,forward,lateral,traveling=false,vehicle=false,out={}){
@@ -67,8 +67,43 @@ const laneName=x=>['左外','左内','右内','右外'][laneIndex(x)];
 const roadSpeed=2.4;
 function roadDistance(time){return time*roadSpeed}
 
+// REBIRTH I is a query-only visual experiment. Unknown values retain the shipped view.
+// Shared classic-script camera math is consumed by Three and Canvas; no save/RNG writes.
+const rebirthAngle=typeof location==='object'&&typeof URLSearchParams==='function'?([55,65,75].includes(Number(new URLSearchParams(location.search).get('view')))?Number(new URLSearchParams(location.search).get('view')):0):0;
+let rebirthFrameCache=null;
+function rebirthCameraSpec(w,h){
+ if(!rebirthAngle)return null;
+ if(rebirthFrameCache?.w===w&&rebirthFrameCache.h===h)return rebirthFrameCache;
+ const angle=rebirthAngle*Math.PI/180,sin=Math.sin(angle),cos=Math.cos(angle),fov=75,tan=Math.tan(fov*Math.PI/360);
+ // Ground anchors: hero at 78%, actual ordinary spawn at 22% of viewport height.
+ const hero=-.04*48,far=-1.18*48,L=hero-far,nearN=-.56*tan,farN=.56*tan;
+ const distance=L*(sin-farN*cos)/(farN-nearN),up=nearN*distance;
+ const y=distance*sin-up*cos,z=hero+distance*cos+up*sin;
+ const edge=-1.10*tan,nearDepth=-(hero-(edge*distance-up)/(sin-edge*cos))/48;
+ return rebirthFrameCache={w,h,angle:rebirthAngle,sin,cos,fov,tan,y,z,nearDepth:Math.min(-.11,nearDepth)};
+}
+function rebirthCanvasPoint(l,z,w,h,height=0){
+ const f=rebirthCameraSpec(w,h),dz=f.z+z*48,dy=f.y-height;
+ const depth=Math.max(.2,dy*f.sin+dz*f.cos),up=-dy*f.cos+dz*f.sin;
+ const pixels=h/(2*f.tan*depth);
+ return {x:w/2+(l-laneCenter)*2.15*pixels,y:h/2-up*pixels,k:pixels/24,visible:depth>.2};
+}
+function rebirthRoadNear(w,h){return rebirthCameraSpec(w,h)?.nearDepth??-.11}
+// Intersect the pointer's row with the actual projected lane-boundary lines.
+function rebirthLaneAtPoint(x,y,w,h,P){
+ if(!rebirthAngle)return laneAtScreen(x,w);
+ let i=0;
+ for(const lane of battleLanes.slice(0,-1)){
+  const a=P(lane+.5,.04,0),b=P(lane+.5,1.18,0);
+  const t=Math.max(0,Math.min(1,(y-a.y)/(b.y-a.y)));
+  if(x>=a.x+(b.x-a.x)*t)i++;
+ }
+ return battleLanes[i];
+}
+
 // Continuous projective road, including the foreground behind the hero.
-function canvasRoadPoint(l,z,w,h,shake=0){
+function canvasRoadPoint(l,z,w,h,shake=0,height=0){
+ if(typeof rebirthAngle!=='undefined'&&rebirthAngle)return rebirthCanvasPoint(l,z,w,h,height);
  const depth=Math.max(-.11,Math.min(1.65,z)),p=.35/(depth+.35),width=Math.min(w*.89,h*.85*(laneCount/3));
  return {x:w/2+(l-laneCenter)*width/laneCount*p,y:h*(.07+.78*p)+shake,k:1.2/(1+depth*4.5)+.13};
 }
@@ -100,10 +135,10 @@ function drawRoadMarkings2d(ctx,P,time){
 
 // Canvas fallback mirrors the four Three.js art directions, never consumes gameplay RNG.
 const battlePalette2d = [
- {sky:'#769ab7',horizon:'#b5cbd0',sun:'#ffe3bc',far:'#91a9b2',near:'#57778a',ground:'#748782',road:'#515e69',curb:'#b4b8b2',window:'#d4b484'},
- {sky:'#62679a',horizon:'#a49abf',sun:'#ffd2e5',far:'#8880a4',near:'#625b83',ground:'#645b78',road:'#49495e',curb:'#aaa6be',window:'#c3a6eb'},
- {sky:'#a77879',horizon:'#d4a78a',sun:'#ffdeb0',far:'#ba9387',near:'#93675c',ground:'#957361',road:'#57505a',curb:'#c3ad97',window:'#efa66f'},
- {sky:'#77a7b2',horizon:'#a6cabb',sun:'#fff0c8',far:'#8daf9e',near:'#658c83',ground:'#789487',road:'#465c62',curb:'#b0c6bf',window:'#b0ddc8'},
+ {sky:'#82c9f4',horizon:'#a1d8e8',sun:'#fff1d3',far:'#83b4c5',near:'#4c819f',ground:'#6b969b',road:'#4b6574',curb:'#b4b8b2',window:'#ffd292'},
+ {sky:'#9187e8',horizon:'#b1a4df',sun:'#ffe0fa',far:'#9185bd',near:'#6b59a4',ground:'#6b6291',road:'#4b486b',curb:'#aaa6be',window:'#df9fff'},
+ {sky:'#eb9583',horizon:'#edb6a1',sun:'#ffe5b8',far:'#d49b88',near:'#c17d63',ground:'#aa7966',road:'#64505a',curb:'#c3ad97',window:'#ffb75b'},
+ {sky:'#80cdd5',horizon:'#abe0cb',sun:'#fff4c7',far:'#8fbba8',near:'#4e9d85',ground:'#76aa90',road:'#3f6569',curb:'#b0c6bf',window:'#dcf9a5'},
 ];
 function scenePolygon2d(ctx,points,color){ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y)}ctx.closePath();ctx.fill()}
 function drawBattleBackdrop2d(ctx,w,h,world,index,time){
@@ -111,6 +146,8 @@ function drawBattleBackdrop2d(ctx,w,h,world,index,time){
  const sky=ctx.createLinearGradient(0,0,0,h*.55);
  sky.addColorStop(0,p.sky);sky.addColorStop(.79,p.horizon);sky.addColorStop(1,p.horizon);
  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ // A high-angle camera sees ground, not a horizon or a sun behind the road.
+ if(typeof rebirthAngle!=='undefined'&&rebirthAngle){ctx.fillStyle=p.ground;ctx.fillRect(0,0,w,h);return}
  ctx.fillStyle=p.sun+'28';ctx.beginPath();ctx.arc(w*(index===3?.70:.29),h*(.14+twilight*.07),Math.min(w,h)*(index===3?.112:.066),0,Math.PI*2);ctx.fill();
  ctx.fillStyle=p.sun+'da';ctx.beginPath();ctx.arc(w*(index===3?.70:.29),h*(.14+twilight*.07),Math.min(w,h)*(index===3?.072:.031),0,Math.PI*2);ctx.fill();
  if(index===3){ctx.strokeStyle=p.sun+'a0';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(w*.7,h*(.14+twilight*.07),Math.min(w,h)*.12,Math.min(w,h)*.021,-.28,0,Math.PI*2);ctx.stroke()}
@@ -152,12 +189,13 @@ function drawBattleRoad2d(ctx,P,w,h,index,time){
    }
   }
  }
- const roadShape=half=>[P(laneCenter-half,1.65),P(laneCenter+half,1.65),P(laneCenter+half,-.11),P(laneCenter-half,-.11)];
+ const near=typeof rebirthAngle!=='undefined'&&rebirthAngle?rebirthRoadNear(w,h):-.11;
+ const roadShape=half=>[P(laneCenter-half,1.65),P(laneCenter+half,1.65),P(laneCenter+half,near),P(laneCenter-half,near)];
  scenePolygon2d(ctx,roadShape(laneCount/2+.19),p.curb);scenePolygon2d(ctx,roadShape(laneCount/2+.07),p.near);
  const asphalt=ctx.createLinearGradient(0,h*.34,0,h);asphalt.addColorStop(0,p.far);asphalt.addColorStop(.45,p.road);asphalt.addColorStop(1,p.road);
  scenePolygon2d(ctx,roadShape(laneCount/2),asphalt);
  // Subtle tire lanes stay below battle objects and never suggest extra playable lanes.
- for(const lane of battleLanes)scenePolygon2d(ctx,[P(lane-.13,1.65),P(lane+.13,1.65),P(lane+.13,-.11),P(lane-.13,-.11)],'#1724310d');
+ for(const lane of battleLanes)scenePolygon2d(ctx,[P(lane-.13,1.65),P(lane+.13,1.65),P(lane+.13,near),P(lane-.13,near)],'#1724310d');
  drawRoadMarkings2d(ctx,P,time);
 }
 // Screen-space energy veil: a translucent cue on the actual projected aperture.
@@ -199,8 +237,11 @@ function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1,playe
  if(alpha<.01)return;
  ctx.save();ctx.globalAlpha=alpha;
  if(!labelOnly){
+ // Match the full-width Three emitter footprint, not a decorative ellipse.
+ const base=[P(l-half,g.z-.004,.035),P(l+half,g.z-.004,.035),P(l+half,g.z+.004,.035),P(l-half,g.z+.004,.035)];
+ if(base.every(p=>p.visible!==false&&Number.isFinite(p.x+p.y))){ctx.save();ctx.fillStyle=c;ctx.globalAlpha=alpha*(.65+approach*.2);ctx.beginPath();base.forEach((p,j)=>j?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill();ctx.restore()}
  ctx.save();ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(e.x,e.y);ctx.lineTo(d.x,d.y);ctx.closePath();ctx.clip();
- const gr=ctx.createLinearGradient(x,y,x+w,y+h);gr.addColorStop(0,c+'a8');gr.addColorStop(.45,c+'45');gr.addColorStop(.8,c+'80');gr.addColorStop(1,c+'c0');ctx.fillStyle=gr;ctx.fillRect(x,y,w,h);
+ const gr=ctx.createLinearGradient(x,y,x+w,y+h);gr.addColorStop(0,c+'bb');gr.addColorStop(.45,c+'48');gr.addColorStop(.8,c+'91');gr.addColorStop(1,c+'d0');ctx.fillStyle=gr;ctx.fillRect(x,y,w,h);
  // Moving energy filaments, clipped to the portal aperture.
  for(let j=0;j<2;j++){ctx.beginPath();ctx.strokeStyle=c+'b0';ctx.lineWidth=Math.max(1,w*.024);for(let k=0;k<=14;k++){let v=k/14,xx=x+w*(.5+.31*Math.sin(v*8+t*2+j*2)),yy=y+h*v;k?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy)}ctx.stroke()}
  ctx.strokeStyle=c+'90';ctx.lineWidth=Math.max(.7,w*.018);for(let j=0;j<3;j++){let yy=y+((j/3+t*.25)%1)*h;ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+w,yy);ctx.stroke()}
@@ -250,6 +291,59 @@ function projectileVisual(ctx,P,b,t,color,detail=true){if(b.dead)return;const pr
 
 // Bounded screen-space burst, independent of gameplay and frame rate.
 const portalFlashes=[];
+const heroAuraRecords=new WeakMap();
+const heroAuraColors=['#ffc653','#927dff','#71e9ff','#e3ca69','#56e5ac','#d58aff'];
+// Preserve the pre-crossing rarity color, but use the actual route for post-crossing energy.
+function crossingAuraColor(route,kind,color){return kind==='bad'?'#ff657c':heroAuraColors[route]||color}
+function recordHeroAura(hero,route,kind,color){
+ heroAuraRecords.set(hero,{route,kind,color,at:hero.t,duration:kind==='bad'?.8:kind==='rare'?1.8:1.35});
+}
+function heroAuraState(hero,t){
+ const hit=heroAuraRecords.get(hero),age=hit?t-hit.at:Infinity;
+ const active=hit&&age>=0&&age<hit.duration;
+ let route=-1,rank=0;
+ for(let i=0;i<6;i++){const n=hero.buildPoints?.[i]||0;if(n>=2&&(n>rank||(n===rank&&hit?.route===i))){route=i;rank=n}}
+ const fusion=Boolean(hero.fusionMask||hero.secretFusion),epic=Boolean(hero.heroEpic);
+ if(!active&&route<0&&!fusion&&!epic)return null;
+ return {route:active&&hit.route>=0?hit.route:route,kind:active?hit.kind:'steady',color:active?crossingAuraColor(hit.route,hit.kind,hit.color):heroAuraColors[route]||'#e2b9ff',strength:active?Math.max(0,1-age/hit.duration):0,age:active?age:0,rank,fusion,epic};
+}
+// A shared screen-space pass before danger telegraphs, never a full-screen flash or additional GPU light.
+// One dominant aura + one fusion/epic accent; all paths have fixed upper bounds, no accumulating emitters.
+function drawHeroAura(ctx,P,hero,t,quality='medium',anchors=null){
+ const a=heroAuraState(hero,t);if(!a)return null;
+ const foot=anchors?.foot??P(hero.x,.045,0),head=anchors?.head??P(hero.x,.045,hero.heroRide?1.9:1.68),middle=anchors?.middle??P(hero.x,.045,.9);
+ if([foot,head,middle].some(p=>p.visible===false||!Number.isFinite(p.x+p.y+p.k)))return a;
+ const h=Math.max(12,Math.min(100,Math.abs(foot.y-head.y))),x=middle.x,y=middle.y,rx=Math.max(7,Math.min(36,h*.43)),ry=Math.max(10,h*.60),bad=a.kind==='bad',power=a.strength,low=quality==='low';
+ const stroke=()=>ctx.stroke();
+ ctx.save();ctx.strokeStyle=a.color;ctx.fillStyle=a.color;ctx.lineWidth=low?1.5:2;
+ if(power>0){
+  // Soft local rim with a clear centre, plus a contracting absorption trace.
+  ctx.globalAlpha=.24+.55*power;ctx.beginPath();
+  if(bad){for(let i=0;i<7;i++){const yy=y-ry+i*ry/3;const xx=x+(i%2?-.72:.72)*rx;i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy)}}
+  else ctx.ellipse(x,y,rx*(1+.18*power),ry*(1+.10*power),0,0,Math.PI*2);
+  stroke();
+  if(!bad){ctx.globalAlpha=.13+.28*power;ctx.beginPath();ctx.ellipse(foot.x,foot.y,rx*(1.1+a.age*.45),rx*.30,0,0,Math.PI*2);stroke()}
+  if(!bad&&anchors?.weapon){const w=anchors.weapon;if(w.visible!==false&&Number.isFinite(w.x+w.y)){ctx.globalAlpha=.50*power;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(w.x,w.y);stroke();ctx.globalAlpha=.9*power;ctx.beginPath();ctx.arc(w.x,w.y,Math.max(2,Math.min(6,rx*.18)),0,Math.PI*2);ctx.fill()}}
+ }
+ if(!bad&&(a.rank>=2||a.fusion||a.epic||power>0&&a.route>=0)){
+  ctx.globalAlpha=power>0?.65*power+.18:.32;ctx.lineWidth=low?1.3:1.8;
+  const n=low?2:4,theta=t*1.7;
+  for(let i=0;i<n;i++){
+   const angle=theta+i*Math.PI*2/n,px=x+Math.cos(angle)*rx,py=y+Math.sin(angle)*ry*.76,k=Math.max(2,Math.min(6,rx*.22));
+   ctx.beginPath();
+   switch(a.route){
+    case 0:ctx.moveTo(px-k,py+k);ctx.lineTo(px,py-k);ctx.lineTo(px+k,py+k);break; // flame
+    case 1:ctx.moveTo(px-k,py-k);ctx.lineTo(px+k,py);ctx.lineTo(px,py);ctx.lineTo(px+k,py+k);break; // lightning
+    case 2:ctx.moveTo(px,py-k);ctx.lineTo(px+k,py);ctx.lineTo(px,py+k);ctx.lineTo(px-k,py);ctx.closePath();break; // ice crystal
+    case 3:ctx.moveTo(px-k,py);ctx.lineTo(px,py+k);ctx.lineTo(px+k,py);break; // squad chevron
+    case 4:for(let j=0;j<6;j++){const q=j*Math.PI/3;j?ctx.lineTo(px+Math.cos(q)*k,py+Math.sin(q)*k):ctx.moveTo(px+Math.cos(q)*k,py+Math.sin(q)*k)}ctx.closePath();break; // shield
+    default:ctx.arc(px,py,k,angle,angle+Math.PI*1.25);break; // void
+   }stroke()
+  }
+  if(a.fusion||a.epic){ctx.globalAlpha=.32;ctx.strokeStyle='#fff0c0';ctx.beginPath();ctx.ellipse(foot.x,foot.y,rx*1.16,rx*.32,0,Math.PI*.12,Math.PI*.88);stroke()}
+ }
+ ctx.restore();return a;
+}
 function portalFlash(lane,z,t,color,purify,kind=purify?'purify':'legacy',title=''){
  if(portalFlashes.length>=24)portalFlashes.shift();
  const duration=kind==='rare'?1.15:kind==='normal'?.95:kind==='bad'?.8:.65;
@@ -263,7 +357,8 @@ function drawPortalFlashes(ctx,P,t,hero=null,quality='medium',worldEffects=false
   if(p.visible===false||target.visible===false||!Number.isFinite(p.x+p.y+p.k+target.x+target.y))continue;
   const rare=e.kind==='rare',bad=e.kind==='bad',color=bad?'#ff657c':e.color,r=Math.max(9,Math.min(65,54*p.k))*(.4+f*1.3);
   ctx.save();ctx.globalAlpha=(1-f)*(rare?1:.85);ctx.strokeStyle=color;ctx.lineWidth=Math.max(1.4,3.8*(1-f));
-  if(!worldEffects||e.kind!=='legacy')for(let j=0;j<(quality==='low'?1:2);j++){ctx.beginPath();ctx.ellipse(target.x,target.y+12*target.k,r*(1+j*.18),r*.46*(1+j*.18),0,0,Math.PI*2);ctx.stroke()}
+  const sameAura=hero&&!e.purify&&heroAuraRecords.get(hero)?.at===e.t;
+  if(!worldEffects||e.kind!=='legacy')for(let j=0;j<(quality==='low'||sameAura?1:2);j++){ctx.beginPath();ctx.ellipse(target.x,target.y+12*target.k,r*(1+j*.18),r*.46*(1+j*.18),0,0,Math.PI*2);ctx.stroke()}
   const n=quality==='low'?6:rare?16:10;
   if(hero&&!e.purify&&e.kind!=='legacy'&&f<.72){const lift=Math.max(12,Math.min(58,48*target.k)),half=Math.max(8,Math.min(34,25*target.k));ctx.globalAlpha=(1-f/.72)*.75;ctx.strokeStyle=color;ctx.lineWidth=2;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(target.x+side*half*(.5+f),target.y+lift*.45);ctx.lineTo(target.x+side*half*.42,target.y-lift*(.5+f));ctx.stroke()}ctx.globalAlpha=(1-f)*(rare?1:.85)}
   for(let j=0;j<n;j++){
@@ -357,7 +452,7 @@ function pushElementalProc(items,record){
 }
 
 // Compact fallback drawings match the actual chibi GLB silhouettes. No extra gameplay effects.
-const chibiPalette=[['#76d914','#26734b','#ffd329'],['#ff7416','#78224e','#ffe3a0'],['#ec541b','#722b78','#ffd65f'],['#7627ed','#353b9b','#48f9f0'],['#00cf79','#087e69','#d8ff56'],['#c51de6','#7522b3','#66ffcc'],['#ffc259','#7841b9','#ce81ff'],['#ff3437','#981d50','#ffda21'],['#f23b57','#702b87','#ffdd70'],['#087ee9','#3238a4','#69edff'],['#00b983','#167d8b','#ffdc2d'],['#ff9b21','#35435d','#ffe880'],['#7943e9','#43278a','#6affe6'],['#df5331','#753435','#ffb127'],['#00d7a3','#148678','#d3ff63']];
+const chibiPalette=[['#76d914','#26734b','#ffd329'],['#ff7416','#78224e','#ffe3a0'],['#ec541b','#722b78','#ffd65f'],['#7627ed','#353b9b','#48f9f0'],['#00cf79','#087e69','#d8ff56'],['#c51de6','#7522b3','#66ffcc'],['#ffc259','#7841b9','#ce81ff'],['#ff3437','#981d50','#ffda21'],['#f23b57','#702b87','#ffdd70'],['#087ee9','#3238a4','#69edff'],['#00b983','#167d8b','#ffdc2d'],['#ffab28','#35435d','#fff083'],['#9753f3','#43278a','#6affe6'],['#f26038','#753435','#ffbd38'],['#12e2b0','#148678','#e1ff79']];
 // Canvas uses the same species growth policy as enemyAppearance, with a separate screen-space width guard.
 function enemyVisualGrowth(e){
  if(e.nest||e.boss||e.giant||e.worldBoss||e.fixed)return 1;
@@ -863,4 +958,16 @@ function drawMonsterEpoch(ctx,P,a,quality='medium'){
   }
 
  }
+}
+
+// REBIRTH IV: identity silhouette drawn with the same normalized pose in Canvas fallback.
+function drawHeroIdentity2d(ctx,role,x,y,k,quality='medium',tier=0){
+ ctx.save();ctx.translate(x,y);ctx.scale(k,k);const low=quality==='low';
+ const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)},dot=(x,y,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()},line=(x1,y1,x2,y2,c,w)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
+ if(role===0){box(-10,-21,20,17,'#163547');box(-8,-19,16,11,'#38ecd1');box(-6,-17,12,3,'#9cfff1');dot(-13,-30,4,'#38ecd1');dot(13,-30,4,'#38ecd1');if(!low){box(-6,-10,3,3,'#9cfff1');box(3,-10,3,3,'#9cfff1')}}
+ else if(role===1){box(-15,-23,30,12,'#252734');line(-12,-22,-8,-7,'#f5bb50',2.5);line(12,-22,8,-7,'#f5bb50',2.5);box(-4,-17,8,6,'#f5bb50');if(!low)box(-6,-7,12,2,'#fff0b0')}
+ else if(role===2){line(-8,-19,-16,6,'#d8c3ff',5);line(8,-19,16,6,'#d8c3ff',5);line(-9,0,10,-26,'#95f6e6',4);dot(0,-42,4,'#95f6e6');if(!low){line(-15,4,-17,12,'#95f6e6',2);line(15,4,17,12,'#95f6e6',2)}}
+ else{box(-17,-25,10,12,'#37bfff');box(7,-25,10,12,'#37bfff');box(-10,-22,20,18,'#244d79');dot(0,-13,6,'#37bfff');box(-12,-16,5,16,'#ffb44c');box(7,-16,5,16,'#ffb44c');if(!low){dot(-9,0,2,'#37bfff');dot(9,0,2,'#37bfff')}}
+ if(tier===1||tier===2){const c=tier===2?'#fff1ae':['#9cfff1','#fff0b0','#95f6e6','#ffb44c'][role];line(-10,-23,-14,-9,c,2);line(10,-23,14,-9,c,2);dot(0,-15,tier===2?4:3,c);if(tier===2){line(-9,-5,0,-1,c,2);line(0,-1,9,-5,c,2)}}
+ ctx.restore()
 }

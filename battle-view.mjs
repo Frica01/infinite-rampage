@@ -63,11 +63,18 @@ export function createBattleView() {
     const portraitDistance = framing.portrait+Math.max(.5,2.8/Math.max(.45,aspect)-2)
     camera.position.set(follow, 9.2 + spread + shake + Math.max(-.026,Math.min(.026,heavyShake)) + portraitDistance * 0.65, 7.8 + spread + bossFraming + portraitDistance)
     target.set(follow, 0.5 + bossFraming * 0.6, -12.8 - bossFraming * 3)
+    const experiment=globalThis.rebirthCameraSpec?.(w,h)
+    if(experiment){
+      // Fixed, world-aligned framing keeps all projected lane boundaries stable.
+      camera.position.set(0,experiment.y,experiment.z)
+      target.set(0,experiment.y-experiment.sin,experiment.z-experiment.cos)
+    }
     camera.lookAt(target)
-    if(camera.aspect !== aspect){camera.aspect = aspect;camera.updateProjectionMatrix()}
+    const fov=experiment?.fov??49
+    if(camera.aspect !== aspect||camera.fov!==fov){camera.aspect = aspect;camera.fov=fov;camera.updateProjectionMatrix()}
     camera.updateMatrixWorld()
     clipMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-    return { dt, fresh, follow }
+    return { dt, fresh, follow:experiment?0:follow }
   }
 
   function project(lane, depth, heightAboveGround = 0) {

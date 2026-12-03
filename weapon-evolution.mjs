@@ -3,7 +3,7 @@ const palette=['#b9c6d4','#69baff','#bf8aff','#ffd36a','#ff729d']
 const box=new BoxGeometry(1,1,1), crystal=new OctahedronGeometry(.5,0)
 const metal=new MeshStandardMaterial({color:'#33495f',metalness:.55,roughness:.48})
 const gold=new MeshStandardMaterial({color:'#e5b768',metalness:.55,roughness:.40})
-const energy=palette.map(color=>new MeshStandardMaterial({color,emissive:color,emissiveIntensity:.32,metalness:.25,roughness:.35}))
+const energy=palette.map(color=>new MeshStandardMaterial({color,emissive:color,emissiveIntensity:.40,metalness:.25,roughness:.35}))
 const limits=[.42,.43,.48,.42,.57,.58,.65,.68,.66]
 export function mountedWeaponScale(index,size){
  const staff={2:.48,6:.65,7:.68}[index]
@@ -11,7 +11,8 @@ export function mountedWeaponScale(index,size){
  return Math.min(preferred, (limits[index]??.58)/Math.max(.001,size.x,size.y,size.z))
 }
 export function heroWeaponYaw(turn,vehicle=false){
- return Math.PI+(vehicle?-turn*.20:25*Math.PI/180-Math.max(-1,Math.min(1,turn))*.075)
+ // Original back-facing stance; only transient steering follows lateral velocity.
+ return Math.PI-Math.max(-1,Math.min(1,turn))*.20
 }
 export function weaponVisualTier(quality,level){
  return {quality:Number.isInteger(quality)?Math.max(0,Math.min(4,quality)):0,rank:Math.min(3,Math.floor(Math.max(0,Number.isFinite(level)?level:0)/3))}

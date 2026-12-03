@@ -4,10 +4,11 @@ import { laneWidth, roadsideCenter, worldLaneCount, worldLaneCenter } from './ba
 import { weatherProfiles, weatherCapacity, weatherBudget, sampleWeather } from './weather-visuals.mjs'
 
 const palettes = [
-  ['#b5cbd0', '#91b6d5', '#ffe3bc', '#515e69', '#748782', '#57778a', '#d4b484'],
-  ['#a49abf', '#676fae', '#ffd2e5', '#49495e', '#645b78', '#625b83', '#c3a6eb'],
-  ['#d4a78a', '#b98985', '#ffdeb0', '#57505a', '#957361', '#93675c', '#efa66f'],
-  ['#a6cabb', '#8fbbc4', '#fff0c8', '#465c62', '#789487', '#658c83', '#b0ddc8'],
+  // Cyan city / violet neon / coral lava / jade alien: keep road darker and less chromatic than props.
+  ['#a1d8e8', '#82c9f4', '#fff1d3', '#4b6574', '#6b969b', '#4c819f', '#ffd292'],
+  ['#b1a4df', '#9187e8', '#ffe0fa', '#4b486b', '#6b6291', '#6b59a4', '#df9fff'],
+  ['#edb6a1', '#eb9583', '#ffe5b8', '#64505a', '#aa7966', '#c17d63', '#ffb75b'],
+  ['#abe0cb', '#80cdd5', '#fff4c7', '#3f6569', '#76aa90', '#4e9d85', '#dcf9a5'],
 ]
 const repeat = 126
 // The visible road ends at the existing ordinary-wave spawn envelope (z <= 1.65).
@@ -19,7 +20,7 @@ const asphaltRepeat = roadLength*asphaltDensity
 export function roadSpan(){return {near:roadCenter+roadLength/2,far:roadCenter-roadLength/2,width:laneWidth*(worldLaneCount()+.19)}}
 const tile = new T.Object3D()
 const noise = n => { const v = Math.sin(n * 127.1 + 13.7) * 43758.5453; return v - Math.floor(v) }
-const dusk = ['#71879c', '#51476e', '#956b65', '#5b8289'].map(color => new T.Color(color))
+const dusk = ['#7494b3', '#63538d', '#ac7371', '#60978c'].map(color => new T.Color(color))
 const horizons = palettes.map(palette => new T.Color(palette[0]))
 const skies = palettes.map(palette => new T.Color(palette[1]))
 
@@ -44,12 +45,12 @@ export function battleAtmosphere(index, time, output = { fog: new T.Color(), sky
   output.profile = profile
   output.twilight = twilight
   output.fog.copy(horizons[profile]).lerp(dusk[profile], twilight * .52)
-  output.sky.copy(skies[profile]).lerp(dusk[profile], twilight * .55).multiplyScalar(.61 - twilight * .12)
+  output.sky.copy(skies[profile]).lerp(dusk[profile], twilight * .55).multiplyScalar(.72 - twilight * .12)
   return output
 }
 
 // Original roadside geometry: two shared batches per world, no new assets.
-const worldAccentColors=['#e2c18b','#bf8aff','#ff925c','#a5e9bb']
+const worldAccentColors=['#ffd28a','#d7a1ff','#ffb04f','#b1f67c']
 export function worldAccentLayout(index){
  const solid=[],glow=[];
  // Alternate distant and near groups; first half is a distributed low-quality subset.
@@ -340,9 +341,9 @@ export function createBattleWorld(scene, assets, roadDistance) {
     uniforms.time.value = travelTime
     scene.background.copy(lighting.fog)
     scene.fog.color.copy(lighting.fog)
-    sun.intensity = 1.90 - lighting.twilight * .32 - bossMix*.16
+    sun.intensity = 1.82 - lighting.twilight * .28 - bossMix*.14
     // Maintain enemy contrast at dusk; no full-screen lightning flash or extra light source.
-    fill.intensity = 2.48 - lighting.twilight * .12
+    fill.intensity = 2.18 - lighting.twilight * .10
     lighting.weatherCount=updateWeather(index,weather.time??travelTime,distance,quality,weather.active,weather.locked)
     lighting.weatherName=weatherProfiles[index].name
     sun.castShadow = quality === 'high'

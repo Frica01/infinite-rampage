@@ -5,6 +5,9 @@ import {createReadStream} from 'node:fs'
 import {mkdir,stat,writeFile} from 'node:fs/promises'
 import {resolve,sep,extname} from 'node:path'
 import {chromium} from 'playwright-core'
+import {rebirthColorEvidence} from './rebirth-color-browser.mjs'
+import {rebirthAuraEvidence} from './rebirth-aura-browser.mjs'
+import {rebirthHeroEvidence} from './rebirth-hero-browser.mjs'
 const root=resolve('dist'),out=resolve('tests/v251-webgl-evidence')
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary'}
 await mkdir(out,{recursive:true})
@@ -62,7 +65,7 @@ try{
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.nestTimer=s.lootTimer=999;s.timers.fill(999);s.enemies=[];s.t=2;s.lane=s.x=0;phase='pause';draw(0)});
   const weapons=[];for(let index=0;index<9;index++){
    const data=await page.evaluate(index=>{s.weapon=index;s.quality=4;s.weaponLevel=9;draw(0);return window.__battleRenderStats.heroEquipment},index);
-   assert(data&&data.index===index&&data.quality===4&&data.rank===3&&data.parts===12&&data.extent<=.681&&Math.abs(data.yaw-Math.PI-25*Math.PI/180)<.08,JSON.stringify(data));weapons.push(data);
+   assert(data&&data.index===index&&data.quality===4&&data.rank===3&&data.parts===12&&data.extent<=.681&&Math.abs(data.yaw-Math.PI)<.08,JSON.stringify(data));weapons.push(data);
    if(width===390)await page.screenshot({path:resolve(out,'weapon-'+index+'-mythic.png')});
   }
   for(let q=0;q<5;q++){
@@ -260,5 +263,8 @@ try{
   assert(restarts.every(x=>x.actors<=36&&x.pool<=48&&x.geometries<=restarts[0].geometries+8&&x.textures<=restarts[0].textures+8));
   assert.deepEqual(errors,[]);results.push({width,height,mode:'four-lane WebGL',...result,warning,arrival,player,raidFirst,raidFollow,critical,stress,restarts});await page.close();
  }
+ results.push(...await rebirthColorEvidence(browser,server.address().port,out,'three-webgl2'))
+ results.push(...await rebirthAuraEvidence(browser,server.address().port,out,'three-webgl2'))
+ results.push(...await rebirthHeroEvidence(browser,server.address().port,out,'three-webgl2'))
  console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release; software results do not certify hardware')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

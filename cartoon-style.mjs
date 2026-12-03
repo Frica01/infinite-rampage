@@ -134,13 +134,13 @@ export function heroShowcasePose(role,time,out={}){
 
 // V2.5.0 candy palette: remap chromatic vertex colours once at asset load.
 // Near-neutral eyes/teeth and dark outlines remain unchanged.
-export function boostEnemyVertexColors(attribute){
+export function boostEnemyVertexColors(attribute,amount=1){
  if(!attribute||attribute.itemSize<3)return 0;
  let changed=0;
  for(let i=0;i<attribute.count;i++){
   const r=attribute.getX(i),g=attribute.getY(i),b=attribute.getZ(i),hi=Math.max(r,g,b),lo=Math.min(r,g,b),chroma=hi-lo;
   if(!Number.isFinite(chroma)||chroma<.055||hi<.045)continue;
-  const strength=Math.min(1,(chroma-.055)/.18),peak=Math.min(1,hi+.16*(1-hi)*strength),factor=1+.60*strength;
+  const strength=Math.min(1,(chroma-.055)/.18)*Math.max(0,Math.min(1,amount)),peak=Math.min(1,hi+.20*(1-hi)*strength),factor=1+.72*strength;
   const channel=v=>Math.max(0,Math.min(1,peak-(hi-v)*factor));
   attribute.setXYZ(i,channel(r),channel(g),channel(b));changed++;
  }
