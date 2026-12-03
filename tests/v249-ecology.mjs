@@ -95,7 +95,7 @@ run('s.enemies=[];s.t=8;callManualSurge();for(const e of s.enemies)damage(e,1e12
 assert(run('s.airstrikeEnergy===100&&s.manualSurgeKills===20&&s.kills===26'))
 run('prepare();s.airstrikeEnergy=100;s.crit=.8;s.leech=.8;s.hp=s.maxHp*.5;globalThis.beforeHealth=s.hp;globalThis.targets=[];for(const [k,l] of [[0,-1],[4,0],[5,1],[2,2],[8,0],[0,1]]){enemy(k===8,k,l,.5);let e=s.enemies.at(-1);e.elite=false;e.shield=0;e.hp=e.max=1000;e.armorBroken=true;targets.push(e)}targets[5].elite=true;targets[4].hp=20;globalThis.beforeCoins=best.coins||0;globalThis.beforeXp=s.xp')
 assert(run('launchAirstrike()&&s.airstrikeEnergy===0&&s.airstrikeUses===1&&targets[0].dead&&targets[1].dead&&targets[2].hp===700&&targets[3].hp===850&&targets[4].hp===1&&targets[5].hp===850'))
-assert(run('s.kills===2&&s.xp===beforeXp+24&&(best.coins||0)===beforeCoins&&s.hp===beforeHealth&&s.enemies.length===6&&s.airstrikeFX.kills===2&&s.airstrikeFX.marks.length<=4&&!launchAirstrike()'))
+assert(run('s.kills===2&&s.xp===beforeXp+24&&(best.coins||0)===beforeCoins&&s.hp===beforeHealth&&s.enemies.length===6&&s.airstrikeFX.kills===2&&s.airstrikeFX.marks.length<=12&&!launchAirstrike()'))
 run('prepare();s.airstrikeEnergy=100;enemy(true,8,0,1.18,false,true);globalThis.guard=s.enemies[0];guard.hp=guard.max*.75;guard.siegeGuard={at:null,budget:0,duel:true};globalThis.guardHP=guard.hp')
 assert(run('launchAirstrike()&&guard.hp===guardHP&&guard.siegeGuard.blockedAt===s.t'))
 run('prepare();s.airstrikeEnergy=0;s.t=8;callManualSurge();for(const e of s.enemies)damage(e,1e12)');assert(run('!s.airstrikeEnergy&&s.kills===0&&s.manualSurgeKills===20'))
@@ -146,16 +146,17 @@ run('menu();equipFunCostume(0);start("endless")')
 assert(run('s.funCostume===0&&JSON.stringify([s.damage,s.rate,s.hp,s.maxHp,s.armor,s.weapon,s.team])===JSON.stringify(stats)'))
 console.log('PASS: six costume ownership, preview-only, repeat unlock, achievements, failed write rollback, no combat stats change')
 
-// 破界显形 II: deterministic bounded visual timing, separate from existing damage tests.
+// Target-only presentation, original damage assertions above remain.
 assert.equal(run('airstrikeDuration'),2.30)
-for(const age of [-1,0,.34,.56,.96,1.35,1.52,1.90,2.29,2.30,3]){
- const frames=JSON.parse(run('JSON.stringify(airstrikeFramePlan('+age+'))'));assert.equal(frames.length,age<0||age>=2.30?0:12);
- if(frames.length){assert.equal(new Set(frames.map(f=>f.i)).size,4);assert(frames.every(f=>f.sparks===8&&f.puffs===6));}
+run('prepare();s.airstrikeEnergy=100;enemy(false,0,2,.22);enemy(false,5,2,.63);enemy(false,2,2,.9);launchAirstrike()')
+assert(run('s.airstrikeFX.marks.length===3&&s.airstrikeFX.marks.every(m=>m.lane===2)&&s.airstrikeFX.marks.map(m=>m.z).join()==="0.22,0.63,0.9"'))
+for(const age of [-1,0,.34,.70,.96,1.35,1.52,1.90,2.29,2.30,3]){
+ const frames=JSON.parse(run('JSON.stringify(airstrikeFramePlan('+age+',false,false,s.airstrikeFX.marks))'));assert.equal(frames.length,age<0||age>=2.30?0:3);
+ assert(frames.every(f=>f.lane===2&&f.sparks===8));
 }
-assert(run('airstrikeFramePlan(.34).some(f=>f.fall)&&airstrikeFramePlan(.56).some(f=>f.fire)&&airstrikeFramePlan(1.90).some(f=>f.scar)'))
-assert(run('airstrikeFramePlan(1,true).length===4&&airstrikeFramePlan(1,true).every(f=>!f.fall&&!f.fire&&!f.smoke&&!f.scar)'))
-assert(run('airstrikeFramePlan(1,false,true).every(f=>f.sparks===4&&f.puffs===3)'))
-console.log('PASS: cinematic strike timing, bounded four-lane salvos, reduced motion and low-detail plan')
+assert(run('airstrikeFramePlan(.34,false,false,s.airstrikeFX.marks).some(f=>f.fall)&&airstrikeFramePlan(.70,false,false,s.airstrikeFX.marks).some(f=>f.fire)&&airstrikeFramePlan(1.90,false,false,s.airstrikeFX.marks).some(f=>f.scar)'))
+assert(run('airstrikeFramePlan(1,true,false,s.airstrikeFX.marks).every(f=>!f.fall&&!f.fire&&!f.scar)&&airstrikeFramePlan(1,false,true,s.airstrikeFX.marks).every(f=>f.sparks===4)&&airstrikeFramePlan(1).length===0'))
+console.log('PASS: target-only palm clusters, bounded reduced motion and low detail')
 
 // 破界显形 III: visual states only, natural mechanics retain previous assertions.
 run('globalThis.cueEnemy={kind:1,feedCast:{prey:{kind:3,lane:0,z:.65},left:.45,total:.9},lane:0,z:.8}')

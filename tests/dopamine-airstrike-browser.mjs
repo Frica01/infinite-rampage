@@ -30,11 +30,16 @@ export async function dopamineAirstrikeEvidence(browser,port,out,engine){
      const decode=async data=>{const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);return {w:c.width,h:c.height,p:g.getImageData(0,0,c.width,c.height).data}};
      const a=await decode(base),b=await decode(frame),p=await decode(previous),changed=[0,0,0,0],strong=[0,0,0,0],hot=[0,0,0,0];let temporal=0;
      for(let i=0;i<4;i++)for(let x=0;x<12;x++)for(let y=0;y<20;y++){const px=Math.floor(a.w*(i+(x+.5)/12)/4),py=Math.floor(a.h*(.25+.60*(y+.5)/20)),k=(py*a.w+px)*4;const d=Math.abs(a.p[k]-b.p[k])+Math.abs(a.p[k+1]-b.p[k+1])+Math.abs(a.p[k+2]-b.p[k+2]);if(d>30)changed[i]++;if(d>100)strong[i]++;if(d>100&&b.p[k]>180&&b.p[k+1]>65&&b.p[k]-b.p[k+2]>65)hot[i]++;if(Math.abs(p.p[k]-b.p[k])+Math.abs(p.p[k+1]-b.p[k+1])+Math.abs(p.p[k+2]-b.p[k+2])>60)temporal++}
-     return {coverage:changed.map(n=>n/240),strong,hot,temporal}
+     const marks=(s.airstrikeFX.visualMarks||[]).map(m=>{let changed=0,warm=0,total=0;for(let dx=-1;dx<=1;dx+=.12)for(let dy=-1.6;dy<=.65;dy+=.12){const x=Math.round(m.x+dx*m.r),y=Math.round(m.y+dy*m.r);if(x<0||x>=a.w||y<0||y>=a.h)continue;const k=(y*a.w+x)*4,d=Math.abs(a.p[k]-b.p[k])+Math.abs(a.p[k+1]-b.p[k+1])+Math.abs(a.p[k+2]-b.p[k+2]);total++;if(d>60)changed++;if(d>60&&b.p[k]>150&&b.p[k+1]>85&&b.p[k]-b.p[k+2]>35)warm++}return {...m,changed,warm,total}});return {coverage:changed.map(n=>n/240),strong,hot,temporal,marks}
     },{base:base.toString('base64'),frame:png.toString('base64'),previous:previousFrame.toString('base64')});samples.push({name,age,...evidence});previousFrame=png;
    }
-   const impact=samples.find(x=>x.name==='salvo');assert(impact.coverage.every(v=>v>=.035),'full-screen strike invisible '+JSON.stringify(samples));
-   if(!reduce){const lock=samples.find(x=>x.name==='lock').coverage.reduce((a,b)=>a+b,0);assert(impact.coverage.reduce((a,b)=>a+b,0)>lock,'salvo must differ from lock');const blasts=samples.filter(x=>['impact','salvo','last-salvo'].includes(x.name));assert([0,1,2,3].every(i=>blasts.some(f=>f.strong[i]>=3&&f.hot[i]>=2)),'localized explosion pixels missing '+JSON.stringify(blasts));assert(blasts.every(f=>f.temporal>=8),'salvos must change actual image');assert(samples.find(f=>f.name==='embers').temporal>=8,'residual effect must differ from shockwave');}
+   const impact=samples.find(x=>x.name==='salvo');assert(impact.marks.length===4,'four real fixture targets must be projected');
+   assert(impact.marks.every(m=>m.changed>=4&&m.warm>=2),'target-local golden palm pixels missing '+JSON.stringify(impact));
+   if(!reduce){assert(samples.filter(f=>['fall','impact','salvo','last-salvo'].includes(f.name)).some(f=>f.temporal>=8),'palm must visibly animate');assert(samples.find(f=>f.name==='embers').temporal>=4,'residual mark must change');}
+   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=9;s.airstrikeEnergy=100;enemy(false,2,2,.55);let e=s.enemies.at(-1);e.hp=e.max=1e8;e.armorBroken=true;launchAirstrike();phase='pause';draw(0)});
+   await paint(.85);const targetOnly=await page.evaluate(()=>({marks:s.airstrikeFX.marks,visible:s.airstrikeFX.visualMarks}));
+   assert(targetOnly.marks.length===1&&targetOnly.visible.length===1&&targetOnly.marks[0].lane===2&&targetOnly.marks[0].z===.55&&targetOnly.visible[0].lane===2,'single target must not paint other lanes');
+   await page.screenshot({path:resolve(out,'player-revolution-palm-single-'+tag+'.png')});
    let natural=[];
    if(width===390){
     await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=9;s.airstrikeEnergy=100;enemy(false,2,2,.80);s.enemies.at(-1).hp=s.enemies.at(-1).max=1e8;draw(0)});
@@ -43,7 +48,7 @@ export async function dopamineAirstrikeEvidence(browser,port,out,engine){
     assert(natural.length>=8&&natural.some(a=>a>.17&&a<.49)&&natural.some(a=>a>=.49&&a<.95)&&natural.some(a=>a>=.95&&a<1.46)&&natural.some(a=>a>=1.46&&a<2.30)&&natural.at(-1)>=2.35,'live strike sequence did not finish');
    }
    await page.evaluate(()=>{start('campaign');draw(0)});assert(await b.isVisible());assert(await b.isDisabled());assert.match(await b.getAttribute('aria-label'),/0%/);
-   assert.deepEqual(errors,[]);const report={mode:'破界显形 II cinematic airstrike',engine,width,height,reduce,duration,...result,samples,natural};await writeFile(resolve(out,'player-experience-airstrike-'+tag+'.json'),JSON.stringify(report,null,2));results.push(report)
+   assert.deepEqual(errors,[]);const report={mode:'PLAYER REVOLUTION IV target-only divine palm',engine,width,height,reduce,duration,...result,samples,targetOnly,natural};await writeFile(resolve(out,'player-experience-airstrike-'+tag+'.json'),JSON.stringify(report,null,2));results.push(report)
   }finally{await page.close()}
  }
  return results

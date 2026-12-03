@@ -32,10 +32,10 @@ export async function lobbyFeedbackEvidence(browser,port,out,engine){
     if(tab==='hero'){
      if(engine==='three-webgl2')await page.waitForFunction(()=>$('heroPreview').dataset.identityRole==='0'&&$('heroPreview').dataset.outfitTier==='1',null,{timeout:20000})
      assert.equal(await page.locator('#heroMasteryProgress').evaluate(e=>e.value),3)
-     assert(await page.locator('#heroOutfit option').nth(2).isDisabled())
+     assert(await page.locator('#heroOutfit option').nth(2).isDisabled());assert(await page.locator('#outfitEquipAction').isVisible())
      const before=await page.evaluate(()=>localStorage.getItem('rampage-v01'))
      await activate('#heroHallTab-evolution');await page.locator('#outfitPreview2').click()
-     const feedback=await page.locator('#outfitPreview2').evaluate(e=>{const a=e.getAnimations().find(a=>a.effect?.getTiming().duration===260);if(!a)return false;a.pause();a.currentTime=75;return true});assert(feedback,'missing click glow');
+     const feedback=await page.locator('#outfitPreview2').evaluate(e=>{const a=e.getAnimations().find(a=>a.effect?.getTiming().duration===260);if(!a)return false;a.pause();a.currentTime=75;return true});assert(feedback,'missing click glow');assert(await page.locator('#outfitEquipAction').isDisabled(),'locked preview may not be equipped');
      await captureDesktopWebGL(page,resolve(out,'dopamine-i-glow-'+width+'x'+height+'.png'),engine,width);
      await page.locator('#outfitPreview2').evaluate(e=>e.getAnimations().forEach(a=>a.cancel()));
      if(engine==='three-webgl2')await page.waitForFunction(()=>$('heroPreview').dataset.outfitTier==='2')
