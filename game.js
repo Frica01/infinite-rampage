@@ -1606,7 +1606,7 @@ function bossSiegeDamage(a,e,n,lane=null){
  if(base+extra<n)g.blockedAt=a.t;
  return base+extra;
 }
-const airstrikeChargePerKill=4,airstrikeDuration=1.55;
+const airstrikeChargePerKill=4,airstrikeDuration=2.30;
 function airstrikeClass(e){
  if(e.boss)return 'boss';
  if(e.nest||e.elite||e.giant||e.mutation||e.rareHunt||[2,9,13].includes(e.kind))return 'heavy';
@@ -1637,42 +1637,106 @@ function refreshAirstrikeHUD(a){
  if(b.airstrikeEnergy!==energy){b.airstrikeEnergy=energy;$('airstrikeFill').style.width=energy+'%';b.setAttribute?.('aria-label','天降神罚，能量 '+energy+'%'+(ready?'，'+label:''))}
 }
 $('airstrikeButton').onclick=()=>launchAirstrike();
-// Shared foreground in both engines, at most twelve impacts. Damage resolves only once at launch.
+// Shared deterministic foreground, no combat RNG, additional RAF, texture or gameplay entities.
+// Twelve staggered impacts; six/three smoke puffs and eight/four sparks per impact
+// in normal/low detail. Reduced motion uses four stationary lane markers.
+function airstrikeFramePlan(age,reduce=false,low=false){
+ const plan=[];
+ if(age<0||age>=airstrikeDuration)return plan;
+ for(let j=0;j<(reduce?1:3);j++)for(let i=0;i<4;i++){
+  const impact=.49+j*.36+i*.065,local=age-impact;
+  plan.push({i,j,local,impact,fall:!reduce&&local>=-.32&&local<0,fire:!reduce&&local>=0&&local<.48,smoke:!reduce&&local>=.15&&local<.85,scar:!reduce&&local>=0&&local<1.10,sparks:low?4:8,puffs:low?3:6});
+ }
+ return plan
+}
 function drawAirstrike(P){
- const f=s?.airstrikeFX;if(!f)return;const age=s.t-f.at;if(age<0||age>=airstrikeDuration)return;
- const reduce=Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),unit=Math.min(W,H);
- const fade=Math.max(0,Math.min(1,(airstrikeDuration-age)/.38));
- const stage=age<.22?'锁定战场':age<1.06?'天降神罚':'轰炸完成';
- ctx.save();ctx.globalCompositeOperation='source-over';
- ctx.globalAlpha=(reduce?.12:age<.22?.06:.15)*fade;ctx.fillStyle='#ff8c43';ctx.fillRect(0,0,W,H);
- for(let i=0;i<battleLanes.length;i++){
-  const lane=battleLanes[i],target=f.marks.find(m=>m.lane===lane);
-  for(let j=0;j<(reduce?1:3);j++){
-   const depth=reduce?Math.max(.22,Math.min(1.05,target?.z??.55)):j===1?Math.max(.22,Math.min(1.05,target?.z??.55)):j===0?.28:.88;
-   const p=P(lane,depth,.02),x=Number.isFinite(p.x)&&p.visible!==false?Math.max(unit*.055,Math.min(W-unit*.055,p.x)):W*(i+.5)/4,y=Number.isFinite(p.y)&&p.visible!==false?Math.max(H*.24,Math.min(H*.80,p.y)):H*(.68-j*.15);
-   const r=unit*(.10+j*.018),local=age-(.20+j*.19+i*.045);
-   if(reduce||local<0){
-    if(!reduce&&age>.85)continue;
-    ctx.globalAlpha=.68*fade;ctx.strokeStyle='#ffd58a';ctx.lineWidth=Math.max(2,unit*.006);ctx.beginPath();ctx.ellipse(x,y,r,r*.32,0,0,Math.PI*2);ctx.stroke();
-    if(reduce){ctx.globalAlpha=.18*fade;ctx.fillStyle='#ffae61';ctx.fill()}continue;
+ const f=s?.airstrikeFX;if(!f)return;const age=s.t-f.at;
+ if(age<0||age>=airstrikeDuration)return;
+ const reduce=Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),low=(globalThis.__battleRenderStats?.quality??graphics.preset)==='low',unit=Math.min(W,H),fade=Math.max(0,Math.min(1,(airstrikeDuration-age)/.32));
+ const plan=airstrikeFramePlan(age,reduce,low),stage=age<.26?'神罚降临':age<1.46?'天降神罚':'轰炸完成';
+ const ellipse=(x,y,rx,ry,color,alpha,stroke=0)=>{ctx.globalAlpha=Math.max(0,Math.min(1,alpha))*fade;ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);if(stroke){ctx.strokeStyle=color;ctx.lineWidth=stroke;ctx.stroke()}else{ctx.fillStyle=color;ctx.fill()}};
+ const line=(x,y,x2,y2,color,width,alpha)=>{ctx.globalAlpha=Math.max(0,Math.min(1,alpha))*fade;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke()};
+ const triangle=(x,y,r,angle,color,alpha)=>{ctx.globalAlpha=Math.max(0,Math.min(1,alpha))*fade;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x+Math.cos(angle)*r,y+Math.sin(angle)*r);ctx.lineTo(x+Math.cos(angle+2.5)*r*.55,y+Math.sin(angle+2.5)*r*.55);ctx.lineTo(x+Math.cos(angle-2.5)*r*.55,y+Math.sin(angle-2.5)*r*.55);ctx.closePath();ctx.fill()};
+ ctx.save();ctx.globalCompositeOperation='source-over';ctx.lineCap='round';
+ // Stable, non-flashing atmosphere. This subtle tint alone is not the visual test.
+ ctx.globalAlpha=.045*fade;ctx.fillStyle='#f06428';ctx.fillRect(0,0,W,H);
+ for(const m of plan){
+  const {i,j,local}=m,lane=battleLanes[i],target=f.marks.find(v=>v.lane===lane);
+  // Far, middle, near staggered shots in each physical lane. At the middle
+  // wave use a real victim's depth, but avoid the distant horizon cluster.
+  const depth=reduce?.30:j===0?.88:j===1?Math.max(.42,Math.min(.72,target?.z??.56)):.28;
+  const p=P(lane,depth,.02),x=Number.isFinite(p.x)&&p.visible!==false?Math.max(unit*.065,Math.min(W-unit*.065,p.x)):W*(i+.5)/4,y=Number.isFinite(p.y)&&p.visible!==false?Math.max(H*.24,Math.min(H*.79,p.y)):H*(.47+j*.10);
+  const r=unit*(.115+j*.014);
+  if(reduce){
+   // No moving particles, pulses or camera shake. One fixed impact emblem per lane.
+   ellipse(x,y,r*1.28,r*.64,'#d5522e',.65);ellipse(x,y,r*.79,r*.39,'#f7a644',.85);
+   ellipse(x,y,r*1.28,r*.64,'#ffe09b',.9,Math.max(3,unit*.008));continue;
+  }
+  if(local<0){
+   if(local<-.48)continue;
+   const q=Math.max(0,1+local/.48);
+   ellipse(x,y,r*1.05,r*.38,'#682b23',.52);
+   ellipse(x,y,r*1.05,r*.38,'#ffb157',.78,Math.max(2,unit*.005));
+   for(const side of [-1,1])line(x+side*r*.72,y-r*.28,x+side*r*.98,y-r*.06,'#fff0ad',2,.8);
+   if(m.fall){
+    const t=Math.max(0,1+local/.32),ease=t*t,dx=(i%2?1:-1)*r*.95;
+    const hx=x+dx*(1-ease),hy=y-H*.53*(1-ease),tail=Math.min(H*.20,r*3.2)*(1-.35*t);
+    line(hx+dx*.43,hy-tail,hx,hy,'#993a32',r*.48,.67);
+    line(hx+dx*.30,hy-tail*.85,hx,hy,'#ff7130',r*.27,.88);
+    line(hx+dx*.17,hy-tail*.62,hx,hy,'#ffdf8a',r*.115,.97);
+    ellipse(hx,hy,r*.22,r*.36,'#fff5bf',.98);
+    triangle(hx,hy+r*.18,r*.26,Math.PI/2,'#ffe099',1);
    }
-   if(local>.68)continue;
-   const q=local/.68,blast=Math.min(1,local/.10),expand=1+q*1.45,strength=(1-q)*fade;
-   if(local<.24){
-    const top=Math.max(0,y-H*.48*(1-local/.24));
-    ctx.globalAlpha=.55*strength;ctx.strokeStyle='#ff7744';ctx.lineWidth=Math.max(9,unit*.035);ctx.beginPath();ctx.moveTo(x-r*.34,top);ctx.lineTo(x,y);ctx.stroke();
-    ctx.globalAlpha=.90*strength;ctx.strokeStyle='#ffe5a0';ctx.lineWidth=Math.max(3,unit*.012);ctx.beginPath();ctx.moveTo(x-r*.34,top);ctx.lineTo(x,y);ctx.stroke();
+   continue;
+  }
+  // Draw scorch and fire in the foreground's world-projected plane.
+  if(m.scar){
+   const opacity=(1-local/1.10);
+   ellipse(x,y,r*1.02,r*.37,'#301d24',.75*opacity);
+   ellipse(x,y,r*.79,r*.24,'#a34429',.75*opacity,Math.max(2,unit*.004));
+   for(let k=0;k<3;k++){const angle=k*2.094+i*.37;line(x+Math.cos(angle)*r*.18,y+Math.sin(angle)*r*.08,x+Math.cos(angle+.23)*r*.76,y+Math.sin(angle+.23)*r*.25,'#ff9d4f',Math.max(1.5,r*.04),.64*opacity)}
+  }
+  if(m.smoke){
+   const t=(local-.15)/.70;
+   for(let k=0;k<m.puffs;k++){
+    const angle=k*2.399+i*.57+j*.81,dx=Math.cos(angle)*r*(.20+t*.73),dy=Math.sin(angle)*r*.17-r*(.2+t*1.35),size=r*(.26+t*.34);
+    ellipse(x+dx,y+dy,size,size*.81,k%2?'#695054':'#3a333b',.48*(1-t));
    }
-   ctx.globalAlpha=.42*strength;ctx.fillStyle='#ff7438';ctx.beginPath();ctx.ellipse(x,y,r*(.7+blast*.9),r*(.40+blast*.42),0,0,Math.PI*2);ctx.fill();
-   ctx.globalAlpha=.55*strength;ctx.fillStyle='#ffce70';ctx.beginPath();ctx.ellipse(x,y,r*.67,r*.44,0,0,Math.PI*2);ctx.fill();
-   ctx.globalAlpha=.83*strength;ctx.strokeStyle='#ffd98f';ctx.lineWidth=Math.max(2,unit*.007);ctx.beginPath();ctx.ellipse(x,y,r*expand,r*.40*expand,0,0,Math.PI*2);ctx.stroke();
-   ctx.globalAlpha=.48*strength;ctx.strokeStyle='#ff8751';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y,r*expand*.72,r*.27*expand,0,0,Math.PI*2);ctx.stroke();
+  }
+  if(m.fire){
+   const t=local/.48,expand=Math.min(1,local/.11),power=(1-t),rise=r*(.25+t*.90),size=r*(.39+expand*.64);
+   // Layered irregular fireball silhouette with a bright hot core, not a ground ring.
+   ellipse(x,y-r*.12,size*1.40,size*.71,'#b63c25',.85*power);
+   for(let k=0;k<(low?3:5);k++){
+    const ang=k*2.399+i*.71+j*.3,rad=r*(.22+expand*.40);
+    const ox=Math.cos(ang)*rad,oy=Math.sin(ang)*rad*.55-rise;
+    ellipse(x+ox,y+oy,size*.65,size*.76,k%2?'#ff9b35':'#ff5c25',.92*power);
+   }
+   ellipse(x,y-rise*.78,size*.62,size*.80,'#ffd05e',.97*power);
+   ellipse(x-r*.10,y-rise*.65,size*.31,size*.46,'#fff4c0',.95*power);
+   // Deterministic ballistic embers and chunks with gravity; no per-frame RNG.
+   for(let k=0;k<m.sparks;k++){
+    const angle=k*2.399+i*.67+j*.39,d=r*(.25+t*(1.45+(k%3)*.18));
+    const dx=Math.cos(angle)*d,dy=Math.sin(angle)*d*.48-r*(1.6*t-1.25*t*t);
+    const px=x+dx,py=y-rise*.42+dy;
+    line(px-Math.cos(angle)*r*.22,py-Math.sin(angle)*r*.14,px,py,k%3?'#ffb64d':'#ff6740',Math.max(2,r*.062),power*.95);
+    triangle(px,py,r*.105,angle+t*2,k%2?'#ffe7a1':'#e96135',power);
+   }
+  }
+  if(local>=0&&local<.70){
+   const t=local/.70,rr=r*(.58+t*1.65);
+   ellipse(x,y,rr,rr*.35,'#ffb54e',.91*(1-t),Math.max(2,unit*.007));
+   ellipse(x,y,rr*.72,rr*.25,'#fff0ae',.66*(1-t),Math.max(1.5,unit*.004));
   }
  }
- if(!reduce&&age>.78){const q=Math.min(1,(age-.78)/.70);ctx.globalAlpha=.68*(1-q)*fade;ctx.strokeStyle='#ffcf82';ctx.lineWidth=Math.max(3,unit*.01);ctx.beginPath();ctx.ellipse(W/2,H*.56,W*(.20+q*.56),H*(.055+q*.22),0,0,Math.PI*2);ctx.stroke()}
- const font=Math.max(17,Math.min(30,unit*.055)),ty=H*.37;
- ctx.globalAlpha=fade;ctx.textAlign='center';ctx.font='900 '+font+'px system-ui';ctx.strokeStyle='#381d20';ctx.lineWidth=5;ctx.strokeText(stage,W/2,ty);ctx.fillStyle='#fff0b5';ctx.fillText(stage,W/2,ty);
- ctx.font='bold '+Math.max(12,Math.min(18,unit*.035))+'px system-ui';ctx.lineWidth=3;ctx.strokeText('清除 '+f.kills+' 只',W/2,ty+font*.90);ctx.fillStyle='#ffd38b';ctx.fillText('清除 '+f.kills+' 只',W/2,ty+font*.90);ctx.restore()
+ // One broad pressure front after the middle salvo; road and warnings stay visible.
+ if(!reduce&&age>.98&&age<1.75){
+  const t=(age-.98)/.77;
+  ellipse(W/2,H*.56,W*(.18+t*.54),H*(.045+t*.21),'#ffba6b',.70*(1-t),Math.max(3,unit*.009));
+ }
+ const font=Math.max(18,Math.min(32,unit*.062)),ty=H*.38;
+ ctx.globalAlpha=fade;ctx.textAlign='center';ctx.font='900 '+font+'px system-ui';ctx.strokeStyle='#2b1c26';ctx.lineWidth=5;ctx.strokeText(stage,W/2,ty);ctx.fillStyle='#fff0b5';ctx.fillText(stage,W/2,ty);
+ ctx.font='bold '+Math.max(13,Math.min(20,unit*.038))+'px system-ui';ctx.lineWidth=4;const count='清除 '+f.kills+' 只';ctx.strokeText(count,W/2,ty+font*.94);ctx.fillStyle='#ffd38b';ctx.fillText(count,W/2,ty+font*.94);ctx.restore()
 }
 function damage(e,n,weapon=null,lane=null,airstrike=false,presentation=null){if(e.dead)return;const lightStrike=airstrike&&airstrikeClass(e)==='light';let critical=!airstrike&&Math.random()<Math.min(.8,s.crit);n*=critical?2:1;if(!airstrike&&e.kind===13&&e.exoticWeakUntil>s.t)n*=1.25;const parts=bossParts(e);if(!airstrike&&e.fixed&&e.z<=.520001){const core=parts?.armor.hp===0&&Number.isFinite(lane)&&Math.abs(lane-parts.coreLane)<.48;const bonus=Math.max(e.exposedUntil>s.t?1.35:1,e.hp<=e.max*.1?1.15:1,core?1.2:1);n*=bonus}let absorbed=0;if(lightStrike){e.shield=0;n=e.hp}else if(e.shield>0){const power=counterPower(weapon,'shield');absorbed=Math.min(e.shield,n*power);e.shield-=absorbed;n=Math.max(0,n-absorbed/power);if(absorbed>0)e.lastShieldHit=s.t;if(e.shield===0&&absorbed>0){e.shieldBreakAt=s.t;burst(e.lane,e.z,"#79dfff",15);sound('shieldBreak',e.lane,e.z);announce("护盾击破！")}}if(e.kind===2&&!e.boss&&!e.nest&&!e.armorBroken){e.armorDamage=(e.armorDamage||0)+n*counterPower(weapon,'armor');n*=.55;if(e.armorDamage>=e.max*.35){e.armorBroken=true;burst(e.lane,e.z,'#ffd36a',12);announce('巨兽破甲！')}}if(airstrike&&!lightStrike)n=Math.min(n,Math.max(0,e.hp-Math.min(1,e.hp)));n=bossSiegeDamage(s,e,n,lane);bossPartHit(e,parts,lane,n);e.hp-=n;e.hit=.13;if(n>0){if(e.feedCast)cancelPredatorFeed(s,e);e.lastBodyHit=s.t;e.hitStrength=Math.min(1,n/Math.max(1,e.max)*5+.22);recordCombatImpact(s,e,weapon,false,presentation)}if(n>0&&e.hp>0&&Number.isInteger(weapon)&&weapon>=0&&weapon<9)sound(['hitLead','hitBow','hitMagic','hitLead','hitHeavy','hitLead','hitFrost','hitThunder','hitLaser'][weapon],e.lane,e.z);if(s.frost)e.slow=Math.max(e.slow||0,1.2);if((e.z<.85||e.boss)&&(n>0||absorbed>0))recordDamageFloat(s,e,n>0?n:absorbed,n<=0&&absorbed>0,critical);if(e.hp<=0){sound(deathSound(e),e.lane,e.z);e.dead=true;recordCombatDeath(s,e);e.rangedCast=null;e.melee=null;if(s.defeated.length<48){e.deathTime=s.t;s.defeated.push(e)}if(e.bonusWave){s.manualSurgeKills=(s.manualSurgeKills||0)+1;burst(e.lane,e.z,deathProfile(e).color,9);return}s.kills++;if(!airstrike)chargeAirstrike(s,e);collectVariant(s,e);fieldEventKill(s,e);recordGrowthBest(s);catalogObserve(s,e,true);mysteryKill(s,e);recordCombo(s);s.xp+=e.boss?70:12;if(e.kind===11&&!e.boss)earnCoins(s,3);if(e.kind===14&&!e.boss){s.sporeClouds??=[];if(s.sporeClouds.length<4)s.sporeClouds.push({lane:e.lane,z:e.z,born:s.t,until:s.t+1.8,spent:false})}if(e.nest){earnCoins(s,25);announce("巢穴摧毁 +25金币")}if(e.boss)earnCoins(s,50);if(e.hiddenBoss){s.hiddenDefeated=true;earnCoins(s,100);}if(!airstrike)s.hp=Math.min(s.maxHp,s.hp+s.maxHp*s.leech);burst(e.lane,e.z,deathProfile(e).color,e.boss?25:9);if(!airstrike&&!e.boss&&e.kind===4&&!e.small&&e.z>.12){for(let j of [-1,1])enemy(false,4,laneClamp(e.lane+j),e.z+.025,true)}if(!e.boss&&e.kind===7){if(effects.length<70)effects.push({a:e.lane,z:e.z,life:.25,ring:true})}if(e.boss){if(e.fixed){completeCleanBoss(s);bossBanner(s,(e.themeName||'首领')+' 击破','火力全开 · 奖励到账');burst(e.lane,e.z,e.themeColor||'#ffd269',32)}announce('首领击破！');if(e.worldBoss&&s.mode==='endless'){if(e.raid)s.raidVictories=(s.raidVictories||0)+1;s.world=(s.world+1)%worlds.length;earnCoins(s,150);announce('世界首领击破 · 进入新世界')} if(e.fixed&&s.mode==='campaign'&&e.bornWave>=campaignFinalWave&&!s.enemies.some(o=>o.fixed&&!o.dead)){if(!startHiddenBoss(s))finish(true)}}}}
 // Stable compaction preserves target ordering without allocating replacement arrays each tick.

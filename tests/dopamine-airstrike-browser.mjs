@@ -22,28 +22,28 @@ export async function dopamineAirstrikeEvidence(browser,port,out,engine){
    assert.equal(result.engine,engine);assert.equal(result.kills,2);assert.equal(result.energy,0);assert.equal(result.uses,1);assert.deepEqual(result.survivors,[{kind:5,hp:700},{kind:2,hp:850}]);
    // Same frozen battle, advance only presentation time; compare actual composed PNGs.
    const paint=async age=>{await page.evaluate(async age=>{s.airstrikeFX.at=s.t-age;for(let i=0;i<3;i++){await new Promise(r=>requestAnimationFrame(r));draw(0)}},age);assert.equal(await page.evaluate(()=>window.__battleRenderStats.engine),engine)};
-   await paint(1.65);const base=await page.screenshot({path:resolve(out,'dopamine-airstrike-after-'+tag+'.png')});
-   const samples=[];
-   for(const [name,age] of [['lock',.12],['impact',.48],['salvo',.76],['shockwave',1.10],['fade',1.37]]){
+   const duration=await page.evaluate(()=>airstrikeDuration);assert.equal(duration,2.30);await paint(duration+.10);const base=await page.screenshot({path:resolve(out,'dopamine-airstrike-after-'+tag+'.png')});
+   const samples=[];let previousFrame=base;
+   for(const [name,age] of [['lock',.12],['fall',.34],['impact',.56],['salvo',.96],['last-salvo',1.35],['shockwave',1.52],['embers',1.90],['fade',2.12]]){
     await paint(age);const png=await page.screenshot({path:resolve(out,'dopamine-airstrike-'+name+'-'+tag+'.png')});
-    const coverage=await page.evaluate(async({base,frame})=>{
+    const evidence=await page.evaluate(async({base,frame,previous})=>{
      const decode=async data=>{const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);return {w:c.width,h:c.height,p:g.getImageData(0,0,c.width,c.height).data}};
-     const a=await decode(base),b=await decode(frame),changed=[0,0,0,0];
-     for(let i=0;i<4;i++)for(let x=0;x<12;x++)for(let y=0;y<20;y++){const px=Math.floor(a.w*(i+(x+.5)/12)/4),py=Math.floor(a.h*(.25+.60*(y+.5)/20)),k=(py*a.w+px)*4;if(Math.abs(a.p[k]-b.p[k])+Math.abs(a.p[k+1]-b.p[k+1])+Math.abs(a.p[k+2]-b.p[k+2])>30)changed[i]++}
-     return changed.map(n=>n/240)
-    },{base:base.toString('base64'),frame:png.toString('base64')});samples.push({name,age,coverage});
+     const a=await decode(base),b=await decode(frame),p=await decode(previous),changed=[0,0,0,0],strong=[0,0,0,0],hot=[0,0,0,0];let temporal=0;
+     for(let i=0;i<4;i++)for(let x=0;x<12;x++)for(let y=0;y<20;y++){const px=Math.floor(a.w*(i+(x+.5)/12)/4),py=Math.floor(a.h*(.25+.60*(y+.5)/20)),k=(py*a.w+px)*4;const d=Math.abs(a.p[k]-b.p[k])+Math.abs(a.p[k+1]-b.p[k+1])+Math.abs(a.p[k+2]-b.p[k+2]);if(d>30)changed[i]++;if(d>100)strong[i]++;if(d>100&&b.p[k]>180&&b.p[k+1]>65&&b.p[k]-b.p[k+2]>65)hot[i]++;if(Math.abs(p.p[k]-b.p[k])+Math.abs(p.p[k+1]-b.p[k+1])+Math.abs(p.p[k+2]-b.p[k+2])>60)temporal++}
+     return {coverage:changed.map(n=>n/240),strong,hot,temporal}
+    },{base:base.toString('base64'),frame:png.toString('base64'),previous:previousFrame.toString('base64')});samples.push({name,age,...evidence});previousFrame=png;
    }
    const impact=samples.find(x=>x.name==='salvo');assert(impact.coverage.every(v=>v>=.035),'full-screen strike invisible '+JSON.stringify(samples));
-   if(!reduce){const lock=samples.find(x=>x.name==='lock').coverage.reduce((a,b)=>a+b,0);assert(impact.coverage.reduce((a,b)=>a+b,0)>lock,'salvo must differ from lock')}
+   if(!reduce){const lock=samples.find(x=>x.name==='lock').coverage.reduce((a,b)=>a+b,0);assert(impact.coverage.reduce((a,b)=>a+b,0)>lock,'salvo must differ from lock');const blasts=samples.filter(x=>['impact','salvo','last-salvo'].includes(x.name));assert([0,1,2,3].every(i=>blasts.some(f=>f.strong[i]>=3&&f.hot[i]>=2)),'localized explosion pixels missing '+JSON.stringify(blasts));assert(blasts.every(f=>f.temporal>=8),'salvos must change actual image');assert(samples.find(f=>f.name==='embers').temporal>=8,'residual effect must differ from shockwave');}
    let natural=[];
    if(width===390){
     await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=9;s.airstrikeEnergy=100;enemy(false,2,2,.80);s.enemies.at(-1).hp=s.enemies.at(-1).max=1e8;draw(0)});
     await b.tap();
-    natural=await page.evaluate(async()=>{const ages=[];const start=performance.now();let last=-1;while(performance.now()-start<20000){await new Promise(r=>requestAnimationFrame(r));const age=s.t-s.airstrikeFX.at;if(age>last){ages.push(age);last=age}if(age>=1.60)break}phase='pause';draw(0);return ages});
-    assert(natural.length>=8&&natural.some(a=>a>.22&&a<1.06)&&natural.some(a=>a>=1.06&&a<1.55)&&natural.at(-1)>=1.60,'live strike sequence did not finish');
+    natural=await page.evaluate(async()=>{const ages=[];const start=performance.now();let last=-1;while(performance.now()-start<20000){await new Promise(r=>requestAnimationFrame(r));const age=s.t-s.airstrikeFX.at;if(age>last){ages.push(age);last=age}if(age>=2.35)break}phase='pause';draw(0);return ages});
+    assert(natural.length>=8&&natural.some(a=>a>.17&&a<.49)&&natural.some(a=>a>=.49&&a<.95)&&natural.some(a=>a>=.95&&a<1.46)&&natural.some(a=>a>=1.46&&a<2.30)&&natural.at(-1)>=2.35,'live strike sequence did not finish');
    }
    await page.evaluate(()=>{start('campaign');draw(0)});assert(await b.isVisible());assert(await b.isDisabled());assert.match(await b.getAttribute('aria-label'),/0%/);
-   assert.deepEqual(errors,[]);const report={mode:'PLAYER EXPERIENCE I full-screen continuous strike',engine,width,height,reduce,...result,samples,natural};await writeFile(resolve(out,'player-experience-airstrike-'+tag+'.json'),JSON.stringify(report,null,2));results.push(report)
+   assert.deepEqual(errors,[]);const report={mode:'破界显形 II cinematic airstrike',engine,width,height,reduce,duration,...result,samples,natural};await writeFile(resolve(out,'player-experience-airstrike-'+tag+'.json'),JSON.stringify(report,null,2));results.push(report)
   }finally{await page.close()}
  }
  return results

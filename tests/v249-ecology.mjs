@@ -145,3 +145,14 @@ assert(run('cos===6&&!equipFunCostume(0)'))
 run('menu();equipFunCostume(0);start("endless")')
 assert(run('s.funCostume===0&&JSON.stringify([s.damage,s.rate,s.hp,s.maxHp,s.armor,s.weapon,s.team])===JSON.stringify(stats)'))
 console.log('PASS: six costume ownership, preview-only, repeat unlock, achievements, failed write rollback, no combat stats change')
+
+// 破界显形 II: deterministic bounded visual timing, separate from existing damage tests.
+assert.equal(run('airstrikeDuration'),2.30)
+for(const age of [-1,0,.34,.56,.96,1.35,1.52,1.90,2.29,2.30,3]){
+ const frames=JSON.parse(run('JSON.stringify(airstrikeFramePlan('+age+'))'));assert.equal(frames.length,age<0||age>=2.30?0:12);
+ if(frames.length){assert.equal(new Set(frames.map(f=>f.i)).size,4);assert(frames.every(f=>f.sparks===8&&f.puffs===6));}
+}
+assert(run('airstrikeFramePlan(.34).some(f=>f.fall)&&airstrikeFramePlan(.56).some(f=>f.fire)&&airstrikeFramePlan(1.90).some(f=>f.scar)'))
+assert(run('airstrikeFramePlan(1,true).length===4&&airstrikeFramePlan(1,true).every(f=>!f.fall&&!f.fire&&!f.smoke&&!f.scar)'))
+assert(run('airstrikeFramePlan(1,false,true).every(f=>f.sparks===4&&f.puffs===3)'))
+console.log('PASS: cinematic strike timing, bounded four-lane salvos, reduced motion and low-detail plan')
