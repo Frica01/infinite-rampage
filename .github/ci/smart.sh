@@ -19,6 +19,14 @@ case "${1:-}" in
     node tests/v242-combat-audio.cjs
     node tests/beta3-music.cjs
     npm run build
+    fonts
+    node tests/scoped-feedback-browser.mjs audio
+    ;;
+  effects)
+    build_deps
+    npm run build
+    fonts
+    node tests/scoped-feedback-browser.mjs effects
     ;;
   render)
     build_deps
