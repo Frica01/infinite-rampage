@@ -3,7 +3,7 @@ const palette=['#b9c6d4','#69baff','#bf8aff','#ffd36a','#ff729d']
 const box=new BoxGeometry(1,1,1), crystal=new OctahedronGeometry(.5,0)
 const metal=new MeshStandardMaterial({color:'#33495f',metalness:.55,roughness:.48})
 const gold=new MeshStandardMaterial({color:'#e5b768',metalness:.55,roughness:.40})
-const energy=palette.map(color=>new MeshStandardMaterial({color,emissive:color,emissiveIntensity:.32,metalness:.25,roughness:.35}))
+const energy=palette.map(color=>new MeshStandardMaterial({color,emissive:color,emissiveIntensity:.40,metalness:.25,roughness:.35}))
 const limits=[.42,.43,.48,.42,.57,.58,.65,.68,.66]
 export function mountedWeaponScale(index,size){
  const staff={2:.48,6:.65,7:.68}[index]

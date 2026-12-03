@@ -26,7 +26,7 @@ function pump() {
         if (node.isMesh) {
           node.castShadow = node.receiveShadow = true
           if (node.isSkinnedMesh) node.frustumCulled = false
-          if(enemyModels.includes(key)&&node.geometry&&!candyGeometries.has(node.geometry)){boostEnemyVertexColors(node.geometry.attributes.color);candyGeometries.add(node.geometry)}
+          if(cartoonActor&&node.geometry&&!candyGeometries.has(node.geometry)){boostEnemyVertexColors(node.geometry.attributes.color,heroModels.includes(key)?.65:enemyModels.includes(key)?1:.35);candyGeometries.add(node.geometry)}
           if (cartoonActor) for (const material of Array.isArray(node.material)?node.material:[node.material]) softenActorMaterial(material)
         }
       })
@@ -378,9 +378,9 @@ function weaponQualityMaterial(material,quality,epic=-1){
  let variants=qualityMaterials.get(base);if(!variants)qualityMaterials.set(base,variants=[]);
  if(!variants[index]){
   const m=base.clone(),tint=new Color(qualityPalette[quality]);
-  if(quality)m.color.lerp(tint,.36+.06*quality);
+  if(quality)m.color.lerp(tint,.42+.065*quality);
   if(epic>=0){tint.copy(new Color(['#25f1bd','#ffad40','#b67aff','#30caff'][epic]));m.color.lerp(tint,.36);}
-  if(m.emissive){m.emissive.copy(tint);m.emissiveIntensity=.035+quality*.045+(epic>=0?.12:0)}
+  if(m.emissive){m.emissive.copy(tint);m.emissiveIntensity=.035+quality*.055+(epic>=0?.12:0)}
   variants[index]=m;qualityOriginals.set(m,base);
  }
  return variants[index];

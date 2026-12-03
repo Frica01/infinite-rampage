@@ -13,7 +13,9 @@ import { createBattleEffects } from './battle-effects.mjs'
 import { farLodEligible, adaptiveQuality, nextRenderPressure, createGpuTimer } from './gpu-performance.mjs'
 
 const squadTints = ['#ffffff', '#c8ead3', '#d2c5f6', '#e9c696', '#bfcdac', '#edc1cb', '#b3ecd5', '#afd6f3']
-const skinTints = [null, '#f4adef', '#ffdc9e', '#89dfff', '#c5a4ff', '#83e6c6', '#d69be9']
+const skinTints = [null, '#ff9ae9', '#ffe299', '#8de9ff', '#c8a4ff', '#80f0c7', '#f2a0c9']
+// Restrained identity tint for original costumes, preserving dark trim and actual model textures.
+const heroIdentityTints=['#b2fff1','#fff1c3','#eadbff','#b9e6ff']
 const unitModels = [null, supportHumanModels[0], supportHumanModels[2], supportHumanModels[3], 'Vehicle_Pickup_Armored', 'Mech_FinnTheFrog', supportHumanModels[2], supportHumanModels[1]]
 const blockedContext = { alpha: false, antialias: false, powerPreference: 'high-performance', stencil: false }
 
@@ -23,7 +25,7 @@ export function createBattleRenderer(canvas, adapters) {
   const gl = new T.WebGLRenderer({ canvas, context, ...blockedContext })
   let gpuTimer=createGpuTimer(context), bufferResizes=0, renderEnemyCount=0
   gl.toneMapping = T.ACESFilmicToneMapping
-  gl.toneMappingExposure = 1.16
+  gl.toneMappingExposure = 1.08
   gl.shadowMap.type = T.PCFShadowMap
   gl.info.autoReset = false
   const scene = new T.Scene()
@@ -319,7 +321,7 @@ export function createBattleRenderer(canvas, adapters) {
       actor.pose.position.y=T.MathUtils.damp(actor.pose.position.y,pose.bob*Math.abs(Math.sin(actor.squadPhase*Math.PI*2))+(pose.idleLift??0)+travelLift,16,timing.dt)
       actor.pose.scale.y=T.MathUtils.damp(actor.pose.scale.y,pose.idleScale??1,12,timing.dt)
       actor.root.scale.setScalar((isHero ? 1.68 : tank ? (evolved ? 1.60 : 1.25) : type === 5 ? (evolved ? 2.65 : 1.98) : 1.46) * (vehicle && isHero ? 1.12 : 1))
-      actor.color((isHero&&state.heroEpic?['#25f1bd','#ffad40','#b67aff','#30caff'][state.role]:isHero&&skinTints[state.skin]) || (evolved ? '#ffdc93' : squadTints[type]), isHero ? state.heroEpic?.23:.10 : 0)
+      actor.color((isHero&&state.heroEpic?['#25f1bd','#ffad40','#b67aff','#30caff'][state.role]:isHero&&(skinTints[state.skin]??heroIdentityTints[state.role])) || (evolved ? '#ffdc93' : squadTints[type]), isHero ? state.heroEpic?.23:.07 : 0)
       // 每个兵种独立使用实际装备；不能被其他单位的旧弹道改变。
       if (!vehicle && (!actor.start || actor.weaponIndex == null) && actor.weaponIndex !== equipped) setWeapon(actor, equipped, 0, true)
       if (actor.start || timing.dt > 0) {

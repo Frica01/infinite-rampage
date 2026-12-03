@@ -1416,7 +1416,7 @@ if(s.heroRide){
  rect(p.x-11*k,p.y-38*k,22*k,7*k,'#263d48');
  for(const side of [-1,1])rect(p.x+side*14*k-2*k,p.y-5*k,4*k,3*k,'#ba674e');
 }else{
- circle(p.x,p.y,22*k,'#0007');ctx.save();ctx.translate(p.x,p.y);ctx.rotate(pose.roll*.8+pose.idleRoll);ctx.translate(-p.x,-p.y);const y=p.y+bob+pose.recoil*2*k-pose.cast*k,coat=s.heroEpic?heroEpics[s.role].color:s.skin?c:['#325665','#26313e','#e0e8ef','#527d9d'][s.role];rect(p.x-12*k,y-22*k,24*k,23*k,coat);const stride=Math.sin(roadTime*6*pose.rate)*pose.bob*180;rect(p.x-10*k,p.y-4*k+stride,7*k,16*k,'#233952');rect(p.x+3*k,p.y-4*k-stride,7*k,16*k,'#233952');circle(p.x,y-29*k,12*k,s.role===3?'#476981':'#d6b695');rect(p.x-12*k,y-37*k,24*k,8*k,'#172c41');
+ circle(p.x,p.y,22*k,'#0007');ctx.save();ctx.translate(p.x,p.y);ctx.rotate(pose.roll*.8+pose.idleRoll);ctx.translate(-p.x,-p.y);const y=p.y+bob+pose.recoil*2*k-pose.cast*k,coat=s.heroEpic?heroEpics[s.role].color:s.skin?c:['#267b89','#30354e','#e8e2ff','#438abf'][s.role];rect(p.x-12*k,y-22*k,24*k,23*k,coat);const stride=Math.sin(roadTime*6*pose.rate)*pose.bob*180;rect(p.x-10*k,p.y-4*k+stride,7*k,16*k,'#233952');rect(p.x+3*k,p.y-4*k-stride,7*k,16*k,'#233952');circle(p.x,y-29*k,12*k,s.role===3?'#476981':'#d6b695');rect(p.x-12*k,y-37*k,24*k,8*k,'#172c41');
  if(s.role===0){rect(p.x-11*k,y-18*k,22*k,13*k,'#172e3b');for(let j=0;j<4;j++)rect(p.x+(-8+j*5)*k,y-15*k,3*k,3*k,'#6ce3cb');for(const side of [-1,1])circle(p.x+side*11*k,y-29*k,3*k,'#6ce3cb')}
  else if(s.role===1){rect(p.x-k,y-20*k,2*k,18*k,'#465465');rect(p.x-10*k,y-31*k,20*k,4*k,'#152333')}
  else if(s.role===2){poly([{x:p.x-10*k,y:y-18*k},{x:p.x+10*k,y:y-18*k},{x:p.x+17*k,y:y+5*k},{x:p.x-17*k,y:y+5*k}],coat);rect(p.x-13*k,y-9*k,26*k,4*k,'#527da0');circle(p.x,y-41*k,5*k,'#263f60')}

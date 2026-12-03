@@ -43,15 +43,16 @@ const rows=[{z:.48,ids:[0,1,3],reveal:0},{z:.2,ids:[0,1,3],reveal:1}];
 fx.update({...state,gates:rows},8,'medium',light);
 assert.equal(gateEnergy.count,6);assert.equal(gateEnergy.matrices[0].scale[1],2.13); // full geometry even at initial reveal
 assert.equal(gateEnergy.matrices[3].scale[1],2.13);assert.deepEqual(gateEnergy.matrices[0].scale,gateEnergy.matrices[3].scale);assert(!('appear' in gateEnergy.material.uniforms));
-assert.equal(gateRipples.count,9);
-const rims=batches.find(b=>b.name==='gate-rims');assert.equal(rims.count,18);assert(rims.matrices[12].scale[0]>rims.matrices[9].scale[0]);
-console.log('PASS: independent per-instance gate reveal, geometry rise, ripple count (mock only)');
+assert.equal(gateRipples.count,0);
+const rims=batches.find(b=>b.name==='gate-rims');assert.equal(rims.count,24);
+for(let i=0;i<6;i++){const body=gateEnergy.matrices[i],base=rims.matrices[i*4+3];assert.equal(base.position[0],body.position[0]);assert.equal(base.position[2],body.position[2]);assert.equal(base.scale[0],body.scale[0]);assert.equal(base.scale[2],.384);}
+console.log('PASS: full geometry at every reveal, aligned rectangular emitters, no idle floor rings (mock only)');
 const flashList=Array.from({length:24},(_,i)=>({lane:i%3-1,z:.06,t:10,color:'#66ddaa',purify:i%2===0}));
 const extraBatches=[];const fx6=c.createBattleEffects({add:x=>extraBatches.push(x)},{projectileDetail:c.projectileDetail,weaponVisualProfile:c.weaponVisualProfile,bulletColor:()=> '#afffff',portalFlashes:()=>flashList,gateColor:()=> '#fff'});
 const ripples=extraBatches.find(b=>b.name==='gate-ripples');
 fx6.update({...state,gates:[rows[0]]},10.1,'medium',light);
-assert.equal(ripples.count,54);assert.equal(extraBatches.find(b=>b.name==='gate-shards').count,288);assert.equal(extraBatches.find(b=>b.name==='hostile-cores').count,150);assert.equal(ripples.instanceMatrix.ranges[0][1],54*16);
-fx6.update({...state,gates:[rows[0]]},10.1,'low',light);assert.equal(ripples.count,30);assert.equal(extraBatches.find(b=>b.name==='gate-shards').count,120);
+assert.equal(ripples.count,48);assert.equal(extraBatches.find(b=>b.name==='gate-shards').count,288);assert.equal(extraBatches.find(b=>b.name==='hostile-cores').count,150);assert.equal(ripples.instanceMatrix.ranges[0][1],48*16);
+fx6.update({...state,gates:[rows[0]]},10.1,'low',light);assert.equal(ripples.count,24);assert.equal(extraBatches.find(b=>b.name==='gate-shards').count,120);
 fx6.update({...state,gates:[]},10.66,'medium',light);assert.equal(ripples.count,0);assert.equal(extraBatches.find(b=>b.name==='gate-shards').count,0);
 console.log('PASS: 24 gate flashes + active gate row survive 350 player/150 hostile projectiles, low-quality budget and expiry (mock only)');
 // Beta 7: contact shadows reuse one batch, follow rendered squad transforms, retain attack FX.

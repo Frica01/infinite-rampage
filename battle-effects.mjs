@@ -53,7 +53,7 @@ export function createBattleEffects(scene, adapters) {
         float scan=exp(-distanceToScan*distanceToScan);
         float fade=smoothstep(0.,.12,p.y);
         float alpha=.39+flow*.12+ribbon*.13+scan*.24+border*.22;
-        vec3 light=mix(hue*(1.18+flow*.22+scan*.45),vec3(1.),clamp(border*.62+scan*.21+ribbon*.10,0.,.8));
+        vec3 light=mix(hue*(1.15+flow*.18+scan*.34),vec3(1.),clamp(border*.54+scan*.14+ribbon*.08,0.,.72));
         gl_FragColor=vec4(clamp(light,0.,1.),clamp(alpha*mix(.86,1.,fade)*reveal,0.,.94));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -153,7 +153,7 @@ export function createBattleEffects(scene, adapters) {
     const y = .80
     if (!decoration) {
     stamp(bolts, bullet.lane, bullet.z - shotLength / depthScale * .42, y, shotSize * 1.18, shotLength, shotSize * 1.18,
-      color, -Math.PI / 2, 0, bullet.overcharge?1.7:profile.intensity)
+      color, -Math.PI / 2, 0, bullet.overcharge?1.7:Math.min(1.7,profile.intensity*1.08))
     stamp(sparks, bullet.lane, bullet.z, y, size, size * 1.15, size, profile.core)
     return
     }

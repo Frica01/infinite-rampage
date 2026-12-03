@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import {Vector3,Scene,Matrix4} from 'three'
-import {createBattleEffects,gateWidth,gateBaseDepth} from '../battle-effects.mjs'
+import * as T from 'three'
+import {hitPulse} from '../cartoon-style.mjs'
 import {roadSpan,roadTextureOffset,buildRoadMarkings} from '../battle-world.mjs'
-import {createBattleView,laneWidth} from '../battle-view.mjs'
+import {createBattleView,laneWidth,battlePosition,depthScale} from '../battle-view.mjs'
 const els={},el=()=>({style:{setProperty(){}},value:'0',hidden:false,children:[],classList:{toggle(){}},append(x){this.children.push(x)},setAttribute(){},addEventListener(){},getContext(){return new Proxy({}, {get:()=>()=>{}})}})
 const c=vm.createContext({document:{getElementById(id){return els[id]??=el()},createElement:el},innerWidth:390,innerHeight:844,devicePixelRatio:1,addEventListener(){},requestAnimationFrame(){},localStorage:{getItem(){return '{}'},setItem(){}},Math,console})
 for(const f of ['visuals.js','boss-skills.js','game.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c)
@@ -33,7 +34,11 @@ run('for(let i=0;i<100;i++)portalFlash(0,.06,0,"#39dc9c",false,"rare","强化")'
 run('drawPortalFlashes(ctx,(l,z,y)=>({x:100,y:100,k:1}),1.16,s,"low",true)');assert.equal(run('portalFlashes.length'),0)
 console.log('PASS: actual positive, rare, negative crossings, distinct lifetimes, bounded records and expiration')
 
-// Inspect actual instanced geometry, not a separate mock of the emitter math.
+// Real Three geometry/matrices, load the actual effect module source without Vite's GLB asset loader.
+// The fixture has no enemies, so enemyAppearance is not needed for this isolated effect test.
+const effectContext=vm.createContext({T,laneWidth,depthScale,battlePosition,hitPulse,enemyAppearance:()=>{throw Error('unexpected enemy fixture')}});
+vm.runInContext(fs.readFileSync('battle-effects.mjs','utf8').replace(/^import .*$/gm,'').replace(/\bexport /g,'')+'\nthis.effectModule={createBattleEffects,gateWidth,gateBaseDepth}',effectContext);
+const {createBattleEffects,gateWidth,gateBaseDepth}=effectContext.effectModule;
 const scene=new Scene(),hits=[],fx=createBattleEffects(scene,{gateColor:()=> '#39dc9c',portalFlashes:()=>hits}),state={x:0,enemies:[],defeated:[],gates:[{z:.18,ids:[0,1,2,3],reveal:0}],bullets:[],hostile:[]};
 const rims=scene.getObjectByName('gate-rims'),portals=scene.getObjectByName('gate-energy'),ripples=scene.getObjectByName('gate-ripples'),m=new Matrix4();
 for(const reveal of [0,.5,1])for(const quality of ['low','medium','high']){

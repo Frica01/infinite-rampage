@@ -135,10 +135,10 @@ function drawRoadMarkings2d(ctx,P,time){
 
 // Canvas fallback mirrors the four Three.js art directions, never consumes gameplay RNG.
 const battlePalette2d = [
- {sky:'#769ab7',horizon:'#b5cbd0',sun:'#ffe3bc',far:'#91a9b2',near:'#57778a',ground:'#748782',road:'#515e69',curb:'#b4b8b2',window:'#d4b484'},
- {sky:'#62679a',horizon:'#a49abf',sun:'#ffd2e5',far:'#8880a4',near:'#625b83',ground:'#645b78',road:'#49495e',curb:'#aaa6be',window:'#c3a6eb'},
- {sky:'#a77879',horizon:'#d4a78a',sun:'#ffdeb0',far:'#ba9387',near:'#93675c',ground:'#957361',road:'#57505a',curb:'#c3ad97',window:'#efa66f'},
- {sky:'#77a7b2',horizon:'#a6cabb',sun:'#fff0c8',far:'#8daf9e',near:'#658c83',ground:'#789487',road:'#465c62',curb:'#b0c6bf',window:'#b0ddc8'},
+ {sky:'#82c9f4',horizon:'#a1d8e8',sun:'#fff1d3',far:'#83b4c5',near:'#4c819f',ground:'#6b969b',road:'#4b6574',curb:'#b4b8b2',window:'#ffd292'},
+ {sky:'#9187e8',horizon:'#b1a4df',sun:'#ffe0fa',far:'#9185bd',near:'#6b59a4',ground:'#6b6291',road:'#4b486b',curb:'#aaa6be',window:'#df9fff'},
+ {sky:'#eb9583',horizon:'#edb6a1',sun:'#ffe5b8',far:'#d49b88',near:'#c17d63',ground:'#aa7966',road:'#64505a',curb:'#c3ad97',window:'#ffb75b'},
+ {sky:'#80cdd5',horizon:'#abe0cb',sun:'#fff4c7',far:'#8fbba8',near:'#4e9d85',ground:'#76aa90',road:'#3f6569',curb:'#b0c6bf',window:'#dcf9a5'},
 ];
 function scenePolygon2d(ctx,points,color){ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y)}ctx.closePath();ctx.fill()}
 function drawBattleBackdrop2d(ctx,w,h,world,index,time){
@@ -213,7 +213,7 @@ function drawGateVeil(ctx,P,g,i,t,c,reveal,playerLane){
  const quad=(a,b,c,d)=>{ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath()};
  ctx.save();
  // Low opacity so monster silhouettes and dangerous incoming fire remain visible.
- ctx.globalAlpha=alpha*(selected?.28:.19);ctx.fillStyle=c;quad(A,B,C,D);ctx.fill();
+ ctx.globalAlpha=alpha*(selected?.30:.21);ctx.fillStyle=c;quad(A,B,C,D);ctx.fill();
  // One broad moving band and two narrow filaments. No blur, shadow or extra GPU pass.
  const scan=((t*.54+i*.21)%1+1)%1,lo=Math.max(0,scan-.075),hi=Math.min(1,scan+.075);
  ctx.globalAlpha=alpha*(selected?.65:.48);ctx.fillStyle=c;quad(at(A,D,lo),at(B,C,lo),at(B,C,hi),at(A,D,hi));ctx.fill();
@@ -241,7 +241,7 @@ function gateVisual(ctx,P,g,i,t,c,name,bad,locked,labelOnly=false,reveal=1,playe
  const base=[P(l-half,g.z-.004,.035),P(l+half,g.z-.004,.035),P(l+half,g.z+.004,.035),P(l-half,g.z+.004,.035)];
  if(base.every(p=>p.visible!==false&&Number.isFinite(p.x+p.y))){ctx.save();ctx.fillStyle=c;ctx.globalAlpha=alpha*(.65+approach*.2);ctx.beginPath();base.forEach((p,j)=>j?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill();ctx.restore()}
  ctx.save();ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(e.x,e.y);ctx.lineTo(d.x,d.y);ctx.closePath();ctx.clip();
- const gr=ctx.createLinearGradient(x,y,x+w,y+h);gr.addColorStop(0,c+'a8');gr.addColorStop(.45,c+'45');gr.addColorStop(.8,c+'80');gr.addColorStop(1,c+'c0');ctx.fillStyle=gr;ctx.fillRect(x,y,w,h);
+ const gr=ctx.createLinearGradient(x,y,x+w,y+h);gr.addColorStop(0,c+'bb');gr.addColorStop(.45,c+'48');gr.addColorStop(.8,c+'91');gr.addColorStop(1,c+'d0');ctx.fillStyle=gr;ctx.fillRect(x,y,w,h);
  // Moving energy filaments, clipped to the portal aperture.
  for(let j=0;j<2;j++){ctx.beginPath();ctx.strokeStyle=c+'b0';ctx.lineWidth=Math.max(1,w*.024);for(let k=0;k<=14;k++){let v=k/14,xx=x+w*(.5+.31*Math.sin(v*8+t*2+j*2)),yy=y+h*v;k?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy)}ctx.stroke()}
  ctx.strokeStyle=c+'90';ctx.lineWidth=Math.max(.7,w*.018);for(let j=0;j<3;j++){let yy=y+((j/3+t*.25)%1)*h;ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+w,yy);ctx.stroke()}
@@ -398,7 +398,7 @@ function pushElementalProc(items,record){
 }
 
 // Compact fallback drawings match the actual chibi GLB silhouettes. No extra gameplay effects.
-const chibiPalette=[['#76d914','#26734b','#ffd329'],['#ff7416','#78224e','#ffe3a0'],['#ec541b','#722b78','#ffd65f'],['#7627ed','#353b9b','#48f9f0'],['#00cf79','#087e69','#d8ff56'],['#c51de6','#7522b3','#66ffcc'],['#ffc259','#7841b9','#ce81ff'],['#ff3437','#981d50','#ffda21'],['#f23b57','#702b87','#ffdd70'],['#087ee9','#3238a4','#69edff'],['#00b983','#167d8b','#ffdc2d'],['#ff9b21','#35435d','#ffe880'],['#7943e9','#43278a','#6affe6'],['#df5331','#753435','#ffb127'],['#00d7a3','#148678','#d3ff63']];
+const chibiPalette=[['#76d914','#26734b','#ffd329'],['#ff7416','#78224e','#ffe3a0'],['#ec541b','#722b78','#ffd65f'],['#7627ed','#353b9b','#48f9f0'],['#00cf79','#087e69','#d8ff56'],['#c51de6','#7522b3','#66ffcc'],['#ffc259','#7841b9','#ce81ff'],['#ff3437','#981d50','#ffda21'],['#f23b57','#702b87','#ffdd70'],['#087ee9','#3238a4','#69edff'],['#00b983','#167d8b','#ffdc2d'],['#ffab28','#35435d','#fff083'],['#9753f3','#43278a','#6affe6'],['#f26038','#753435','#ffbd38'],['#12e2b0','#148678','#e1ff79']];
 // Canvas uses the same species growth policy as enemyAppearance, with a separate screen-space width guard.
 function enemyVisualGrowth(e){
  if(e.nest||e.boss||e.giant||e.worldBoss||e.fixed)return 1;
