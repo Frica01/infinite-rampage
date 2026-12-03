@@ -293,6 +293,8 @@ function projectileVisual(ctx,P,b,t,color,detail=true){if(b.dead)return;const pr
 const portalFlashes=[];
 const heroAuraRecords=new WeakMap();
 const heroAuraColors=['#ffc653','#927dff','#71e9ff','#e3ca69','#56e5ac','#d58aff'];
+// Preserve the pre-crossing rarity color, but use the actual route for post-crossing energy.
+function crossingAuraColor(route,kind,color){return kind==='bad'?'#ff657c':heroAuraColors[route]||color}
 function recordHeroAura(hero,route,kind,color){
  heroAuraRecords.set(hero,{route,kind,color,at:hero.t,duration:kind==='bad'?.8:kind==='rare'?1.8:1.35});
 }
@@ -303,7 +305,7 @@ function heroAuraState(hero,t){
  for(let i=0;i<6;i++){const n=hero.buildPoints?.[i]||0;if(n>=2&&(n>rank||(n===rank&&hit?.route===i))){route=i;rank=n}}
  const fusion=Boolean(hero.fusionMask||hero.secretFusion),epic=Boolean(hero.heroEpic);
  if(!active&&route<0&&!fusion&&!epic)return null;
- return {route:active&&hit.route>=0?hit.route:route,kind:active?hit.kind:'steady',color:active?(hit.kind==='bad'?'#ff657c':heroAuraColors[hit.route]||hit.color):heroAuraColors[route]||'#e2b9ff',strength:active?Math.max(0,1-age/hit.duration):0,age:active?age:0,rank,fusion,epic};
+ return {route:active&&hit.route>=0?hit.route:route,kind:active?hit.kind:'steady',color:active?crossingAuraColor(hit.route,hit.kind,hit.color):heroAuraColors[route]||'#e2b9ff',strength:active?Math.max(0,1-age/hit.duration):0,age:active?age:0,rank,fusion,epic};
 }
 // A shared screen-space pass before danger telegraphs, never a full-screen flash or additional GPU light.
 // One dominant aura + one fusion/epic accent; all paths have fixed upper bounds, no accumulating emitters.
@@ -355,7 +357,8 @@ function drawPortalFlashes(ctx,P,t,hero=null,quality='medium',worldEffects=false
   if(p.visible===false||target.visible===false||!Number.isFinite(p.x+p.y+p.k+target.x+target.y))continue;
   const rare=e.kind==='rare',bad=e.kind==='bad',color=bad?'#ff657c':e.color,r=Math.max(9,Math.min(65,54*p.k))*(.4+f*1.3);
   ctx.save();ctx.globalAlpha=(1-f)*(rare?1:.85);ctx.strokeStyle=color;ctx.lineWidth=Math.max(1.4,3.8*(1-f));
-  if(!worldEffects||e.kind!=='legacy')for(let j=0;j<(quality==='low'?1:2);j++){ctx.beginPath();ctx.ellipse(target.x,target.y+12*target.k,r*(1+j*.18),r*.46*(1+j*.18),0,0,Math.PI*2);ctx.stroke()}
+  const sameAura=hero&&!e.purify&&heroAuraRecords.get(hero)?.at===e.t;
+  if(!worldEffects||e.kind!=='legacy')for(let j=0;j<(quality==='low'||sameAura?1:2);j++){ctx.beginPath();ctx.ellipse(target.x,target.y+12*target.k,r*(1+j*.18),r*.46*(1+j*.18),0,0,Math.PI*2);ctx.stroke()}
   const n=quality==='low'?6:rare?16:10;
   if(hero&&!e.purify&&e.kind!=='legacy'&&f<.72){const lift=Math.max(12,Math.min(58,48*target.k)),half=Math.max(8,Math.min(34,25*target.k));ctx.globalAlpha=(1-f/.72)*.75;ctx.strokeStyle=color;ctx.lineWidth=2;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(target.x+side*half*(.5+f),target.y+lift*.45);ctx.lineTo(target.x+side*half*.42,target.y-lift*(.5+f));ctx.stroke()}ctx.globalAlpha=(1-f)*(rare?1:.85)}
   for(let j=0;j<n;j++){

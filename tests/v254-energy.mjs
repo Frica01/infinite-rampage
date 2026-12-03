@@ -54,10 +54,11 @@ for(let i=0;i<6;i++){
  run('prep();globalThis.auraId=[...rareEvolutionGates.keys()]['+i+'];s.gates=[{z:.3,ids:[auraId,auraId,auraId,auraId],born:0,reveal:1}];update(.01)');
  assert.equal(run('heroAuraState(s,s.t)'),null);
  run('cross(auraId)');assert.equal(run('heroAuraState(s,s.t).route'),i);assert.equal(run('heroAuraState(s,s.t).kind'),'rare');
+ assert.equal(run('portalFlashes.at(-1).color'),run('heroAuraColors['+i+']'));assert.equal(run('portalFlashes.at(-1).color'),run('heroAuraState(s,s.t).color'));
  assert(run('heroAuraState(s,s.t).strength>0'));assert.equal(run('heroAuraState(s,s.t+2).kind'),'steady');
  assert.equal(run('heroAuraState(s,s.t+2).route'),i);
 }
-run('prep();cross(9)');assert.equal(run('heroAuraState(s,s.t).kind'),'bad');assert.equal(run('heroAuraState(s,s.t+2)'),null);
+run('prep();cross(9)');assert.equal(run('portalFlashes.at(-1).color'),'#ff657c');assert.equal(run('heroAuraState(s,s.t).kind'),'bad');assert.equal(run('heroAuraState(s,s.t+2)'),null);
 run('prep();portalFlash(0,.3,s.t,"#61fbd4",true)');assert.equal(run('heroAuraState(s,s.t)'),null);
 run('cross(0);globalThis.oldHero=s;prep()');assert.equal(run('heroAuraState(s,s.t)'),null);assert(run('heroAuraState(oldHero,oldHero.t).strength>0'));
 run('s.buildPoints=[4,2,0,0,0,0];s.fusionMask=8');assert(run('heroAuraState(s,s.t).fusion'));

@@ -18,10 +18,10 @@ export async function rebirthAuraEvidence(browser,port,out,engine){
      const aura=heroAuraState(s,s.t);
      const times=[];for(let i=0;i<6;i++){const t=performance.now();draw(0);times.push(performance.now()-t)}
      const stats=window.__battleRenderStats;
-     return {aura,gates:s.gates.length,weapon:!!anchors?.weapon,engine:stats.engine,calls:stats.calls??null,triangles:stats.triangles??null,drawMs:times}
+     return {aura,flashColor:portalFlashes.at(-1)?.color,gates:s.gates.length,weapon:!!anchors?.weapon,engine:stats.engine,calls:stats.calls??null,triangles:stats.triangles??null,drawMs:times}
     },{route,engine})
     assert.equal(result.engine,engine);assert.equal(result.gates,0);assert.equal(result.aura.kind,route<0?'bad':'rare');assert(result.aura.strength>0);if(route>=0)assert.equal(result.aura.route,route)
-    assert(result.weapon,JSON.stringify(result));
+    assert.equal(result.flashColor,result.aura.color);assert(result.weapon,JSON.stringify(result));
     await page.screenshot({path:resolve(out,'rebirth-aura-'+route+'-'+width+'x'+height+'.png')})
     const after=await page.evaluate(()=>{s.t+=2;draw(0);return heroAuraState(s,s.t)})
     if(route>=0){assert.equal(after.kind,'steady');assert.equal(after.route,route)}else assert.equal(after,null)
