@@ -34,8 +34,8 @@ export async function lobbyFeedbackEvidence(browser,port,out,engine){
      assert.equal(await page.locator('#heroMasteryProgress').evaluate(e=>e.value),3)
      assert(await page.locator('#heroOutfit option').nth(2).isDisabled())
      const before=await page.evaluate(()=>localStorage.getItem('rampage-v01'))
-     await activate('#heroHallTab-evolution');await page.locator('#outfitPreview2').click()
-     const feedback=await page.locator('#outfitPreview2').evaluate(e=>{const a=e.getAnimations().find(a=>a.effect?.getTiming().duration===260);if(!a)return false;a.pause();a.currentTime=75;return true});assert(feedback,'missing click glow');
+     await activate('#heroHallTab-evolution');assert(await page.locator('#outfitEquipAction').isVisible());await page.locator('#outfitPreview2').click()
+     const feedback=await page.locator('#outfitPreview2').evaluate(e=>{const a=e.getAnimations().find(a=>a.effect?.getTiming().duration===260);if(!a)return false;a.pause();a.currentTime=75;return true});assert(feedback,'missing click glow');assert(await page.locator('#outfitEquipAction').isDisabled(),'locked preview may not be equipped');
      await captureDesktopWebGL(page,resolve(out,'dopamine-i-glow-'+width+'x'+height+'.png'),engine,width);
      await page.locator('#outfitPreview2').evaluate(e=>e.getAnimations().forEach(a=>a.cancel()));
      if(engine==='three-webgl2')await page.waitForFunction(()=>$('heroPreview').dataset.outfitTier==='2')
@@ -50,7 +50,7 @@ export async function lobbyFeedbackEvidence(browser,port,out,engine){
      await captureDesktopWebGL(page,resolve(out,'feedback-lobby-training-'+width+'x'+height+'.png'),engine,width)
      await activate('#heroHallTab-heroes');await page.locator('#characters button').nth(2).click()
      assert.equal(await page.locator('#heroMasteryProgress').evaluate(e=>e.value),8)
-     await activate('#heroHallTab-evolution');await page.locator('#heroOutfit').selectOption('0')
+     await activate('#heroHallTab-evolution');await page.locator('#outfitPreview0').click();assert(await page.locator('#outfitEquipAction').isEnabled());await activate('#outfitEquipAction');assert.equal(await page.evaluate(()=>wardrobeEntry(2).outfit),0);await page.locator('#heroOutfit').selectOption('1');assert.equal(await page.evaluate(()=>wardrobeEntry(2).outfit),1);await page.locator('#heroOutfit').selectOption('0')
      assert.equal(await page.evaluate(()=>wardrobeEntry(2).outfit),0)
      assert.equal(await page.evaluate(()=>wardrobeEntry(0).outfit),1)
     }else{

@@ -66,6 +66,7 @@ jobs:
             tests/v277-comparison.json
             tests/v280-playthrough.json
             tests/v281-samples.json
+            tests/player-revolution-balance.json
           if-no-files-found: ignore
   full:
     name: FULL fallback

@@ -28,11 +28,11 @@ const fitted=Array.from({length:4},(_,role)=>specs.map(rows=>rows.map(row=>{
  if(head){
   // Caps follow the actual animated head bone rather than the torso origin.
   py+=.055+(role===2?.022:role===3?.015:0);
-  if(w>.40){ww*=1.08;hh*=1.06;dd*=1.10}
+  if(w>.40){ww*=1.13;hh*=1.10;dd*=1.15}
  }else if(side){
   px*=.72;pz=Math.min(-.24,z-.18);ww*=.78;hh*=.88;dd*=.86;
  }else if(z<-.08){
-  pz-=role===3?.095:.065;ww=Math.min(w,.47);dd*=.88;
+  pz-=role===3?.125:.095;ww=Math.min(w,.47);dd*=.88;
  }
  return [shape,c,px,py,pz,ww,hh,dd,head?'head':'back',side];
 })));
@@ -56,7 +56,7 @@ export function updateFunCostume(actor,id,role=0,mounted=false){
  }
  for(const [shape,c,x,y,z,w,h,d,slot,side] of rows){
   const m=new Mesh(geometries[shape],mat(c));m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=m.receiveShadow=false;
-  m.userData.side=side;m.userData.fitZ=z;m.userData.fitWidth=w;groups[slot].add(m)
+  m.userData.side=side;m.userData.fitZ=z;m.userData.fitY=y;m.userData.fitWidth=w;m.userData.slot=slot;groups[slot].add(m)
  }
  actor.funCostume=groups.back;actor.funCostumeCount=rows.length;
  return rows.length
@@ -79,7 +79,7 @@ export function fitCostumeClearance(actor){
   group.updateWorldMatrix(true,true);
   for(const mesh of group.children){
    mesh.visible=true;
-   if(mesh.userData.side){mesh.position.z=mesh.userData.fitZ;mesh.scale.x=mesh.userData.fitWidth}
+   mesh.position.z=mesh.userData.fitZ;mesh.position.y=mesh.userData.fitY;mesh.scale.x=mesh.userData.fitWidth;
    mesh.updateWorldMatrix(true,false);pieceBox.setFromObject(mesh);
    let overlap=0;for(let i=0;i<n;i++)overlap=Math.max(overlap,overlapRatio(pieceBox,weaponBoxes[i]));
    if(mesh.userData.side&&overlap>.15){
@@ -87,6 +87,7 @@ export function fitCostumeClearance(actor){
     overlap=0;for(let i=0;i<n;i++)overlap=Math.max(overlap,overlapRatio(pieceBox,weaponBoxes[i]));
     if(overlap>.15){mesh.visible=false;hidden++;overlap=0}
    }
+   if(!mesh.userData.side&&overlap>.15){for(let pass=0;pass<3&&overlap>.15;pass++){if(mesh.userData.slot==='head'){mesh.position.y+=.055;mesh.position.z-=.025}else mesh.position.z-=.07;mesh.updateWorldMatrix(true,false);pieceBox.setFromObject(mesh);overlap=0;for(let i=0;i<n;i++)overlap=Math.max(overlap,overlapRatio(pieceBox,weaponBoxes[i]));}}
    if(overlap>.15){if(mesh.userData.side)sideOverlap++;else coreOverlap++}
   }
  }

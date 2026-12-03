@@ -1,0 +1,201 @@
+{
+  "baseline": "0de7de90b2249200fe75fe8bfa119e5b8c7ff8a6",
+  "candidate": "speed-durability",
+  "simulation": "project existing actual update loop, 60Hz up to 420s; fixed seed 25100+role*31; adaptive/targeted policy; active skills; no human/GPU result",
+  "baselineRows": [
+    {
+      "training": 0,
+      "role": 0,
+      "wave": 13,
+      "seconds": 289.4,
+      "defense": 0,
+      "kills": 749,
+      "packs": 15,
+      "attempts": 10,
+      "completed": 5,
+      "ended": true
+    },
+    {
+      "training": 0,
+      "role": 1,
+      "wave": 18,
+      "seconds": 420,
+      "defense": 65,
+      "kills": 1420,
+      "packs": 23,
+      "attempts": 12,
+      "completed": 5,
+      "ended": false
+    },
+    {
+      "training": 0,
+      "role": 2,
+      "wave": 2,
+      "seconds": 39.4,
+      "defense": 0,
+      "kills": 22,
+      "packs": 0,
+      "attempts": 0,
+      "completed": 0,
+      "ended": true
+    },
+    {
+      "training": 0,
+      "role": 3,
+      "wave": 18,
+      "seconds": 420,
+      "defense": 50,
+      "kills": 1782,
+      "packs": 23,
+      "attempts": 6,
+      "completed": 3,
+      "ended": false
+    },
+    {
+      "training": 30,
+      "role": 0,
+      "wave": 18,
+      "seconds": 420,
+      "defense": 20,
+      "kills": 1613,
+      "packs": 23,
+      "attempts": 4,
+      "completed": 1,
+      "ended": false
+    },
+    {
+      "training": 30,
+      "role": 1,
+      "wave": 18,
+      "seconds": 420,
+      "defense": 100,
+      "kills": 1725,
+      "packs": 22,
+      "attempts": 5,
+      "completed": 2,
+      "ended": false
+    },
+    {
+      "training": 30,
+      "role": 2,
+      "wave": 18,
+      "seconds": 420,
+      "defense": 65,
+      "kills": 1665,
+      "packs": 22,
+      "attempts": 6,
+      "completed": 4,
+      "ended": false
+    },
+    {
+      "training": 30,
+      "role": 3,
+      "wave": 18,
+      "seconds": 420,
+      "defense": 55,
+      "kills": 1426,
+      "packs": 23,
+      "attempts": 10,
+      "completed": 3,
+      "ended": false
+    }
+  ],
+  "candidateRows": [
+    {
+      "training": 0,
+      "role": 0,
+      "wave": 13,
+      "seconds": 299.4,
+      "defense": 0,
+      "kills": 891,
+      "packs": 23,
+      "attempts": 9,
+      "completed": 5,
+      "ended": true
+    },
+    {
+      "training": 0,
+      "role": 1,
+      "wave": 8,
+      "seconds": 173.1,
+      "defense": 0,
+      "kills": 282,
+      "packs": 11,
+      "attempts": 4,
+      "completed": 1,
+      "ended": true
+    },
+    {
+      "training": 0,
+      "role": 2,
+      "wave": 2,
+      "seconds": 39.4,
+      "defense": 0,
+      "kills": 22,
+      "packs": 0,
+      "attempts": 0,
+      "completed": 0,
+      "ended": true
+    },
+    {
+      "training": 0,
+      "role": 3,
+      "wave": 14,
+      "seconds": 312.8,
+      "defense": 0,
+      "kills": 961,
+      "packs": 26,
+      "attempts": 16,
+      "completed": 9,
+      "ended": true
+    },
+    {
+      "training": 30,
+      "role": 0,
+      "wave": 12,
+      "seconds": 280,
+      "defense": 0,
+      "kills": 758,
+      "packs": 22,
+      "attempts": 13,
+      "completed": 6,
+      "ended": true
+    },
+    {
+      "training": 30,
+      "role": 1,
+      "wave": 12,
+      "seconds": 275.4,
+      "defense": 0,
+      "kills": 757,
+      "packs": 22,
+      "attempts": 10,
+      "completed": 5,
+      "ended": true
+    },
+    {
+      "training": 30,
+      "role": 2,
+      "wave": 13,
+      "seconds": 306.6,
+      "defense": 0,
+      "kills": 1003,
+      "packs": 24,
+      "attempts": 7,
+      "completed": 3,
+      "ended": true
+    },
+    {
+      "training": 30,
+      "role": 3,
+      "wave": 11,
+      "seconds": 251,
+      "defense": 0,
+      "kills": 639,
+      "packs": 18,
+      "attempts": 8,
+      "completed": 1,
+      "ended": true
+    }
+  ]
+}

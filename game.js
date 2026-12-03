@@ -122,9 +122,11 @@ function previewHeroOutfit(tier){
  globalThis.rampageOutfitTier=tier;
  const e=wardrobeEntry(selected),rank=wardrobeRank(e.score);
  for(let i=0;i<3;i++)$('outfitPreview'+i).setAttribute?.('aria-pressed',String(i===tier));
+ const equip=$('outfitEquipAction');equip.disabled=tier>rank||tier===e.outfit;equip.textContent=tier===e.outfit?'当前穿戴':tier>rank?'尚未解锁':'穿戴 '+wardrobeNames[selected][tier];
  $('outfitPreviewHint').textContent=wardrobeNames[selected][tier]+' · '+(tier>rank?'未解锁，仅预览；兼容画面显示名称与解锁状态':tier===e.outfit?'当前穿戴':'已解锁，可在下方选择穿戴');
 }
 for(let i=0;i<3;i++)$('outfitPreview'+i).onclick=()=>previewHeroOutfit(i);
+$('outfitEquipAction').onclick=()=>{if(!selectHeroOutfit(String(globalThis.rampageOutfitTier??0)))refreshWardrobeLobby()};
 const funCostumes=[['原始外观',0],['暴龙战士',180],['鸭力山大',120],['星际光战士',260],['马桶大帝',150],['彩虹暴徒',0,'通关3次'],['香蕉特工',0,'无限纪录200击杀']];
 function funCostumeState(){
  const v=best.funCostumes,mask=Number.isInteger(v?.mask)&&v.mask>=0&&v.mask<=63?v.mask:0;
@@ -915,7 +917,7 @@ function naturalPredatorSquad(a,available,d){
  if(a.mode!=='endless'||a.wave<3||available<2||d.rest||a.t<(a.nextPredatorAt??0)||a.enemies.some(e=>!e.dead&&(e.predatorPack||e.fixed)))return null;
  // The first established exotic/eco rotation remains available in wave six and later.
  if(a.wave>=6&&!(a.epochTurns>0))return null;
- if(extremeSurge(a,d))return null;
+ // Natural packs replace existing slots during a surge too.
  const index=(a.predatorPacks||0)%fusionPairs.length;return available>=3?fusionTrios[index]:fusionPairs[index];
 }
 const roadEntrySeconds=.72,roadEntryOffset=2.65;
@@ -967,7 +969,7 @@ function squadAdvance(e,front,proposed){
 }
 // Spawn-time ETA heuristic: spread cross-lane arrivals, using actual monster speed.
 // Bounded by the existing far spawn ceiling; this is not a solvability guarantee.
-function arrivalSpeed(a,kind,d,boost=1){return roadSpeed/48+.040*d.speed*worldRules[a.world].enemySpeed*kinds[kind].speed*boost*(a.rageUntil>a.t?1.5:1)}
+function arrivalSpeed(a,kind,d,boost=1){return roadSpeed/48+.040*d.speed*(isEndless(a)?1+Math.min(.5,Math.max(0,a.wave-5)*.05):1)*worldRules[a.world].enemySpeed*kinds[kind].speed*boost*(a.rageUntil>a.t?1.5:1)}
 function staggerArrival(a,lane,z,kind,d){
  if(z>1.65)return z;
  const speed=arrivalSpeed(a,kind,d),initial=(z-breachZ)/speed;
@@ -1006,7 +1008,7 @@ function spawnRhythm(a,d,dps){
   const force=a.mode==='endless'&&a.wave>5?Math.min(8,Math.floor(Math.log2(Math.max(1,dps/(2*enemyBaseHp*d.hp*normalHpGrowth(a.wave)))))):0;
   count=Math.min(20,Math.max(2,Math.floor(1+d.count+travel/60+force*.5)+(eventSurge?2:0)));
  }
- let batches=rest?1:extremeSurge(a,d)?4:surging?3:a.wave===1&&travel<12?1:2;
+ let batches=rest?1:extremeSurge(a,d)?4:surging?3:a.wave===1&&travel<12?1:isEndless(a)&&a.wave>=7?3:2;
  if(a.mode==='campaign'&&a.campaignStage>=6&&a.wave===1){count=Math.min(2,count);batches=Math.min(2,batches);}
  const challenge=campaignChallengeProfile(a);
  if(challenge&&!rest&&surging){count=Math.min(20,count+challenge.surge);batches=Math.max(batches,challenge.lanes);}
@@ -1014,7 +1016,7 @@ function spawnRhythm(a,d,dps){
 }
 function isEndless(a){return a?.mode==='endless'}
 // Late surge widens the existing formation, not the existing spawn budget.
-function extremeSurge(a,d){return isEndless(a)&&a.wave>=16&&!d.rest&&(d.surge||a.eventKind==='surge')}
+function extremeSurge(a,d){return isEndless(a)&&a.wave>=9&&!d.rest&&(d.surge||a.eventKind==='surge')}
 function extremeVanguard(a,d){return extremeSurge(a,d)&&a.extremeVanguardWave!==a.wave?[9,2,10][a.wave%3]:null}
 function markExtremeVanguard(a,e){
  if(!e||e.boss||e.dead)return false;
@@ -1024,7 +1026,7 @@ function markExtremeVanguard(a,e){
 function endlessPressure(a){
  if(!isEndless(a))return 1;
  // Fixed wave curve, independent of live DPS, chosen rewards and hero.
- return Math.pow(1.19,Math.min(18,Math.max(0,a.wave-5)));
+ return Math.pow(1.19,Math.min(18,Math.max(0,a.wave-5)))*Math.pow(1.15,Math.min(12,Math.max(0,a.wave-6)));
 }
 function threatScale(){return s&&s.level>12?Math.pow(1.09,s.level-12):1}
 
@@ -1243,7 +1245,7 @@ function playerBlink(a,direction,target=undefined){
  a.playerBlinkFX={from,to,z:.04,at:a.t,duration:.42,player:true,color:route>=0?buildRoutes[route].color:'#78e8ff'};
  if(route===2){const targets=a.enemies.filter(e=>!e.dead&&!e.fixed&&Math.abs(e.lane-to)<.48&&e.z>.06&&e.z<.55).sort((x,y)=>x.z-y.z).slice(0,3);for(const e of targets)e.slow=Math.max(e.slow||0,1.2)}
  if(route===3)grantSupport(a,2);
- sound('playerBlink',to,.04);announce(route>=0?'闪现 · '+blinkSpecials[route]:'空间闪现');refreshBlinkHUD(a);return true;
+ sound('playerBlink',to,.04);announce(route>=0?'闪身步 · '+blinkSpecials[route]:'闪身步');refreshBlinkHUD(a);return true;
 }
 function refreshBlinkHUD(a){
  const panel=$('blinkControls'),visible=phase==='play'&&!!a;if(panel.hidden===visible)panel.hidden=!visible;if(!visible)return;
@@ -1507,7 +1509,7 @@ function burst(lane,z,color,n=9){if(particles.length>500)return;for(let i=0;i<n;
 // Guardians cannot shield bosses, other guardians or targets with an existing shield.
 // PLAYER FEEDBACK IV: one visible commitment per predator, never a teleport or extra attack.
 const predatorFeedCap=2,predatorFeedTime=.9,predatorHuntTime=.8;
-function predatorPrey(e,o){return o!==e&&!o.dead&&!o.bonusWave&&!o.boss&&!o.nest&&!o.elite&&!o.mutation&&!o.rareHunt&&!o.roadEntry&&!o.feedCast&&!o.huntCast&&!o.fusionPredator&&!(o.feeds>0)&&!o.blinkCast&&!o.rangedCast&&o.targetLane==null&&![8,11,12,13,14].includes(o.kind)&&Math.abs(o.z-e.z)<(e.predatorPack&&o.predatorPack===e.predatorPack?.22:.12)&&Math.abs(o.lane-e.lane)<.4}
+function predatorPrey(e,o){return o!==e&&!o.dead&&!o.bonusWave&&!o.boss&&!o.nest&&!o.elite&&!o.mutation&&!o.rareHunt&&!o.roadEntry&&!o.feedCast&&!o.huntCast&&!o.fusionPredator&&!(o.feeds>0)&&!o.blinkCast&&!o.rangedCast&&o.targetLane==null&&![8,11,12,13,14].includes(o.kind)&&Math.abs(o.z-e.z)<(e.predatorPack&&o.predatorPack===e.predatorPack?.28:.12)&&Math.abs(o.lane-e.lane)<.4}
 function fusionStageScale(feeds){return [1,1.35,1.75][Math.min(2,Math.max(0,feeds||0))]}
 function refreshFusionGrowth(e,dt){if(e.feeds){const target=fusionStageScale(e.feeds);e.feedVisualScale=Math.min(target,(e.feedVisualScale??target)+Math.max(0,dt)*.8)}}
 function predatorLaneFree(a,e,l){return !a.enemies.some(o=>o!==e&&!o.dead&&Math.abs(o.lane-l)<.4&&Math.abs(o.z-e.z)<.09)}
@@ -1524,7 +1526,7 @@ function updatePredator(a,e,dt,locked=false){
   const target=e.z+(c.prey.z>=e.z?.015:-.015),pull=target-c.prey.z;
   c.prey.z+=Math.sign(pull)*Math.min(Math.abs(pull),Math.max(0,dt)*.24);
   c.left-=dt;if(c.left>1e-9)return;
-  e.feedCast=null;e.feedTimer=early?1.4:5;
+  e.feedCast=null;e.feedTimer=early?.9:5;
   if((e.feeds||0)>=predatorFeedCap)return;
   c.prey.dead=true;recordEcology(a,e,c.prey,'feed');a.feedCompleted=(a.feedCompleted||0)+1;
   e.feedBase??=e.max;const gain=Math.min(e.feedBase*.20,Math.max(0,e.feedBase*1.4-e.max));
@@ -1545,8 +1547,8 @@ function updatePredator(a,e,dt,locked=false){
  if(a.enemies.filter(o=>!o.dead&&(o.feedCast||o.huntCast)).length>=2)return;
  e.feedTimer=(e.feedTimer??3)-dt;
  if(e.feedTimer<=0&&(e.feeds||0)<predatorFeedCap){
-  e.feedTimer=early?.45:3;const prey=a.enemies.find(o=>predatorPrey(e,o)&&!a.enemies.some(p=>!p.dead&&p.feedCast?.prey===o));
-  if(prey){e.feedCast={prey,at:a.t,left:predatorFeedTime,total:predatorFeedTime};a.feedAttempts=(a.feedAttempts||0)+1;return}
+  e.feedTimer=early?.25:3;const prey=a.enemies.find(o=>predatorPrey(e,o)&&!a.enemies.some(p=>!p.dead&&p.feedCast?.prey===o));
+  if(prey){const duration=early?.68:predatorFeedTime;e.feedCast={prey,at:a.t,left:duration,total:duration};a.feedAttempts=(a.feedAttempts||0)+1;return}
  }
  if(e.kind!==5||a.wave<6||a.t<(e.nextHuntAt??((e.visualBornAt??0)+3))||e.z<.39||e.z>.72)return;
  const from=laneNearest(e.lane),target=laneNearest(a.x),to=from+Math.sign(target-from);
@@ -1621,133 +1623,87 @@ function launchAirstrike(a=s){
  const victims=a.enemies.filter(airstrikeTarget);
  if(!victims.length)return false;
  a.airstrikeEnergy=0;a.airstrikeUses=(a.airstrikeUses||0)+1;
- // Capture bounded, actual target positions (at most one impact per lane).
- const marks=[];
- for(const lane of battleLanes){const target=victims.filter(e=>Math.abs(e.lane-lane)<.65).reduce((best,e)=>!best||e.z<best.z?e:best,null);if(target)marks.push({lane,z:target.z})}
+ // Bounded real-victim clusters, never synthetic positions.
+ const marks=airstrikeMarks(victims);
  a.airstrikeFX={at:a.t,marks,kills:0};
  sound('airstrike');
  for(const e of victims){const light=airstrikeClass(e)==='light';damage(e,light?e.hp:e.max*airstrikeRate(e),null,null,true);if(e.dead)a.airstrikeFX.kills++}
- announce('天降神罚 · 清除 '+a.airstrikeFX.kills+' 只');refreshAirstrikeHUD(a);return true
+ announce('如来神掌 · 清除 '+a.airstrikeFX.kills+' 只');refreshAirstrikeHUD(a);return true
 }
 function refreshAirstrikeHUD(a){
  const b=$('airstrikeButton'),visible=phase==='play'&&!!a;if(b.hidden===visible)b.hidden=!visible;if(!visible)return;
- const energy=Math.max(0,Math.min(100,a.airstrikeEnergy||0)),ready=energy===100,available=ready&&a.enemies.some(airstrikeTarget),label=ready?(available?'轰炸就绪':'等待怪物'):energy+'%';
+ const energy=Math.max(0,Math.min(100,a.airstrikeEnergy||0)),ready=energy===100,available=ready&&a.enemies.some(airstrikeTarget),label=ready?(available?'神掌就绪':'等待怪物'):energy+'%';
  const text=$('airstrikeEnergy');if(text.textContent!==label)text.textContent=label;
  if(b.disabled===available)b.disabled=!available;
- if(b.airstrikeEnergy!==energy){b.airstrikeEnergy=energy;$('airstrikeFill').style.width=energy+'%';b.setAttribute?.('aria-label','天降神罚，能量 '+energy+'%'+(ready?'，'+label:''))}
+ if(b.airstrikeEnergy!==energy){b.airstrikeEnergy=energy;$('airstrikeFill').style.width=energy+'%';b.setAttribute?.('aria-label','如来神掌，能量 '+energy+'%'+(ready?'，'+label:''))}
 }
 $('airstrikeButton').onclick=()=>launchAirstrike();
-// Shared deterministic foreground, no combat RNG, additional RAF, texture or gameplay entities.
-// Twelve staggered impacts; six/three smoke puffs and eight/four sparks per impact
-// in normal/low detail. Reduced motion uses four stationary lane markers.
-function airstrikeFramePlan(age,reduce=false,low=false){
- const plan=[];
- if(age<0||age>=airstrikeDuration)return plan;
- for(let j=0;j<(reduce?1:3);j++)for(let i=0;i<4;i++){
-  const impact=.46+j*.36+i*.025,local=age-impact;
-  plan.push({i,j,local,impact,fall:!reduce&&local>=-.32&&local<0,fire:!reduce&&local>=0&&local<.48,smoke:!reduce&&local>=.15&&local<.85,scar:!reduce&&local>=0&&local<1.10,sparks:low?4:8,puffs:low?3:6});
+// Shared target-only presentation, no combat RNG or new entities.
+function airstrikeMarks(victims){
+ const clusters=new Map();
+ for(const e of victims){
+  if(!airstrikeTarget(e))continue;
+  const key=laneNearest(e.lane)+':'+(e.z<.35?0:e.z<.75?1:2),old=clusters.get(key);
+  if(!old||e.z<old.z)clusters.set(key,{lane:e.lane,z:e.z});
  }
- return plan
+ return [...clusters.values()].sort((a,b)=>a.lane-b.lane||a.z-b.z)
+}
+function airstrikeFramePlan(age,reduce=false,low=false,marks=[]){
+ if(age<0||age>=airstrikeDuration)return [];
+ return marks.slice(0,12).map((m,i)=>{
+  const impact=.62+Math.min(.28,i*.035),local=age-impact;
+  return {...m,i,impact,local,fall:!reduce&&local>=-.48&&local<0,fire:!reduce&&local>=0&&local<.48,scar:!reduce&&local>=0&&local<1.68,sparks:low?4:8};
+ })
 }
 function drawAirstrike(P){
- const f=s?.airstrikeFX;if(!f)return;const age=s.t-f.at;
- if(age<0||age>=airstrikeDuration)return;
- const reduce=Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),low=(globalThis.__battleRenderStats?.quality??graphics.preset)==='low',unit=Math.min(W,H),fade=Math.max(0,Math.min(1,(airstrikeDuration-age)/.32));
- const plan=airstrikeFramePlan(age,reduce,low),stage=age<.26?'神罚降临':age<1.46?'天降神罚':'轰炸完成';
- const ellipse=(x,y,rx,ry,color,alpha,stroke=0)=>{ctx.globalAlpha=Math.max(0,Math.min(1,alpha))*fade;ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);if(stroke){ctx.strokeStyle=color;ctx.lineWidth=stroke;ctx.stroke()}else{ctx.fillStyle=color;ctx.fill()}};
- const line=(x,y,x2,y2,color,width,alpha)=>{ctx.globalAlpha=Math.max(0,Math.min(1,alpha))*fade;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke()};
- const triangle=(x,y,r,angle,color,alpha)=>{ctx.globalAlpha=Math.max(0,Math.min(1,alpha))*fade;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x+Math.cos(angle)*r,y+Math.sin(angle)*r);ctx.lineTo(x+Math.cos(angle+2.5)*r*.55,y+Math.sin(angle+2.5)*r*.55);ctx.lineTo(x+Math.cos(angle-2.5)*r*.55,y+Math.sin(angle-2.5)*r*.55);ctx.closePath();ctx.fill()};
+ const f=s?.airstrikeFX;if(!f)return;
+ const age=s.t-f.at;if(age<0||age>=airstrikeDuration)return;
+ const reduce=Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),low=(globalThis.__battleRenderStats?.quality??graphics.preset)==='low';
+ const unit=Math.min(W,H),fade=Math.max(0,Math.min(1,(airstrikeDuration-age)/.28));
+ const plan=airstrikeFramePlan(age,reduce,low,f.marks);
+ const oval=(x,y,rx,ry,color,alpha,stroke=0)=>{
+  ctx.globalAlpha=Math.max(0,Math.min(1,alpha))*fade;ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);
+  if(stroke){ctx.strokeStyle=color;ctx.lineWidth=stroke;ctx.stroke()}else{ctx.fillStyle=color;ctx.fill()}
+ };
+ const palm=(x,y,r,alpha,flat=false)=>{
+  ctx.save();ctx.translate(x,y);ctx.scale(r,flat?r*.38:r);
+  ctx.globalAlpha=alpha*fade;ctx.fillStyle='#d79025';ctx.strokeStyle='#fff0ac';ctx.lineWidth=.045;ctx.lineJoin='round';
+  ctx.beginPath();
+  ctx.moveTo(-.25,.67);ctx.lineTo(-.46,.27);ctx.lineTo(-.78,-.04);ctx.quadraticCurveTo(-.91,-.28,-.68,-.29);ctx.lineTo(-.45,-.13);
+  ctx.lineTo(-.50,-.77);ctx.quadraticCurveTo(-.39,-1.04,-.26,-.79);ctx.lineTo(-.22,-.38);
+  ctx.lineTo(-.18,-1.08);ctx.quadraticCurveTo(-.05,-1.30,.09,-1.06);ctx.lineTo(.10,-.40);
+  ctx.lineTo(.17,-.96);ctx.quadraticCurveTo(.33,-1.14,.42,-.92);ctx.lineTo(.37,-.31);
+  ctx.lineTo(.48,-.66);ctx.quadraticCurveTo(.65,-.84,.73,-.60);ctx.lineTo(.66,-.06);
+  ctx.quadraticCurveTo(.72,.41,.35,.68);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.globalAlpha=alpha*.80*fade;ctx.strokeStyle='#fff7cc';ctx.lineWidth=.038;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-.34,.12);ctx.quadraticCurveTo(-.08,-.10,.33,.01);ctx.moveTo(-.23,.33);ctx.quadraticCurveTo(.05,.10,.31,.23);ctx.stroke();ctx.restore()
+ };
+ f.visualMarks=[];
  ctx.save();ctx.globalCompositeOperation='source-over';ctx.lineCap='round';
- // Stable, non-flashing atmosphere. This subtle tint alone is not the visual test.
- ctx.globalAlpha=.045*fade;ctx.fillStyle='#f06428';ctx.fillRect(0,0,W,H);
  for(const m of plan){
-  const {i,j,local}=m,lane=battleLanes[i],target=f.marks.find(v=>v.lane===lane);
-  // Far, middle, near staggered shots in each physical lane. At the middle
-  // wave use a real victim's depth, but avoid the distant horizon cluster.
-  const depth=reduce?.30:j===0?.88:j===1?Math.max(.34,Math.min(.46,target?.z??.40)):.20;
-  const p=P(lane,depth,.02),x=Number.isFinite(p.x)&&p.visible!==false?Math.max(unit*.065,Math.min(W-unit*.065,p.x)):W*(i+.5)/4,y=Number.isFinite(p.y)&&p.visible!==false?Math.max(H*.24,Math.min(H*.79,p.y)):H*(.47+j*.10);
-  const r=unit*(.13+j*.018);
-  if(reduce){
-   // No moving particles, pulses or camera shake. One fixed impact emblem per lane.
-   ellipse(x,y,r*1.28,r*.64,'#d5522e',.65);ellipse(x,y,r*.79,r*.39,'#f7a644',.85);
-   ellipse(x,y,r*1.28,r*.64,'#ffe09b',.9,Math.max(3,unit*.008));continue;
-  }
-  if(local<0){
-   if(local<-.48)continue;
-   const q=Math.max(0,1+local/.48);
-   ellipse(x,y,r*1.05,r*.38,'#682b23',.52);
-   ellipse(x,y,r*1.05,r*.38,'#ffb157',.78,Math.max(2,unit*.005));
-   for(const side of [-1,1])line(x+side*r*.72,y-r*.28,x+side*r*.98,y-r*.06,'#fff0ad',2,.8);
-   if(m.fall){
-    const t=Math.max(0,1+local/.32),ease=t*t,dx=(i%2?1:-1)*r*.95;
-    const hx=x+dx*(1-ease),hy=y-H*.53*(1-ease),tail=Math.min(H*.20,r*3.2)*(1-.35*t);
-    line(hx+dx*.43,hy-tail,hx,hy,'#993a32',r*.48,.67);
-    line(hx+dx*.30,hy-tail*.85,hx,hy,'#ff7130',r*.27,.88);
-    line(hx+dx*.17,hy-tail*.62,hx,hy,'#ffdf8a',r*.115,.97);
-    ellipse(hx,hy,r*.22,r*.36,'#fff5bf',.98);
-    triangle(hx,hy+r*.18,r*.26,Math.PI/2,'#ffe099',1);
-   }
+  const p=P(m.lane,m.z,.02);
+  if(!p||p.visible===false||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>W||p.y<0||p.y>H)continue;
+  const x=p.x,y=p.y,r=unit*Math.max(.055,Math.min(.115,(Number.isFinite(p.k)?p.k:1)*.11));
+  f.visualMarks.push({lane:m.lane,z:m.z,x,y,r});
+  if(reduce){oval(x,y,r*1.12,r*.46,'#b57825',.66);palm(x,y,r*.85,.93,true);continue}
+  if(m.local<0){
+   oval(x,y,r*1.03,r*.40,'#8c531c',.43);palm(x,y,r*.72,.67,true);
+   if(m.fall){const q=Math.max(0,Math.min(1,1+m.local/.48)),ease=q*q,py=y-r*.55-Math.min(H*.42,r*4.3)*(1-ease);
+    oval(x,py,r*.92,r*.92,'#f3bb3a',.16);palm(x,py,r,.98)}
    continue;
   }
-  // Draw scorch and fire in the foreground's world-projected plane.
   if(m.scar){
-   const opacity=(1-local/1.10);
-   ellipse(x,y,r*1.02,r*.37,'#301d24',.75*opacity);
-   ellipse(x,y,r*.79,r*.24,'#a34429',.75*opacity,Math.max(2,unit*.004));
-   for(let k=0;k<3;k++){const angle=k*2.094+i*.37;line(x+Math.cos(angle)*r*.18,y+Math.sin(angle)*r*.08,x+Math.cos(angle+.23)*r*.76,y+Math.sin(angle+.23)*r*.25,'#ff9d4f',Math.max(1.5,r*.04),.64*opacity)}
+   // Hold a readable local seal, then contract and fade once; no screen tint or flash.
+   const q=Math.max(0,Math.min(1,(m.local-.80)/.88)),life=1-q,extent=1-.30*q;
+   oval(x,y,r*1.04*extent,r*.55*extent,'#f7b441',.78*life);
+   oval(x,y,r*1.04*extent,r*.55*extent,'#fff1b0',.94*life,Math.max(2,r*.11));
+   palm(x,y,r*.85*extent,.96*life,true)
   }
-  if(m.smoke){
-   const t=(local-.15)/.70;
-   for(let k=0;k<m.puffs;k++){
-    const angle=k*2.399+i*.57+j*.81,dx=Math.cos(angle)*r*(.20+t*.73),dy=Math.sin(angle)*r*.17-r*(.2+t*1.35),size=r*(.26+t*.34);
-    ellipse(x+dx,y+dy,size,size*.81,k%2?'#695054':'#3a333b',.48*(1-t));
-   }
-  }
-  if(m.fire){
-   const t=local/.48,expand=Math.min(1,local/.11),power=(1-t),rise=r*(.25+t*.90),size=r*(.39+expand*.64);
-   // Layered irregular fireball silhouette with a bright hot core, not a ground ring.
-   ellipse(x,y-r*.12,size*1.40,size*.71,'#b63c25',.85*power);
-   for(let k=0;k<(low?3:5);k++){
-    const ang=k*2.399+i*.71+j*.3,rad=r*(.22+expand*.40);
-    const ox=Math.cos(ang)*rad,oy=Math.sin(ang)*rad*.55-rise;
-    ellipse(x+ox,y+oy,size*.65,size*.76,k%2?'#ff9b35':'#ff5c25',.92*power);
-   }
-   ellipse(x,y-rise*.78,size*.62,size*.80,'#ffd05e',.97*power);
-   ellipse(x-r*.10,y-rise*.65,size*.31,size*.46,'#fff4c0',.95*power);
-   // Deterministic ballistic embers and chunks with gravity; no per-frame RNG.
-   for(let k=0;k<m.sparks;k++){
-    const angle=k*2.399+i*.67+j*.39,d=r*(.25+t*(1.45+(k%3)*.18));
-    const dx=Math.cos(angle)*d,dy=Math.sin(angle)*d*.48-r*(1.6*t-1.25*t*t);
-    const px=x+dx,py=y-rise*.42+dy;
-    line(px-Math.cos(angle)*r*.22,py-Math.sin(angle)*r*.14,px,py,k%3?'#ffb64d':'#ff6740',Math.max(2,r*.062),power*.95);
-    triangle(px,py,r*.105,angle+t*2,k%2?'#ffe7a1':'#e96135',power);
-   }
-  }
-  if(local>=0&&local<.70){
-   const t=local/.70,rr=r*(.58+t*1.65);
-   ellipse(x,y,rr,rr*.35,'#ffb54e',.91*(1-t),Math.max(2,unit*.007));
-   ellipse(x,y,rr*.72,rr*.25,'#fff0ae',.66*(1-t),Math.max(1.5,unit*.004));
+  if(m.fire){const q=m.local/.48;oval(x,y,r*(.8+q*.55),r*(.38+q*.18),'#fff0ac',.92*(1-q),Math.max(2,unit*.005));palm(x,y-r*.50,r*(1+.15*q),.98*(1-q));
+   for(let k=0;k<m.sparks;k++){const a=k*2.399+m.i*.65,d=r*(.42+q*.86);oval(x+Math.cos(a)*d,y+Math.sin(a)*d*.45-r*q*.42,r*.065,r*.065,'#fff1a3',.8*(1-q))}
   }
  }
- // On wide screens the physical lanes occupy only the central part of the
- // viewport. Carry the blast's pressure rim outwards; never move the impact
- // positions or imply an extra damage area. Three bounded strokes, no wash,
- // extra particles, camera shake or additional gameplay RNG.
- if(W>H*1.35&&(reduce||(age>=.70&&age<1.72))){
-  const t=reduce?.43:Math.min(1,(age-.70)/.60),power=reduce?.78:Math.min(1,(age-.70)/.14)*Math.max(0,Math.min(1,(1.72-age)/.38));
-  const rx=W*(.27+.40*t),ry=H*(.075+.13*t),cy=H*.49;
-  ellipse(W/2,cy,rx,ry,'#f66c36',.28*power,Math.max(16,unit*.068));
-  ellipse(W/2,cy,rx,ry,'#ffad58',.86*power,Math.max(8,unit*.027));
-  ellipse(W/2,cy,rx*.94,ry*.87,'#ffe3a4',.72*power,Math.max(3,unit*.010));
- }
- // One broad pressure front after the middle salvo; road and warnings stay visible.
- if(!reduce&&age>.98&&age<1.75){
-  const t=(age-.98)/.77;
-  ellipse(W/2,H*.56,W*(.18+t*.54),H*(.045+t*.21),'#ffba6b',.70*(1-t),Math.max(3,unit*.009));
- }
- const font=Math.max(18,Math.min(32,unit*.062)),ty=H*.38;
- ctx.globalAlpha=fade;ctx.textAlign='center';ctx.font='900 '+font+'px system-ui';ctx.strokeStyle='#2b1c26';ctx.lineWidth=5;ctx.strokeText(stage,W/2,ty);ctx.fillStyle='#fff0b5';ctx.fillText(stage,W/2,ty);
- ctx.font='bold '+Math.max(13,Math.min(20,unit*.038))+'px system-ui';ctx.lineWidth=4;const count='清除 '+f.kills+' 只';ctx.strokeText(count,W/2,ty+font*.94);ctx.fillStyle='#ffd38b';ctx.fillText(count,W/2,ty+font*.94);ctx.restore()
+ ctx.restore()
 }
 function damage(e,n,weapon=null,lane=null,airstrike=false,presentation=null){if(e.dead)return;const lightStrike=airstrike&&airstrikeClass(e)==='light';let critical=!airstrike&&Math.random()<Math.min(.8,s.crit);n*=critical?2:1;if(!airstrike&&e.kind===13&&e.exoticWeakUntil>s.t)n*=1.25;const parts=bossParts(e);if(!airstrike&&e.fixed&&e.z<=.520001){const core=parts?.armor.hp===0&&Number.isFinite(lane)&&Math.abs(lane-parts.coreLane)<.48;const bonus=Math.max(e.exposedUntil>s.t?1.35:1,e.hp<=e.max*.1?1.15:1,core?1.2:1);n*=bonus}let absorbed=0;if(lightStrike){e.shield=0;n=e.hp}else if(e.shield>0){const power=counterPower(weapon,'shield');absorbed=Math.min(e.shield,n*power);e.shield-=absorbed;n=Math.max(0,n-absorbed/power);if(absorbed>0)e.lastShieldHit=s.t;if(e.shield===0&&absorbed>0){e.shieldBreakAt=s.t;burst(e.lane,e.z,"#79dfff",15);sound('shieldBreak',e.lane,e.z);announce("护盾击破！")}}if(e.kind===2&&!e.boss&&!e.nest&&!e.armorBroken){e.armorDamage=(e.armorDamage||0)+n*counterPower(weapon,'armor');n*=.55;if(e.armorDamage>=e.max*.35){e.armorBroken=true;burst(e.lane,e.z,'#ffd36a',12);announce('巨兽破甲！')}}if(airstrike&&!lightStrike)n=Math.min(n,Math.max(0,e.hp-Math.min(1,e.hp)));n=bossSiegeDamage(s,e,n,lane);bossPartHit(e,parts,lane,n);e.hp-=n;e.hit=.13;if(n>0){if(e.feedCast)cancelPredatorFeed(s,e);e.lastBodyHit=s.t;e.hitStrength=Math.min(1,n/Math.max(1,e.max)*5+.22);recordCombatImpact(s,e,weapon,false,presentation)}if(n>0&&e.hp>0&&Number.isInteger(weapon)&&weapon>=0&&weapon<9)sound(['hitLead','hitBow','hitMagic','hitLead','hitHeavy','hitLead','hitFrost','hitThunder','hitLaser'][weapon],e.lane,e.z);if(s.frost)e.slow=Math.max(e.slow||0,1.2);if((e.z<.85||e.boss)&&(n>0||absorbed>0))recordDamageFloat(s,e,n>0?n:absorbed,n<=0&&absorbed>0,critical);if(e.hp<=0){sound(deathSound(e),e.lane,e.z);e.dead=true;recordCombatDeath(s,e);e.rangedCast=null;e.melee=null;if(s.defeated.length<48){e.deathTime=s.t;s.defeated.push(e)}if(e.bonusWave){s.manualSurgeKills=(s.manualSurgeKills||0)+1;burst(e.lane,e.z,deathProfile(e).color,9);return}s.kills++;if(!airstrike)chargeAirstrike(s,e);collectVariant(s,e);fieldEventKill(s,e);recordGrowthBest(s);catalogObserve(s,e,true);mysteryKill(s,e);recordCombo(s);s.xp+=e.boss?70:12;if(e.kind===11&&!e.boss)earnCoins(s,3);if(e.kind===14&&!e.boss){s.sporeClouds??=[];if(s.sporeClouds.length<4)s.sporeClouds.push({lane:e.lane,z:e.z,born:s.t,until:s.t+1.8,spent:false})}if(e.nest){earnCoins(s,25);announce("巢穴摧毁 +25金币")}if(e.boss)earnCoins(s,50);if(e.hiddenBoss){s.hiddenDefeated=true;earnCoins(s,100);}if(!airstrike)s.hp=Math.min(s.maxHp,s.hp+s.maxHp*s.leech);burst(e.lane,e.z,deathProfile(e).color,e.boss?25:9);if(!airstrike&&!e.boss&&e.kind===4&&!e.small&&e.z>.12){for(let j of [-1,1])enemy(false,4,laneClamp(e.lane+j),e.z+.025,true)}if(!e.boss&&e.kind===7){if(effects.length<70)effects.push({a:e.lane,z:e.z,life:.25,ring:true})}if(e.boss){if(e.fixed){completeCleanBoss(s);bossBanner(s,(e.themeName||'首领')+' 击破','火力全开 · 奖励到账');burst(e.lane,e.z,e.themeColor||'#ffd269',32)}announce('首领击破！');if(e.worldBoss&&s.mode==='endless'){if(e.raid)s.raidVictories=(s.raidVictories||0)+1;s.world=(s.world+1)%worlds.length;earnCoins(s,150);announce('世界首领击破 · 进入新世界')} if(e.fixed&&s.mode==='campaign'&&e.bornWave>=campaignFinalWave&&!s.enemies.some(o=>o.fixed&&!o.dead)){if(!startHiddenBoss(s))finish(true)}}}}
 // Stable compaction preserves target ordering without allocating replacement arrays each tick.
@@ -1776,7 +1732,7 @@ if(!locked&&s.spawn<=0){
  const packLanes=predation?[...lanes].sort((a,b)=>Math.abs(b-s.x)-Math.abs(a-s.x)):lanes;
  const grouped=spawnCampaignSquad(s,squad,packLanes,spacing);
  if(grouped)for(const e of s.enemies.slice(-grouped))beginRoadEntry(e);
- if(grouped&&predation){s.nextPredatorAt=s.t+14;s.predatorPacks=(s.predatorPacks||0)+1}else if(grouped){s.epochTurns=(s.epochTurns??0)+1;if(squad!==baseSquad){s.nextExoticAt=s.t+8;const profile=epochSquads[s.world];for(const e of s.enemies.slice(-grouped)){e.epochName=profile.name;e.epochColor=profile.color}}if(s.mode==='endless')s.nextEcologyAt=s.t+18;}
+ if(grouped&&predation){s.nextPredatorAt=s.t+(s.wave>=9?7:9);s.predatorPacks=(s.predatorPacks||0)+1}else if(grouped){s.epochTurns=(s.epochTurns??0)+1;if(squad!==baseSquad){s.nextExoticAt=s.t+8;const profile=epochSquads[s.world];for(const e of s.enemies.slice(-grouped)){e.epochName=profile.name;e.epochColor=profile.color}}if(s.mode==='endless')s.nextEcologyAt=s.t+18;}
  for(let i=grouped;i<available;i++){
   const vanguard=extremeVanguard(s,d),kind=vanguard??exoticKind(s,campaignKind(s)??randomEnemyKind(),d);
   const lane=flankLane(s,kind,lanes,lanes[i%lanes.length],i);
@@ -1795,7 +1751,7 @@ for(let g of s.gates){if(g.born==null){g.born=s.t-2;g.reveal=1}g.reveal=Math.min
 for(let i=0;i<8;i++){s.timers[i]-=dt;if(!s.army[i]||s.timers[i]>0)continue;let u=units[i],wi=u.weapon??s.weapon,w=weapons[wi],rate=Math.min(30,s.rate*w.rate*u.rate*eventRate(s))*trapRate(s);s.timers[i]=Math.max(-dt,s.timers[i])+1/rate;(s.lastFire??=Array(8).fill(-100))[i]=s.t;let count=Math.min(8,s.shots*Math.min(3,s.army[i])*(wi===4?3:1));const charged=heroCharge(s,i);for(let j=0;j<count;j++){let l=Math.max(-1.35,Math.min(laneMax+.35,s.x+(j-(count-1)/2)*.03));if(s.bullets.length<350){if(j===0){recordVisualShot(s,i,wi);sound(charged?'charged':i===4?'tank':['shot','bow','magic','dual','scatter','gatling','frost','thunder','laser'][wi],s.x,.045,i===0?s.quality:0,i===0?s.weaponLevel:0)}s.bullets.push({lane:l,z:.07,weaponId:wi,visualQuality:i===0?s.quality:0,visualLevel:i===0?s.weaponLevel:0,overcharge:charged&&j===0,damage:s.damage*buildDirect(s)*buildArmyPower(s)*heroFirePower(s)*(charged&&j===0?2.8:1)*formation(s).attack*worldAttack(s)*s.shots*s.army[i]*u.mult*w.damage*synergy(s,i)*vehiclePower(s,i)*(1+.12*s.weaponLevel)*qualities[s.quality][1]/count,weapon:wi,speed:i===4?.72:[.95,1.25,.75,1.1,.85,1.4,.8,1.7,2.6][wi],element:s.element??(i===2?'lightning':null),pierce:w.pierce+(charged&&j===0?1:0),unit:i,hit:new Set()})}}}
 
 const squadFront=squadPredecessors(s.enemies);
-catalogFlush(s);for(let ei=0,initialEnemies=s.enemies.length;ei<initialEnemies;ei++){const e=s.enemies[ei];if(e.dead)continue;if(e.targetLane!=null){let delta=e.targetLane-e.lane;e.lane+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.8);if(Math.abs(e.targetLane-e.lane)<1e-6){e.lane=e.targetLane;e.targetLane=null}}if(e.boss&&(!e.fixed||e.z<=.520001))e.bossAge=(e.bossAge||0)+dt;if(e.kind===5||e.fusionPredator)updatePredator(s,e,dt,locked);if(e.kind===9)shieldAllies(s,e,dt);if(e.kind===10)healAllies(s,e,dt);if(e.burn>0){e.burn-=dt;e.burnTick=(e.burnTick||0)+dt;if(e.burnTick>=.25){damage(e,e.burnDps*e.burnTick);e.burnTick=0;}if(e.dead)continue}e.slow-=dt;if(e.nest){e.shot-=dt;if(e.shot<=0&&e.z>.12){e.shot=1.5;enemy(false,0,e.lane,Math.max(.08,e.z-.05));enemy(false,1,e.lane,Math.max(.08,e.z-.02))}}if(e.blinkCast&&e.z<=.29){e.blinkCast=null;e.blinkSpent=true;}updateHunterBlink(s,e,dt,locked);const previousZ=e.z,previousFormationZ=formationDepth(e);const approach=e.fixed?(e.siegeGuard?.at===null ? .10 : .07):e.nest?0:e.boss?.035:(.040*d.speed)*worldRules[s.world].enemySpeed*kinds[e.kind].speed*(e.speedBoost||1)*(s.rageUntil>s.t?1.5:1);
+catalogFlush(s);for(let ei=0,initialEnemies=s.enemies.length;ei<initialEnemies;ei++){const e=s.enemies[ei];if(e.dead)continue;if(e.targetLane!=null){let delta=e.targetLane-e.lane;e.lane+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.8);if(Math.abs(e.targetLane-e.lane)<1e-6){e.lane=e.targetLane;e.targetLane=null}}if(e.boss&&(!e.fixed||e.z<=.520001))e.bossAge=(e.bossAge||0)+dt;if(e.kind===5||e.fusionPredator)updatePredator(s,e,dt,locked);if(e.kind===9)shieldAllies(s,e,dt);if(e.kind===10)healAllies(s,e,dt);if(e.burn>0){e.burn-=dt;e.burnTick=(e.burnTick||0)+dt;if(e.burnTick>=.25){damage(e,e.burnDps*e.burnTick);e.burnTick=0;}if(e.dead)continue}e.slow-=dt;if(e.nest){e.shot-=dt;if(e.shot<=0&&e.z>.12){e.shot=1.5;enemy(false,0,e.lane,Math.max(.08,e.z-.05));enemy(false,1,e.lane,Math.max(.08,e.z-.02))}}if(e.blinkCast&&e.z<=.29){e.blinkCast=null;e.blinkSpent=true;}updateHunterBlink(s,e,dt,locked);const previousZ=e.z,previousFormationZ=formationDepth(e);const approach=e.fixed?(e.siegeGuard?.at===null ? .10 : .07):e.nest?0:e.boss?.035:(.040*d.speed*(isEndless(s)?1+Math.min(.5,Math.max(0,s.wave-5)*.05):1))*worldRules[s.world].enemySpeed*kinds[e.kind].speed*(e.speedBoost||1)*(s.rageUntil>s.t?1.5:1);
 const meleeSpeed=e.blinkCast?0:meleeMotion(s,e,dt),walk=approach*(e.slow>0&&!e.fixed?.55:1)*meleeSpeed,advance=locked?0:roadSpeed/48,step=dt*(walk+advance);advanceRoadEntry(e,squadFront?.get(e),step,dt);if(e.melee?.state==='dash'&&previousZ>.115)e.z=Math.max(.115,e.z);if(e.boss)e.z=Math.max(e.fixed?.52:.23,e.z);e.walkSpeed=dt>0?Math.max(0,(previousFormationZ-formationDepth(e))*48/dt-(locked?0:roadSpeed)):0;e.hit-=dt;e.shot-=dt;if(e.boss&&e.hp<e.max*.5&&e.stage===1){e.stage=2;sound('bossRage',e.lane,e.z);announce('首领狂暴！');for(let i=0;i<6;i++)enemy(false,i%2,battleLanes[i%laneCount],Math.min(1.1,e.z+.22))}if([3,6,11,12,14].includes(e.kind))updateRangedAttack(s,e,dt);if((e.boss||![3,6,11,12,14].includes(e.kind))&&e.z<.75&&e.z>.16&&e.shot<=0&&(!e.fixed||e.z<=.520001)){e.shot=e.boss?(e.stage===2?1.15:2.2)/Math.min(3,1+Math.floor(e.bossAge/15)*.22):2.8;if(e.boss){e.lastAttack=s.t;sound('enemyBoss',e.lane,e.z);if(e.z<=.24&&(!e.giant||Math.abs(e.lane-s.x)<e.hitWidth)){hurtArmy(s,s.maxHp*(e.giant?.18:.12)*(1-s.armor)*(1+.08*(s.vulnerability||0)));announce("首领压制！")}for(let l of (e.stage===2?(Math.random()<.5?[-1,0]:[1,2]):[laneRandom()]))s.hostile.push({kind:"boss",lane:l,z:e.z,power:(e.fixed?.18:e.mini?.12:.07)*Math.min(3,1+Math.floor(e.bossAge/15)*.25)*(e.variant===1?1.2:1)*bossBoltPower(e)})}else if(e.kind===5){const direction=Math.random()<.5?-1:1;if(s.wave<6&&!e.predatorPack)e.targetLane=laneClamp(laneNearest(e.lane)+direction);}}}
 if(typeof updateBossSkills==='function')updateBossSkills(s,dt);if(locked){for(const e of s.enemies)if(e.fixed&&!e.dead)bossParts(e);bossSupport(s)}else{s.bossSupplyAt=null;s.bossIntercepts=0;}
 // Move hostile bolts first, but defer player damage until interception resolves.

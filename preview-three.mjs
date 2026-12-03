@@ -56,13 +56,20 @@ export function startHeroPreview() {
   scene.add(stage)
   let actor, role = -1, rotating = true, angle = -.42, targetAngle = -.42, pointer, last, lastTick
   button.onclick = () => { rotating = !rotating; button.textContent = '旋转预览：' + (rotating ? '开' : '关') }
-  canvas.addEventListener('pointerdown', event => { pointer = event.clientX; canvas.setPointerCapture(event.pointerId) })
-  canvas.addEventListener('pointermove', event => {
-    if (pointer === undefined) return
-    targetAngle += (event.clientX - pointer) * .012
-    pointer = event.clientX
+  const fingers=new Map();let zoom=1,pinch=0
+  const distance=()=>{const [a,b]=[...fingers.values()];return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0}
+  const zoomTo=v=>{zoom=Math.max(1,Math.min(1.5,v));camera.zoom=zoom;camera.updateProjectionMatrix();canvas.dataset.previewZoom=String(zoom)}
+  canvas.addEventListener('pointerdown', event => {
+    if(fingers.size>=2)return;fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});pointer=event.clientX;pinch=distance();canvas.setPointerCapture(event.pointerId)
   })
-  for (const event of ['pointerup', 'lostpointercapture']) canvas.addEventListener(event, () => { pointer = undefined })
+  canvas.addEventListener('pointermove', event => {
+    const before=fingers.get(event.pointerId);if(!before)return;
+    fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if(fingers.size===2){const d=distance();if(pinch>0&&d>0)zoomTo(zoom*d/pinch);pinch=d}
+    else targetAngle+=(event.clientX-before.x)*.012;
+  })
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(event,e=>{fingers.delete(e.pointerId);pointer=fingers.size?[...fingers.values()][0].x:undefined;pinch=distance()})
+  canvas.addEventListener('wheel',e=>{e.preventDefault();zoomTo(zoom*Math.exp(-e.deltaY*.0015))},{passive:false})
   let nextFrame, fallback=false, poseClock=0;const poseScratch={};const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
   function failPreview(error) {
     if(fallback)return; fallback=true;
@@ -137,7 +144,7 @@ export function startHeroPreview() {
       actor = null
       delete canvas.dataset.identityRole;delete canvas.dataset.outfitTier;delete canvas.dataset.funCostume;delete canvas.dataset.funParts;delete canvas.dataset.costumeFit;delete canvas.dataset.previewAngle;
       last = lastTick = undefined
-      angle=targetAngle=-.42;pointer=undefined;poseClock=0
+      angle=targetAngle=-.42;pointer=undefined;poseClock=0;fingers.clear();pinch=0;zoomTo(1)
     } else if (!fallback && nextFrame === undefined) nextFrame = requestAnimationFrame(frame)
   })
   observeMenu.observe(menu, { attributes: true, attributeFilter: ['hidden'] })

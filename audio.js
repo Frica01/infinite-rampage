@@ -15,6 +15,31 @@ function setMixGain(p,t,value,seconds){
 /* V2.4.2 — original layered procedural audio, independent of combat RNG. */
 const battleAudio=(()=>{
  let a=null,bus=null,muted=!audioPrefs.values.sfxOn,noise=null,voices=0,shotVoices=0,active=false,lastHaptic=-Infinity,hapticPriority=0;
+ // Offline original Mandarin callouts; trimmed MPEG frames, no network or speech synthesis dependency.
+ const calloutMP3={"playerBlink":"/+MYxAAMYkpAAUEQAP///xuMf8Y////////////+hGUhJ6EIoAIZTnO6HOhGOBi0AwMCHCZcPwQcGP/y7+H1/////7B//b///+MYxAkPQubQAYEoAP////2vVv3V+2RqEqZkZnEBAg0y6ocXORRwz//qdBQhjM7O8TD4UBRcecz0GGZ/0/00FBQf///+wAD//+MYxAcO0Ts2WcNgAv/9MOBvEd9KBiz6HFwg4G9w4s8nc+hxbIDA3nTsG5bYdEMd4pQgEAEUL2jA/f9gwPCf9XoVtstsUsAg/+MYxAYOKYcqWBBMxvXy8Gbq3IbidCmeQK2dDbWSE8+ZCwDtiVkTmmtu2fduKaFLKYwiktxYRGwzlv//////UppHIy0wJfTQ/+MYxAgNASsWWChMxiI9FtnQfxNu2gx9h+o11OwUQFgPxc1ah0bJzhUNI+VqPiYCLb//////99nrR5+eK5OqjMFRKxgDgtPj/+MYxA8NCNrICUoIAk4ljVki2tyj9vzTdTSUkDQFGhMJB0NK//HnYNPER3+FmCcBFAnV9D5ieVIpz/whWGYQ5RnWJPAaXJtt/+MYxBURqjq8AY8QAJYENYlOW4/4rQw5i6BCU7k///////////6lGM/8rmT37C5BZz4xP7AQLvEDoP/9/+9CAAKAAqggp////+MYxAkPSlrhkYEQAP/wT////////9v+zOtv6vR3KdHBm+jFnp97OdbOijwoZa4WBYETL3NOnDRcYEPo91xL+OVVm222AVAA/+MYxAYMicMCWccQAfo3NG/q79hHJOxoWAMONQ8BgRlZw6Kgk8////////0JoEAzvYDCCFYEFFuiKl/45gCATPo2kCMb4aKJ/+MYxA4NAML2WDrQIOm7AU36BufhgDJfJAi19F+3//4diwljzsXO////qvcREiRD///rv7wAxP//uJ84ocj/OIVR8LUfPsk7/+MYxBUM6JbhkU8QAO/jK88prE7FK4ShN3///1hqVBp6jf+moCHP/+DVQNX7rmlgX3XyRe+rDLpS5eRRZ9fjpM7NiT15Spj7/+MYxBwTQgqwAZg4AP64W7qcvCtx4YeiMOxlBx1qaldDjv/////////8ccLx7/JIM3ZYFTv4qJvjgD/R/hn9uh+y2U0oLADY/+MYxAoPGQ7IAYooAItz3lDRkRnACxDo/48c6EUTOCBMD+SSiKJHOkrt3QJVizWf9+aEIUBr/+WlhMhBz//9alQOP/L/9f+2/+MYxAgPCSLcKY8oAFPyEp2jW0f3SzWlHiGYcYx4tnX1iFRUGiwTFhNQsgAB9pBjIAD/g6j/gw4d//////X/v/TV/+f/b/Gs/+MYxAYNoSLYAY8oALJBK2RUq9NQoB0oiClV3klDfJhUpn5HoOCoTc0ecVWeCiZBa3gOxfuPR//////2/rX5zX/Ov84SaRNY/+MYxAoPqQLIAY9IAL8yJlChu9En8aSANJqjEwZ03c6s6w6bzrIMugmsKRu4qrPVFM5b/+gPBnJN//////4jMetCmctaarT3/+MYxAYNCP5MAcwYAda60ZHyGCIAJaKoik2Jpd9f2rK13rNVmzS6zJiJK7Vq1bXGlylszUKAlQXwo6FVTEFNRTMuMTAwVVVV","airstrike":"/+MYxAANKc48AUI4AP//qRlO6BCKACJzyEkb/////////mGMpjHnoIgPBIHwGA4ID43JvwQlHRA4EP/+CEMf//DC/tRVySuU/+MYxAYNuibcAYIQABo4oHI1Q6tES/v9f/////7/1YgP+6ITf/cYELHKMSYhKwk6Wd/LIKMXrDZGZZ///9MQAAnqg/6E35Pn/+MYxAoPUULuYcd4AISI1RY75du7+fmDwLAcFjxMAIAAGDkLMOdzT52ExGuQhTH6PocJjPWUtw+T9cJFUhsCNpU0AgTAx/lE/+MYxAcOmO7RsALMEH2TQdl8tAsKYJ67Q/BMlr6oebrzk9+4lEWcWxBAwcgUZgKwZF3lhaFPt3f/////49C0oQqUJAYYWj6e/+MYxAcNkNbZuBJGLIPnrlRU3dJB4C6qKIVMt7FCxP1Vi84+XQrBEFQHZLHnf/rfDH////y1xITLDYZk6iAEALQK/+IuN5/t/+MYxAsPSa7puAjMeKats6PqCBjlYIdPdz/RE/3f4V/y//+v+8QsOLauDjgQLtMu708Hz///////KeIHRBKV1WBw/9uqeJ8n/+MYxAgO6aLgyUJIAJX5G66GtlCiES6IU53Y5LOkD9y6RKeY80E7/jL/4+/h1RLKVJqbTXYk8LN//////6cXq0Lv24KVHvez/+MYxAcOMWbkAYIoABLpujSIHayMJkIwgVWFRJtg8EhwjxEqf/9luUYg//13cqCwsc65IFg2f9HpIEM/m3hGgMAbNCZ3+aKj/+MYxAkO2sLUyYc4AAbf57kQFftKBN////////////1mohId+qql66zjzDqmTes0xnHVNd/2+cxxIfG3f//9dRbIzaIahgf+/+MYxAgNQcMaecEYAjHgXjfMamN8YF+wAB5TKJ/GunUzr51PO+Zl8yNA46cJCdw4uboACKD4X//9a3sx/8d43yPwtNGFuJjR/+MYxA4LsarwyCgK5looM/f/+qLqLlNOECuymHCTlA60UBr///PNa58p///1LXiHZmiwfDf/d0wMDNEFC8tnf0PmMzwopnkn/+MYxBoNQJtLGBDEJsO8eCn/+VMvDRpBNIKzLf///1qY0VqaJf//68C//7jf/KRLg61huCFPYt75UzhSjUfqOcP2JROHzjc9/+MYxCANGKbAKU8QACRf////2v/6hCAhYIIa7//9WTsDigtkYBH4hjPPmKM/hlANQT4Z1l0xNXfEwBJR6D+c1eXHTH6PT//9/+MYxCYWc6K0yY04ACv////92PY+TKEPlB0ePt//EgqTB2cQGhCPkzP/rN//yBjIaTPOMfM//////zz7jhAgPk7//////+lq/+MYxAcOKxLcAYAQAGYH///qUMQxakBij6o5lan2/1RTFIUx3PYjmMelWdHZznL+jGNpzFOUV7Tq1lPOBldVG2222tAA/6Ny/+MYxAkNORs+WcVIA3iBdGfQUfRUuRjc7qggNIYoDkq1mEzRK0UAtRuKyBWw/8DP/4DniHyF9up2emV2zLcAv9PAduPyF0CC/+MYxA8NII8K+CiEJLDjlzhjTMVPRFIHi4iUZjgVaN5cqMGTglaAn///////9iULkTiKOShAvN4vUGfsp8J/VF62ftPpX1Io/+MYxBUM0VrlcACGBExVnJzCy+upw8+cuuo4OiQFBwuws////////9D7JCq0QcAeVPnoB5PigtZyGdmC7zynzNqZtD9Dtu2Y/+MYxBwMyXLVWDmERFf5W//M3VswC2agtU2zDIYf///////LVaWU6ALhv9U99PGVc0NJ+5kdJPfbg9FhsDOkgusUKiRinw67/+MYxCMM2G7puUsQAv///9H3OLJnhAAVf/////Jq2FC4cKNstmqdKkLgP//CH562w1vOa6R/MgjTJMID//8IGGXFEAhla3Wk/+MYxCoUCdqEAZpoAMCNa//8BiBvhPyWG41JIcxNoo/vq/////////0lF1AJ+e/////1VRFUEQpcEICQ7JQak6P//////6nl"};
+ const calloutBuffers=new Map(),calloutPending=new Set(),calloutPlaying=new Set();
+ let calloutCount=0;
+ function warmCallouts(){
+  if(!a?.decodeAudioData||typeof atob!=='function')return;
+  for(const [type,encoded] of Object.entries(calloutMP3)){
+   if(calloutBuffers.has(type)||calloutPending.has(type))continue;
+   calloutPending.add(type);
+   try{
+    const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+    a.decodeAudioData(bytes.buffer,buffer=>{calloutPending.delete(type);if(buffer?.duration>0)calloutBuffers.set(type,buffer)},()=>{calloutPending.delete(type)});
+   }catch{calloutPending.delete(type)}
+  }
+ }
+ function playCallout(type,t){
+  const buffer=calloutBuffers.get(type);
+  if(!active||!buffer||voices>=24||calloutPlaying.size>=1||typeof document!=='undefined'&&document.hidden)return false;
+  const source=a.createBufferSource(),gain=a.createGain();
+  source.buffer=buffer;gain.gain.value=.78;source.connect(gain);gain.connect(bus);
+  voices++;calloutPlaying.add(source);let released=false;
+  const cleanup=()=>{if(released)return;released=true;voices--;calloutPlaying.delete(source);source.disconnect();gain.disconnect()};
+  source.onended=cleanup;
+  try{source.start(t);calloutCount++;return true}catch{cleanup();return false}
+ }
  const last=Object.create(null),key='rampage-haptics-v1';
  let vibration=false;
  try{vibration=localStorage.getItem(key)==='1'}catch{}
@@ -88,6 +113,7 @@ const battleAudio=(()=>{
   a??=new(window.AudioContext||window.webkitAudioContext)();
   if(!bus){bus=a.createGain();bus.gain.value=muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx;const c=a.createDynamicsCompressor?.();if(c){c.threshold.value=-18;c.knee.value=18;c.ratio.value=4;c.attack.value=.003;c.release.value=.15;bus.connect(c);c.connect(a.destination)}else bus.connect(a.destination)}
   if(a.state!=='running')a.resume()?.catch?.(()=>{});
+  warmCallouts();
  }catch{}}
  function noiseBuffer(){if(!noise&&a.createBuffer){const n=Math.ceil(a.sampleRate*.25);noise=a.createBuffer(1,n,a.sampleRate);const data=noise.getChannelData(0);let seed=72341;for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1}}return noise}
  function layer(spec,t,attenuation,lane,isShot){
@@ -102,7 +128,7 @@ const battleAudio=(()=>{
   o.onended=()=>{if(released)return;released=true;voices--;if(isShot)shotVoices--;o.disconnect();filter?.disconnect();g.disconnect();pan?.disconnect()};
   o.start(t);o.stop(t+dur);
  }
- function stopHaptics(){if(active&&supports()&&vibration){try{navigator.vibrate(0)}catch{}}active=false;lastHaptic=-Infinity;hapticPriority=0}
+ function stopHaptics(){for(const source of calloutPlaying){try{source.stop()}catch{}}if(active&&supports()&&vibration){try{navigator.vibrate(0)}catch{}}active=false;lastHaptic=-Infinity;hapticPriority=0}
  function haptic(type){
   if(!active||!vibration||!supports()||document.hidden)return;
   let pattern=null,priority=1;
@@ -124,10 +150,11 @@ const battleAudio=(()=>{
   const ceiling=priority===3?24:priority===2?21:priority===1?18:14;
   const count=Math.min(layers.length,ceiling-voices,isShot?10-shotVoices:24);
   if(t-(last[type]??-100)<interval||count<=0)return false;
-  last[type]=t;const attenuation=1/(1+Math.max(0,(Number.isFinite(depth)?depth:.045)-.045)*(type.startsWith('hit')?1.4:2.6));
+  last[type]=t;playCallout(type,t);const attenuation=1/(1+Math.max(0,(Number.isFinite(depth)?depth:.045)-.045)*(type.startsWith('hit')?1.4:2.6));
   // Upgrade existing layers rather than introducing extra voices or new cooldown keys.
   const q=isShot&&Number.isInteger(quality)?Math.max(0,Math.min(4,quality)):0,rank=isShot?Math.min(3,Math.floor(Math.max(0,Number.isFinite(level)?level:0)/3)):0;
-  for(let i=0;i<count;i++){
+  const layerCount=Math.min(count,Math.max(0,ceiling-voices));
+  for(let i=0;i<layerCount;i++){
    const l=layers[i],pitch=1+q*.12+rank*.045,modified=(q||rank)?[l[0]*(i===0?1/pitch:pitch),l[1]*(i===0?1/pitch:pitch),l[2]*(1+q*.055+rank*.025),Math.min(.15,l[3]*(1+q*.06+rank*.025)),l[4],l[5]??0]:l;
    layer(modified,t,attenuation,Number.isFinite(lane)?lane:0,isShot)
   }
@@ -135,7 +162,7 @@ const battleAudio=(()=>{
  }
  function syncVibration(){const b=document.getElementById('vibration');if(!b)return;b.disabled=!supports();b.textContent=b.disabled?'震动不可用':'震动'+(vibration?'开':'关');b.setAttribute?.('aria-pressed',String(vibration&&!b.disabled))}
  function toggleVibration(){if(!supports())return false;vibration=!vibration;if(!vibration){try{navigator.vibrate(0)}catch{}}try{localStorage.setItem(key,vibration?'1':'0')}catch{}syncVibration();return vibration}
- return {unlock,play,begin(){if(!active){active=true;lastHaptic=-Infinity;hapticPriority=0}},stopHaptics,toggleVibration,syncVibration,stats(){return {voices,shotVoices}},syncVolume(){if(bus){const p=bus.gain,t=a.currentTime;setMixGain(p,t,muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx,.035)}},toggle(){muted=!muted;audioPrefs.set('sfxOn',!muted);this.syncVolume();return muted}};
+ return {unlock,play,begin(){if(!active){active=true;lastHaptic=-Infinity;hapticPriority=0}},stopHaptics,toggleVibration,syncVibration,stats(){return {voices,shotVoices,calloutReady:calloutBuffers.size,calloutPlaying:calloutPlaying.size,calloutCount}},syncVolume(){if(bus){const p=bus.gain,t=a.currentTime;setMixGain(p,t,muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx,.035)}},toggle(){muted=!muted;audioPrefs.set('sfxOn',!muted);this.syncVolume();return muted}};
 })();
 document.addEventListener('pointerdown',()=>battleAudio.unlock());document.addEventListener('keydown',()=>battleAudio.unlock());document.addEventListener('click',()=>battleAudio.unlock());
 document.getElementById('sound').onclick=()=>{battleAudio.unlock();battleAudio.toggle();syncAudioControls()};

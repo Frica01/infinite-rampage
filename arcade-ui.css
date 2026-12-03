@@ -410,3 +410,11 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 #hud #skillDock #manualSurge,#hud #skillDock #airstrikeButton{width:clamp(100px,28vw,120px);height:52px;min-height:52px;max-height:52px}
 #hud #skillDock button small{white-space:normal;overflow:visible;text-overflow:clip;line-height:12px;font-size:10px}
 @media(max-height:460px) and (orientation:landscape){#topBattleHUD{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}#hud .combatHud{min-width:min(100%,272px);max-width:100%}#hud #skillDock{align-self:start;gap:4px}#hud #skillDock #manualSurge,#hud #skillDock #airstrikeButton{width:108px;height:48px;min-height:48px;max-height:48px}}
+
+/* PLAYER REVOLUTION */
+#menu #heroHall-evolution #outfitEquipAction{width:100%;min-height:44px;margin:5px 0;background:linear-gradient(135deg,#80e2b6,#36a792);color:#133a38;font-weight:800}
+#menu #heroHall-costumes .funWardrobeBody{position:static;background:#203341;border:1px solid #527481;border-radius:9px;padding:6px;margin:3px 0 8px;grid-template-columns:52px minmax(0,1fr)}
+#menu #heroHall-costumes #funCostumePortrait{width:52px;height:64px;object-fit:contain}
+#menu #heroHall-costumes #funCostumeAction:not(:disabled){background:linear-gradient(135deg,#89efc4,#3caa99);color:#143c37;font-weight:850}
+#menu #heroHall-costumes #funCostumeCards button{min-height:74px}
+@media(min-width:621px),(orientation:landscape){#menu .heroHallPreview{position:sticky;top:0}}

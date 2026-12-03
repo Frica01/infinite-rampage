@@ -12,6 +12,10 @@ const src=['visuals.js','boss-skills.js','game.js'].map(f=>fs.readFileSync(f,'ut
  assert.equal(run('endlessPressure({mode:"endless",wave:6})'),four?1.19:1);
  assert.equal(run('endlessPressure({mode:"campaign",wave:13})'),1);
  assert(run('endlessPressure({mode:"endless",wave:13})===endlessPressure({mode:"endless",wave:13,damage:1e9})'));
+ assert(run('endlessPressure({mode:"endless",wave:10})>Math.pow(1.19,5)'));
+ assert(run('arrivalSpeed({mode:"endless",wave:10,world:0,t:0},0,{speed:1})>arrivalSpeed({mode:"campaign",wave:10,world:0,t:0},0,{speed:1})'));
+ assert(run('arrivalSpeed({mode:"endless",wave:3,world:0,t:0},0,{speed:1})===arrivalSpeed({mode:"campaign",wave:3,world:0,t:0},0,{speed:1})'));
+ assert(run('!extremeSurge({mode:"endless",wave:8},{surge:true})&&extremeSurge({mode:"endless",wave:9},{surge:true})&&!extremeSurge({mode:"endless",wave:9},{surge:true,rest:true})&&!extremeSurge({mode:"campaign",wave:15},{surge:true})'));
  run('start("endless");s.wave=5;s.t=88;s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);update(.01);var e=s.enemies.find(e=>e.fixed)');
  assert.equal(run('!!e.siegeGuard'),four);
  if(four){
