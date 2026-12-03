@@ -11,6 +11,7 @@ import {rebirthHeroEvidence} from './rebirth-hero-browser.mjs'
 import {lobbyFeedbackEvidence} from './lobby-feedback-browser.mjs'
 import {locomotionFeedbackEvidence} from './locomotion-feedback-browser.mjs'
 import {ecologyFeedbackEvidence} from './ecology-feedback-browser.mjs'
+import {dopamineSurgeEvidence} from './dopamine-surge-browser.mjs'
 const root=resolve('dist'),out=resolve('tests/v246-ui-evidence')
 await mkdir(out,{recursive:true})
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary','.svg':'image/svg+xml'}
@@ -298,6 +299,7 @@ try{
  results.push(...await lobbyFeedbackEvidence(browser,server.address().port,out,'Canvas'))
  results.push(...await locomotionFeedbackEvidence(browser,server.address().port,out,'Canvas'))
  results.push(...await ecologyFeedbackEvidence(browser,server.address().port,out,'Canvas'))
+ results.push(...await dopamineSurgeEvidence(browser,server.address().port,out,'Canvas'))
  console.log('PASS: RELEASE CHECK native Chromium WebAudio, volume synchronization/persistence and stage 8 defeat-upgrade-retry on both orientations');
  console.log('PASS: production browser, 3 full viewport checks plus landscape result/retry, six UI screens, real portraits, no page errors or horizontal overflow')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}
