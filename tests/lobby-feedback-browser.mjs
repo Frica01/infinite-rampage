@@ -34,7 +34,9 @@ export async function lobbyFeedbackEvidence(browser,port,out,engine){
      assert(await page.locator('#heroOutfit option').nth(2).isDisabled())
      const before=await page.evaluate(()=>localStorage.getItem('rampage-v01'))
      await page.locator('#outfitPreview2').click()
-     const feedback=await page.locator('#outfitPreview2').evaluate(e=>e.getAnimations().some(a=>a.effect?.getTiming().duration===260));assert(feedback,'missing click glow');
+     const feedback=await page.locator('#outfitPreview2').evaluate(e=>{const a=e.getAnimations().find(a=>a.effect?.getTiming().duration===260);if(!a)return false;a.pause();a.currentTime=75;return true});assert(feedback,'missing click glow');
+     await page.screenshot({path:resolve(out,'dopamine-i-glow-'+width+'x'+height+'.png')});
+     await page.locator('#outfitPreview2').evaluate(e=>e.getAnimations().forEach(a=>a.cancel()));
      if(engine==='three-webgl2')await page.waitForFunction(()=>$('heroPreview').dataset.outfitTier==='2')
      assert.equal(await page.evaluate(()=>wardrobeEntry(0).outfit),1)
      assert.equal(await page.evaluate(()=>localStorage.getItem('rampage-v01')),before)
@@ -63,6 +65,7 @@ export async function lobbyFeedbackEvidence(browser,port,out,engine){
    assert.equal(await page.evaluate(()=>s.outfitTier),0)
    await page.locator('#pause').click();assert(await page.locator('#overlay').isVisible())
    assert.equal(await page.locator('#resume').evaluate(e=>getComputedStyle(e).fontSize),'13px')
+   await page.locator('#overlay').evaluate(async e=>{await Promise.all(e.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))})
    await page.screenshot({path:resolve(out,'dopamine-i-pause-'+width+'x'+height+'.png')})
    await page.locator('#home').click()
    await page.evaluate(()=>menu())
