@@ -8,7 +8,7 @@ export async function dopamineAirstrikeEvidence(browser,port,out,engine){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:width<900,reducedMotion:reduce?'reduce':'no-preference'}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   try{
-   await page.goto('http://127.0.0.1:'+port+'/?view=0');await page.waitForFunction(e=>window.__battleRenderStats?.engine===e,engine,{timeout:60000});
+   await page.goto('http://127.0.0.1:'+port+'/?view=0');await page.mouse.click(3,3);await page.waitForFunction(()=>battleAudio.stats().calloutReady===2,undefined,{timeout:15000});await page.waitForFunction(e=>window.__battleRenderStats?.engine===e,engine,{timeout:60000});
    await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=9;s.crit=0;
     for(let i=0;i<25;i++){enemy(false,0,0,.4);damage(s.enemies.at(-1),1e12)}s.enemies=[];s.defeated=[];
     for(const [k,l,z] of [[0,-1,.42],[4,0,.45],[5,1,.51],[2,2,.55]]){enemy(false,k,l,z);let e=s.enemies.at(-1);e.elite=false;e.shield=0;e.hp=e.max=1000;e.armorBroken=true}
@@ -18,8 +18,8 @@ export async function dopamineAirstrikeEvidence(browser,port,out,engine){
    const layout=await page.evaluate(()=>{const a=$('airstrikeButton').getBoundingClientRect(),b=$('blinkControls').getBoundingClientRect(),m=$('manualSurge').getBoundingClientRect();const overlaps=(x,y)=>x.left<y.right&&x.right>y.left&&x.top<y.bottom&&x.bottom>y.top;const h=document.querySelector('.combatHud').getBoundingClientRect();return Math.abs(a.right-m.right)<=1&&m.bottom+3<=a.top&&!overlaps(a,h)&&!overlaps(m,h)&&a.left>=0&&a.right<=innerWidth&&a.top>=0&&a.bottom<=innerHeight&&!overlaps(a,b)&&!overlaps(a,m)&&a.bottom<=innerHeight*.60&&m.bottom<=innerHeight*.60&&[a,m].every(r=>r.height>=44)&&[.125,.375,.625,.875].every(x=>document.elementFromPoint(innerWidth*x,innerHeight*.70)===$('game'))});assert(layout,'skill HUD overlaps or intercepts walking');
    await page.screenshot({path:resolve(out,'dopamine-airstrike-ready-'+tag+'.png')});
    if(width<900)await b.tap();else await b.click();
-   const result=await page.evaluate(()=>{phase='pause';s.t=s.airstrikeFX.at+.24;draw(0);return {kills:s.airstrikeFX.kills,energy:s.airstrikeEnergy,uses:s.airstrikeUses,survivors:s.enemies.filter(e=>!e.dead).map(e=>({kind:e.kind,hp:e.hp})),engine:window.__battleRenderStats.engine}});
-   assert.equal(result.engine,engine);assert.equal(result.kills,2);assert.equal(result.energy,0);assert.equal(result.uses,1);assert.deepEqual(result.survivors,[{kind:5,hp:700},{kind:2,hp:850}]);
+   const result=await page.evaluate(()=>{const audio=battleAudio.stats();phase='pause';s.t=s.airstrikeFX.at+.24;draw(0);return {audio,kills:s.airstrikeFX.kills,energy:s.airstrikeEnergy,uses:s.airstrikeUses,survivors:s.enemies.filter(e=>!e.dead).map(e=>({kind:e.kind,hp:e.hp})),engine:window.__battleRenderStats.engine}});
+   assert.equal(result.engine,engine);assert.equal(result.audio.calloutReady,2);assert.equal(result.audio.calloutCount,1);assert(result.audio.voices<=24);assert.equal(result.kills,2);assert.equal(result.energy,0);assert.equal(result.uses,1);assert.deepEqual(result.survivors,[{kind:5,hp:700},{kind:2,hp:850}]);
    // Same frozen battle, advance only presentation time; compare actual composed PNGs.
    const paint=async age=>{await page.evaluate(async age=>{s.airstrikeFX.at=s.t-age;for(let i=0;i<3;i++){await new Promise(r=>requestAnimationFrame(r));draw(0)}},age);assert.equal(await page.evaluate(()=>window.__battleRenderStats.engine),engine)};
    const duration=await page.evaluate(()=>airstrikeDuration);assert.equal(duration,2.30);await paint(duration+.10);const base=await page.screenshot({path:resolve(out,'dopamine-airstrike-after-'+tag+'.png')});
@@ -47,8 +47,11 @@ export async function dopamineAirstrikeEvidence(browser,port,out,engine){
     natural=await page.evaluate(async()=>{const ages=[];const start=performance.now();let last=-1;while(performance.now()-start<20000){await new Promise(r=>requestAnimationFrame(r));const age=s.t-s.airstrikeFX.at;if(age>last){ages.push(age);last=age}if(age>=2.35)break}phase='pause';draw(0);return ages});
     assert(natural.length>=8&&natural.some(a=>a>.17&&a<.49)&&natural.some(a=>a>=.49&&a<.95)&&natural.some(a=>a>=.95&&a<1.46)&&natural.some(a=>a>=1.46&&a<2.30)&&natural.at(-1)>=2.35,'live strike sequence did not finish');
    }
+   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.x=s.lane=-1;s.playerBlinkReady=0;draw(0)});
+   await page.waitForFunction(()=>battleAudio.stats().calloutPlaying===0,undefined,{timeout:10000});
+   const blink=await page.evaluate(()=>{const before=battleAudio.stats().calloutCount;const first=playerBlink(s,1,1),second=playerBlink(s,1,2);return {first,second,before,after:battleAudio.stats().calloutCount}});assert(blink.first&&!blink.second&&blink.after===blink.before+1,JSON.stringify(blink));
    await page.evaluate(()=>{start('campaign');draw(0)});assert(await b.isVisible());assert(await b.isDisabled());assert.match(await b.getAttribute('aria-label'),/0%/);
-   assert.deepEqual(errors,[]);const report={mode:'PLAYER REVOLUTION IV target-only divine palm',engine,width,height,reduce,duration,...result,samples,targetOnly,natural};await writeFile(resolve(out,'player-experience-airstrike-'+tag+'.json'),JSON.stringify(report,null,2));results.push(report)
+   assert.deepEqual(errors,[]);const report={mode:'PLAYER REVOLUTION IV target-only divine palm',engine,width,height,reduce,duration,...result,samples,targetOnly,natural,blink};await writeFile(resolve(out,'player-experience-airstrike-'+tag+'.json'),JSON.stringify(report,null,2));results.push(report)
   }finally{await page.close()}
  }
  return results
