@@ -92,6 +92,7 @@ test('常驻路标只占用车道分隔线，滚动接缝连续', async () => {
   assert.deepEqual([...new Set(laneDashes.map(([x]) => x))], [-2.15,0,2.15])
   const firstLine = laneDashes.filter(([x]) => x === -2.15)
   assert.equal(firstLine[0][2] - firstLine[1][2], 3)
-  const span=world.roadSpan();assert.equal(span.far,-1.65*48);assert(firstLine.every(([, , z])=>z-.575>=span.far&&z+3+.575<=span.near));
-  assert(firstLine.length>=40); // enough short-period tiles to cover the full visible road
+  const span=world.roadSpan();assert.equal(span.far,-4.5*48);assert.equal(span.near,50);assert.equal(span.width,2.15*4.19);assert(firstLine.some(([, ,z])=>z<-1.65*48));assert(firstLine.every(([, , z])=>z-.575>=span.far&&z+3+.575<=span.near));
+  assert(firstLine.length>=85&&firstLine.length<=90); // fixed, extended instance budget
+  assert(laneDashes.length<=270);
 })

@@ -107,13 +107,21 @@ function canvasRoadPoint(l,z,w,h,shake=0,height=0){
  const depth=Math.max(-.11,Math.min(1.65,z)),p=.35/(depth+.35),width=Math.min(w*.89,h*.85*(laneCount/3));
  return {x:w/2+(l-laneCenter)*width/laneCount*p,y:h*(.07+.78*p)+shake,k:1.2/(1+depth*4.5)+.13};
 }
-function drawRoadMarkings2d(ctx,P,time){
+// Road-only extension. The existing entity/gate projection remains clamped at 1.65.
+const visualRoadFar2d=4.5;
+function canvasVisualRoadPoint(P,l,z,w,h){
+ if(z<=1.65||typeof rebirthAngle!=='undefined'&&rebirthAngle)return P(l,z);
+ const edge=P(l,1.65),center=P(laneCenter,1.65),p=.35/(Math.min(visualRoadFar2d,z)+.35),old=.35/2;
+ return {x:center.x+(edge.x-center.x)*p/old,y:edge.y+h*.78*(p-old),k:1.2/(1+Math.min(visualRoadFar2d,z)*4.5)+.13};
+}
+function drawRoadMarkings2d(ctx,P,time,far=1.65){
  const travel=roadDistance(time)/48;
  ctx.save();
  const dashSpacing=3/48;
  ctx.strokeStyle='#aeae9fa0';
- for(let i=-1;i<=24;i++){
-  const z=i*dashSpacing-travel%dashSpacing;if(z<-.11)continue;
+ for(let i=-1;i<=Math.ceil(far/dashSpacing);i++){
+  const z=i*dashSpacing-travel%dashSpacing;if(z<-.11||z+.026>far)continue;
+  ctx.globalAlpha=z<=1.45?1:Math.max(0,(far-z)/(far-1.45));
   for(const lane of battleLanes.slice(0,-1).map(l=>l+.5)){
    const near=P(lane,z),far=P(lane,z+.026);
    ctx.lineWidth=Math.max(1,2.4*near.k);
@@ -121,9 +129,10 @@ function drawRoadMarkings2d(ctx,P,time){
   }
  }
  const postSpacing=14/48;
- for(let i=0;i<=5;i++){
+ for(let i=0;i<=Math.ceil(far/postSpacing);i++){
   const z=i*postSpacing-((6/48+travel)%postSpacing);
-  if(z<0)continue;
+  if(z<0||z>far)continue;
+  ctx.globalAlpha=z<=1.45?1:Math.max(0,(far-z)/(far-1.45));
   for(const side of [-1,1]){
    const p=P(laneCenter+side*(laneCount/2+.3),z),width=4.5*p.k,height=14*p.k;
    ctx.fillStyle='#59656b';ctx.fillRect(p.x-width/2,p.y-height,width,height);
@@ -189,14 +198,22 @@ function drawBattleRoad2d(ctx,P,w,h,index,time){
    }
   }
  }
- const near=typeof rebirthAngle!=='undefined'&&rebirthAngle?rebirthRoadNear(w,h):-.11;
- const roadShape=half=>[P(laneCenter-half,1.65),P(laneCenter+half,1.65),P(laneCenter+half,near),P(laneCenter-half,near)];
- scenePolygon2d(ctx,roadShape(laneCount/2+.19),p.curb);scenePolygon2d(ctx,roadShape(laneCount/2+.07),p.near);
- const asphalt=ctx.createLinearGradient(0,h*.34,0,h);asphalt.addColorStop(0,p.far);asphalt.addColorStop(.45,p.road);asphalt.addColorStop(1,p.road);
+ const experimental=typeof rebirthAngle!=='undefined'&&rebirthAngle;
+ const near=experimental?rebirthRoadNear(w,h):-.11,far=experimental?1.65:visualRoadFar2d;
+ const R=(l,z)=>canvasVisualRoadPoint(P,l,z,w,h),farY=R(laneCenter,far).y,edgeY=R(laneCenter,1.65).y;
+ const roadShape=half=>[R(laneCenter-half,far),R(laneCenter+half,far),R(laneCenter+half,near),R(laneCenter-half,near)];
+ // Transparent end blends with the existing sky/ground rather than exposing a hard edge.
+ const fade=color=>{if(experimental)return color;const g=ctx.createLinearGradient(0,farY,0,edgeY);g.addColorStop(0,color+'00');g.addColorStop(1,color);return g};
+ scenePolygon2d(ctx,roadShape(laneCount/2+.19),fade(p.curb));scenePolygon2d(ctx,roadShape(laneCount/2+.07),fade(p.near));
+ const asphalt=ctx.createLinearGradient(0,experimental?h*.34:farY,0,h);
+ if(!experimental){asphalt.addColorStop(0,p.far+'00');asphalt.addColorStop(Math.max(0,Math.min(.4,(edgeY-farY)/(h-farY))),p.far);asphalt.addColorStop(Math.max(0,Math.min(.5,(h*.34-farY)/(h-farY))),p.far)}
+ else asphalt.addColorStop(0,p.far);
+ asphalt.addColorStop(experimental?.45:Math.max(.51,Math.min(.95,(h*.637-farY)/(h-farY))),p.road);asphalt.addColorStop(1,p.road);
  scenePolygon2d(ctx,roadShape(laneCount/2),asphalt);
- // Subtle tire lanes stay below battle objects and never suggest extra playable lanes.
- for(const lane of battleLanes)scenePolygon2d(ctx,[P(lane-.13,1.65),P(lane+.13,1.65),P(lane+.13,near),P(lane-.13,near)],'#1724310d');
- drawRoadMarkings2d(ctx,P,time);
+ // Continuous shoulder rails and tire marks, without extra playable lanes.
+ for(const side of [-1,1]){const l=laneCenter+side*(laneCount/2+.12);scenePolygon2d(ctx,[R(l-.025,far),R(l+.025,far),R(l+.025,near),R(l-.025,near)],fade(p.curb))}
+ for(const lane of battleLanes)scenePolygon2d(ctx,[R(lane-.13,far),R(lane+.13,far),R(lane+.13,near),R(lane-.13,near)],experimental?'#1724310d':(()=>{const g=ctx.createLinearGradient(0,farY,0,edgeY);g.addColorStop(0,'#17243100');g.addColorStop(1,'#1724310d');return g})());
+ drawRoadMarkings2d(ctx,R,time,far);
 }
 // Screen-space energy veil: a translucent cue on the actual projected aperture.
  // Kept independent of Three.js depth, bloom, optional bullets and particle budgets.
