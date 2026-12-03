@@ -49,13 +49,18 @@ export async function rebirthHeroEvidence(browser,port,out,engine){
         const read=()=>ctx.getImageData(0,0,canvas.width,canvas.height).data;
         const diff=(a,b)=>{let changed=0,alpha=0;for(let i=0;i<a.length;i+=4){if(a[i+3])alpha++;if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])changed++}return {changed,alpha}};
         const ordinary=read(),ordinaryImage=canvas.toDataURL();
-        // Reference deliberately clears canvas state, then uses the same production renderer.
-        resetForeground();draw(0);const reference=read(),referenceImage=canvas.toDataURL();
+        // Dirty the old bitmap before exercising the actual round-reset path.
+        const contaminate=()=>{ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.fillStyle='#ff00ff';ctx.fillRect(2,Math.floor(canvas.height*.35),32,16);ctx.restore()};
+        contaminate();const beforeReset=read();
+        const dimensions=[canvas.width,canvas.height];
+        resetForeground();const afterReset=read(),resetAlpha=diff(afterReset,afterReset).alpha;
+        const resetTransform=ctx.getTransform(),resetSize=canvas.width===dimensions[0]&&canvas.height===dimensions[1];
+        draw(0);const reference=read(),referenceImage=canvas.toDataURL();
         // Negative control: insert a conspicuous artificial stale label in the prior frame,
         // then verify the normal renderer erases it, with no special clear in between.
-        ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.fillStyle='#ff00ff';ctx.fillRect(2,Math.floor(canvas.height*.35),32,16);ctx.restore();
+        contaminate();
         const contaminated=read();draw(0);const repainted=read();
-        return {...result,ordinary:diff(ordinary,reference),control:diff(contaminated,reference),repainted:diff(repainted,reference),ordinaryImage,referenceImage}
+        return {...result,resetControl:diff(beforeReset,ordinary),resetAlpha,resetSize,resetTransform:resetTransform.a===D&&resetTransform.d===D&&resetTransform.b===0&&resetTransform.c===0&&resetTransform.e===0&&resetTransform.f===0,referenceAlpha:diff(reference,reference).alpha,ordinary:diff(ordinary,reference),control:diff(contaminated,reference),repainted:diff(repainted,reference),ordinaryImage,referenceImage}
       },{role,tier,engine})
       // Save the actual composited battle and forensic evidence BEFORE any assertion.
       const tag='rebirth-outfit-'+role+'-'+tier+'-'+width+'x'+height;
@@ -63,14 +68,14 @@ export async function rebirthHeroEvidence(browser,port,out,engine){
       const {ordinaryImage,referenceImage,...diagnostic}=painted;
       if(engine==='three-webgl2'){
         await writeFile(resolve(out,tag+'-diagnostic.json'),JSON.stringify(diagnostic,null,2));
-        if(painted.ordinary.changed||painted.repainted.changed||!painted.heroVisible){
+        if(painted.ordinary.changed||painted.repainted.changed||painted.resetAlpha||painted.referenceAlpha||!painted.heroVisible){
           await writeFile(resolve(out,tag+'-ordinary-overlay.png'),Buffer.from(ordinaryImage.split(',')[1],'base64'));
           await writeFile(resolve(out,tag+'-reference-overlay.png'),Buffer.from(referenceImage.split(',')[1],'base64'));
         }
       }
       assert.equal(painted.engine,engine);assert.equal(painted.role,role);assert.equal(painted.tier,tier);assert(painted.empty);
       if(engine==='three-webgl2'){
-        assert.equal(painted.identity?.role,role);assert.equal(painted.identity?.tier,tier);assert(painted.sceneVisible);assert(painted.heroVisible,JSON.stringify(diagnostic));assert.equal(painted.gateLabels,0);assert(painted.control.changed>0,'negative control must actually dirty the overlay');assert.equal(painted.ordinary.changed,0,JSON.stringify(diagnostic));assert.equal(painted.repainted.changed,0,JSON.stringify(diagnostic));
+        assert.equal(painted.identity?.role,role);assert.equal(painted.identity?.tier,tier);assert(painted.sceneVisible);assert(painted.heroVisible,JSON.stringify(diagnostic));assert.equal(painted.gateLabels,0);assert(painted.resetControl.changed>0,'reset control must dirty the bitmap');assert.equal(painted.resetAlpha,0,JSON.stringify(diagnostic));assert(painted.resetSize);assert(painted.resetTransform);assert.equal(painted.referenceAlpha,0,JSON.stringify(diagnostic));assert(painted.control.changed>0,'negative control must actually dirty the overlay');assert.equal(painted.ordinary.changed,0,JSON.stringify(diagnostic));assert.equal(painted.repainted.changed,0,JSON.stringify(diagnostic));
       }
       results.push({width,height,mode:'REBIRTH FINAL painted outfit evidence',...diagnostic})
       await page.evaluate(()=>menu())
