@@ -18,6 +18,7 @@ jobs:
     outputs:
       full: ${{ steps.plan.outputs.full }}
       groups: ${{ steps.plan.outputs.groups }}
+      verify_scopes: ${{ steps.plan.outputs.verify_scopes }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,6 +33,11 @@ jobs:
         run: |
           node .github/ci/release-gate.cjs --self-test
           node .github/ci/plan.cjs --plan
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-plan-${{ github.run_attempt }}
+          path: ci-plan.json
+          if-no-files-found: error
   smart:
     name: SMART ${{ matrix.group }}
     needs: fast
@@ -47,6 +53,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -61,6 +68,7 @@ jobs:
           path: |
             tests/v251-webgl-evidence/
             tests/v246-ui-evidence/
+            tests/scoped-feedback-evidence/
             tests/v251-balance.json
             tests/v272-balance.json
             tests/v277-comparison.json
@@ -68,6 +76,32 @@ jobs:
             tests/v281-samples.json
             tests/player-revolution-balance.json
           if-no-files-found: ignore
+  migration-scopes:
+    name: Migration scope ${{ matrix.group }}
+    needs: fast
+    if: ${{ needs.fast.outputs.verify_scopes == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [audio, effects]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Execute independent scope entry point
+        env:
+          CI_GROUP: ${{ matrix.group }}
+        run: bash .github/ci/smart.sh "$CI_GROUP"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: migration-${{ matrix.group }}-evidence
+          path: tests/scoped-feedback-evidence/
+          if-no-files-found: warn
   full:
     name: FULL fallback
     needs: fast
