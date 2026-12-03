@@ -19,6 +19,9 @@ const skinTints = [null, '#ff9ae9', '#ffe299', '#8de9ff', '#c8a4ff', '#80f0c7', 
 // Restrained identity tint for original costumes, preserving dark trim and actual model textures.
 const heroIdentityTints=['#b2fff1','#fff1c3','#eadbff','#b9e6ff']
 const unitModels = [null, supportHumanModels[0], supportHumanModels[2], supportHumanModels[3], 'Vehicle_Pickup_Armored', 'Mech_FinnTheFrog', supportHumanModels[2], supportHumanModels[1]]
+// Shared low-poly inherited traits; pooled actors reuse meshes.
+const fusionTraitGeometries=[new T.BoxGeometry(.24,.32,.16),new T.OctahedronGeometry(.20,0),new T.ConeGeometry(.13,.34,5)]
+const fusionTraitMaterials=['#78c4ec','#66ffda','#ffce7c'].map(color=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.32,roughness:.65}))
 const blockedContext = { alpha: false, antialias: false, powerPreference: 'high-performance', stencil: false }
 
 export function createBattleRenderer(canvas, adapters) {
@@ -61,6 +64,7 @@ export function createBattleRenderer(canvas, adapters) {
     const actor = actors.get(id)
     if (!actor) return
     actors.delete(id)
+    if(actor.fusionDecor)actor.fusionDecor.visible=false
     if (!pooled) { actor.dispose(); return }
     actor.root.removeFromParent()
     actor.reset()
@@ -158,7 +162,17 @@ export function createBattleRenderer(canvas, adapters) {
     return ok
   }
 
-  function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.kind===5&&e.feeds>=2?'#e8a0ff':e.kind===5&&e.feeds===1?'#c69bff':e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':(['#a6ff81','#ffc287','#ffac80','#a3bcff','#80ffd4','#e7a4ff','#ffe2a2','#ff9a7d','#ffffff','#8bd9ff','#8bffcb','#ffd477','#c0a2ff','#ffab86','#81ffe3'][e.kind]??'#ffffff')}
+  function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.feeds>=2?'#e8a0ff':e.feeds===1?'#c69bff':e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':(['#a6ff81','#ffc287','#ffac80','#a3bcff','#80ffd4','#e7a4ff','#ffe2a2','#ff9a7d','#ffffff','#8bd9ff','#8bffcb','#ffd477','#c0a2ff','#ffab86','#81ffe3'][e.kind]??'#ffffff')}
+  function updateFusionTraits(actor,enemy,dead){
+    const kinds=enemy.feedKinds;
+    if(dead||!kinds?.length){if(actor.fusionDecor)actor.fusionDecor.visible=false;return}
+    if(!actor.fusionDecor){actor.fusionDecor=new T.Group();for(let i=0;i<2;i++)actor.fusionDecor.add(new T.Mesh(fusionTraitGeometries[0],fusionTraitMaterials[0]));actor.root.add(actor.fusionDecor)}
+    actor.fusionDecor.visible=true;
+    for(let i=0;i<2;i++){const mesh=actor.fusionDecor.children[i],k=kinds[i];mesh.visible=k!=null;if(k==null)continue;
+      const type=[2,9].includes(k)?0:[3,6,10].includes(k)?1:2;
+      mesh.geometry=fusionTraitGeometries[type];mesh.material=fusionTraitMaterials[type];mesh.position.set((i===0?-1:1)*.28,.70,.02);mesh.rotation.z=type===2?(i===0?.38:-.38):0;
+    }
+  }
   function drawEnemy(enemy, playerLane, time, timing, dead = false, quality='medium') {
     if(dead&&!enemy.boss&&!enemy.nest&&time-enemy.deathTime>=(adapters.deathBodyPose?.(enemy,0).duration??.58))return
     const { key, height: tall, horizontal } = enemyAppearance(enemy)
@@ -170,7 +184,7 @@ export function createBattleRenderer(canvas, adapters) {
     if(!gait){const seed=(++serial*.618)%1;gait={seed,phase:seed};farSeeds.set(enemy,gait)}
     const fast=[1,3,4,5].includes(enemy.kind)
     if(!dead)advanceEnemyGait(gait,enemy.walkSpeed,fast,timing.dt)
-    if (!dead && drawFar(enemy,key,tall,horizontal,playerLane,time,quality,gait)) return
+    if (!dead && !(enemy.feeds&&enemy.z<=1.12) && !enemy.feedCast && drawFar(enemy,key,tall,horizontal,playerLane,time,quality,gait)) return
     const actor = obtain(enemy, key)
     if (!actor) return
     actor.shadows?.(enemy.boss || enemy.z < .65)
@@ -197,6 +211,7 @@ export function createBattleRenderer(canvas, adapters) {
     if (dead) actor.root.position.y += Math.min(.09, age * .25) * tall * .12
     const deathScale=dead?(adapters.elasticDeath?.(age,enemy.boss||enemy.nest)??Math.max(.01,1-T.MathUtils.smoothstep(age,1.30,1.64))):1;
     actor.root.scale.set(horizontal*deathScale,tall*deathScale,horizontal*deathScale)
+    updateFusionTraits(actor,enemy,dead)
     const destruction=dead&&adapters.deathBodyPose?.(enemy,age)
     if(destruction&&!enemy.boss&&!enemy.nest){actor.root.scale.set(horizontal*destruction.scale*destruction.width,tall*destruction.scale*destruction.height,horizontal*destruction.scale*destruction.width);actor.root.position.y+=destruction.lift}
     if (!dead || actor.start) {
@@ -216,7 +231,7 @@ export function createBattleRenderer(canvas, adapters) {
       if (shieldFlash > .15) color = '#a9e8ff'
       if (reaction > .10) color = '#ffd2a0'
     }
-    actor.color(color, dead || enemy.nest ? 0 : (color==='#ffffff'?0:enemy.kind===5&&enemy.feeds?.32:.20))
+    actor.color(color, dead || enemy.nest ? 0 : (color==='#ffffff'?0:enemy.feeds?.32:.20))
     actor.animationLag += timing.dt
     const interval = !enemy.boss && !dead ? (enemy.z > 1 ? (pressure < .83 ? .25 : .18) : enemy.z > .72 ? (pressure < .83 ? .15 : .10) : enemy.z > .40 ? .05 : pressure < .83 ? .033 : 0) : 0
     const distant = !enemy.boss && !dead && !enemy.rangedCast && !winding && !dashing && enemy.z > .72

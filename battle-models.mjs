@@ -310,7 +310,7 @@ export function enemyAppearance(enemy) {
   const baseHeight=height;
   if(enemy.boss||enemy.giant||enemy.worldBoss||enemy.fixed)return {key,height,horizontal:height,baseHeight};
   const growth=enemy.small?1.05:enemy.mutation==='巨型'?1.10:([1.22,1.16,1.35,1.24,1.14,1.25,1.21,1.20,1,1.34,1.23,1.22,1.24,1.32,1.24][enemy.kind]??1.15);
-  height=Math.min(4.6,baseHeight*growth*(enemy.kind===5?1+.12*Math.min(2,enemy.feeds||0):1));
+  height=Math.min(4.6,baseHeight*growth*(enemy.feedVisualScale??(enemy.feeds>=2?1.75:enemy.feeds===1?1.35:1)));
   const desired=enemy.small?1.05:enemy.mutation==='巨型'?1.04:[2,9,13].includes(enemy.kind)?1.12:1.08;
   // Width growth is bounded by model footprint; never make the previous silhouette narrower.
   const footprint=models.get(key)?.footprint??1;

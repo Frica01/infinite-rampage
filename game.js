@@ -849,12 +849,15 @@ function endlessEcologySquad(a,available,d){
 }
 // Predation replaces existing natural slots, never adds free enemies.
 const predatorPair=[0,5],predatorTrio=[0,0,5];
+// Last member absorbs preceding species; preserve first alien pack and normal spawn budget.
+const fusionPairs=[predatorPair,[2,5],[3,1],[6,4],[9,0],[10,6]],fusionTrios=[predatorTrio,[0,2,5],[0,3,1],[1,6,4],[1,9,0],[0,10,6]];
+function isFusionPack(types){return fusionPairs.includes(types)||fusionTrios.includes(types)}
 function naturalPredatorSquad(a,available,d){
  if(a.mode!=='endless'||a.wave<3||available<2||d.rest||a.t<(a.nextPredatorAt??0)||a.enemies.some(e=>!e.dead&&(e.predatorPack||e.fixed)))return null;
  // The first established exotic/eco rotation remains available in wave six and later.
  if(a.wave>=6&&!(a.epochTurns>0))return null;
  if(extremeSurge(a,d))return null;
- return available>=3?predatorTrio:predatorPair;
+ const index=(a.predatorPacks||0)%fusionPairs.length;return available>=3?fusionTrios[index]:fusionPairs[index];
 }
 const roadEntrySeconds=.72,roadEntryOffset=2.65;
 function formationDepth(e){return e.roadEntry?.base??e.z}
@@ -883,9 +886,9 @@ function spawnCampaignSquad(a,types,lanes,spacing){
  if(lane===null||start+(types.length-1)*gap>1.65)return 0;
  const id=a.squadSerial=(a.squadSerial||0)+1;
  for(let i=0;i<types.length;i++){
-  const predation=types===predatorPair||types===predatorTrio;
-  enemy(false,types[i],lane,start+i*gap,false,false,false,false,predation&&types[i]===0);
-  const e=a.enemies.at(-1);e.squadId=id;e.squadRank=i;e.squadGap=gap;if(predation){e.predatorPack=id;if(e.kind===5)e.feedTimer=0}
+  const predation=isFusionPack(types);
+  enemy(false,types[i],lane,start+i*gap,false,false,false,false,predation);
+  const e=a.enemies.at(-1);e.squadId=id;e.squadRank=i;e.squadGap=gap;if(predation){e.predatorPack=id;if(i===types.length-1){e.fusionPredator=true;e.feedTimer=0}}
  }
  return types.length;
 }
@@ -1445,22 +1448,32 @@ function burst(lane,z,color,n=9){if(particles.length>500)return;for(let i=0;i<n;
 // Guardians cannot shield bosses, other guardians or targets with an existing shield.
 // PLAYER FEEDBACK IV: one visible commitment per predator, never a teleport or extra attack.
 const predatorFeedCap=2,predatorFeedTime=.9,predatorHuntTime=.8;
-function predatorPrey(e,o){return o!==e&&!o.dead&&!o.bonusWave&&!o.boss&&!o.nest&&!o.elite&&!o.mutation&&!o.rareHunt&&o.kind===0&&Math.abs(o.z-e.z)<(e.predatorPack&&o.predatorPack===e.predatorPack?.19:.12)&&Math.abs(o.lane-e.lane)<.4}
+function predatorPrey(e,o){return o!==e&&!o.dead&&!o.bonusWave&&!o.boss&&!o.nest&&!o.elite&&!o.mutation&&!o.rareHunt&&!o.roadEntry&&!o.feedCast&&!o.huntCast&&!o.fusionPredator&&!(o.feeds>0)&&!o.blinkCast&&!o.rangedCast&&o.targetLane==null&&![8,11,12,13,14].includes(o.kind)&&Math.abs(o.z-e.z)<(e.predatorPack&&o.predatorPack===e.predatorPack?.22:.12)&&Math.abs(o.lane-e.lane)<.4}
+function fusionStageScale(feeds){return [1,1.35,1.75][Math.min(2,Math.max(0,feeds||0))]}
+function refreshFusionGrowth(e,dt){if(e.feeds){const target=fusionStageScale(e.feeds);e.feedVisualScale=Math.min(target,(e.feedVisualScale??target)+Math.max(0,dt)*1.1)}}
 function predatorLaneFree(a,e,l){return !a.enemies.some(o=>o!==e&&!o.dead&&Math.abs(o.lane-l)<.4&&Math.abs(o.z-e.z)<.09)}
 function cancelPredatorFeed(a,e){if(!e.feedCast)return;e.feedCast=null;e.feedTimer=4;a.feedInterrupted=(a.feedInterrupted||0)+1}
 function updatePredator(a,e,dt,locked=false){
- if(e.kind!==5||e.dead||e.boss||e.nest)return;
+ if((e.kind!==5&&!e.fusionPredator)||e.dead||e.boss||e.nest||e.bonusWave)return;
+ refreshFusionGrowth(e,dt);
  const early=!!e.predatorPack&&a.mode==='endless'&&a.wave>=3;
- if(locked||e.z<.25||e.z>(early?1.08:.85)||a.wave<6&&!early||e.blinkCast){cancelPredatorFeed(a,e);e.huntCast=null;return}
+ if(locked||e.roadEntry||e.z<.25||e.z>(early?1.08:.85)||a.wave<6&&!early||e.blinkCast){cancelPredatorFeed(a,e);e.huntCast=null;return}
  if(e.feedCast){
   const c=e.feedCast;
   if(!predatorPrey(e,c.prey)||(e.lastBodyHit??-100)>c.at||(c.prey.lastBodyHit??-100)>=c.at){cancelPredatorFeed(a,e);return}
+  // Actual prey depth converges at a bounded speed, preserving lane and hit position.
+  const target=e.z+(c.prey.z>=e.z?.015:-.015),pull=target-c.prey.z;
+  c.prey.z+=Math.sign(pull)*Math.min(Math.abs(pull),Math.max(0,dt)*.24);
   c.left-=dt;if(c.left>1e-9)return;
   e.feedCast=null;e.feedTimer=early?1.4:5;
   if((e.feeds||0)>=predatorFeedCap)return;
   c.prey.dead=true;recordEcology(a,e,c.prey,'feed');a.feedCompleted=(a.feedCompleted||0)+1;
   e.feedBase??=e.max;const gain=Math.min(e.feedBase*.20,Math.max(0,e.feedBase*1.4-e.max));
-  e.feeds=(e.feeds||0)+1;e.max+=gain;e.hp=Math.min(e.max,e.hp+gain);e.feedEvolvedAt=a.t;if(e.feeds===2)a.feedMatured=(a.feedMatured||0)+1;burst(e.lane,e.z,'#e39aff',16);return
+  e.feedVisualScale=e.feedVisualScale??fusionStageScale(e.feeds);
+  e.feeds=(e.feeds||0)+1;e.feedKinds??=[];e.feedKinds.push(c.prey.kind);
+  if(c.prey.kind!==e.kind)a.crossSpeciesFeeds=(a.crossSpeciesFeeds||0)+1;
+  a.feedSpeciesMask=(a.feedSpeciesMask||0)|(1<<e.kind);
+  e.max+=gain;e.hp=Math.min(e.max,e.hp+gain);e.feedEvolvedAt=a.t;if(e.feeds===2)a.feedMatured=(a.feedMatured||0)+1;burst(e.lane,e.z,'#e39aff',16);return
  }
  if(e.huntCast){
   const c=e.huntCast;c.left-=dt;if(c.left>1e-9)return;
@@ -1468,7 +1481,7 @@ function updatePredator(a,e,dt,locked=false){
   if(predatorLaneFree(a,e,c.to)&&Math.abs(c.to-e.lane)<=1.05)e.targetLane=c.to;
   return
  }
- if(e.targetLane!=null)return;
+ if(e.targetLane!=null||a.enemies.some(p=>!p.dead&&p.feedCast?.prey===e))return;
  // Existing wave and spawn cadence; at most two simultaneous feeding/hunt telegraphs.
  if(a.enemies.filter(o=>!o.dead&&(o.feedCast||o.huntCast)).length>=2)return;
  e.feedTimer=(e.feedTimer??3)-dt;
@@ -1476,7 +1489,7 @@ function updatePredator(a,e,dt,locked=false){
   e.feedTimer=early?.45:3;const prey=a.enemies.find(o=>predatorPrey(e,o)&&!a.enemies.some(p=>!p.dead&&p.feedCast?.prey===o));
   if(prey){e.feedCast={prey,at:a.t,left:predatorFeedTime,total:predatorFeedTime};a.feedAttempts=(a.feedAttempts||0)+1;return}
  }
- if(a.wave<6||a.t<(e.nextHuntAt??((e.visualBornAt??0)+3))||e.z<.39||e.z>.72)return;
+ if(e.kind!==5||a.wave<6||a.t<(e.nextHuntAt??((e.visualBornAt??0)+3))||e.z<.39||e.z>.72)return;
  const from=laneNearest(e.lane),target=laneNearest(a.x),to=from+Math.sign(target-from);
  e.nextHuntAt=a.t+3;
  if(to!==from&&battleLanes.includes(to)&&predatorLaneFree(a,e,to))e.huntCast={from,to,left:predatorHuntTime,total:predatorHuntTime};
@@ -1648,7 +1661,7 @@ for(let g of s.gates){if(g.born==null){g.born=s.t-2;g.reveal=1}g.reveal=Math.min
 for(let i=0;i<8;i++){s.timers[i]-=dt;if(!s.army[i]||s.timers[i]>0)continue;let u=units[i],wi=u.weapon??s.weapon,w=weapons[wi],rate=Math.min(30,s.rate*w.rate*u.rate*eventRate(s))*trapRate(s);s.timers[i]=Math.max(-dt,s.timers[i])+1/rate;(s.lastFire??=Array(8).fill(-100))[i]=s.t;let count=Math.min(8,s.shots*Math.min(3,s.army[i])*(wi===4?3:1));const charged=heroCharge(s,i);for(let j=0;j<count;j++){let l=Math.max(-1.35,Math.min(laneMax+.35,s.x+(j-(count-1)/2)*.03));if(s.bullets.length<350){if(j===0){recordVisualShot(s,i,wi);sound(charged?'charged':i===4?'tank':['shot','bow','magic','dual','scatter','gatling','frost','thunder','laser'][wi],s.x,.045)}s.bullets.push({lane:l,z:.07,weaponId:wi,overcharge:charged&&j===0,damage:s.damage*buildDirect(s)*buildArmyPower(s)*heroFirePower(s)*(charged&&j===0?2.8:1)*formation(s).attack*worldAttack(s)*s.shots*s.army[i]*u.mult*w.damage*synergy(s,i)*vehiclePower(s,i)*(1+.12*s.weaponLevel)*qualities[s.quality][1]/count,weapon:wi,speed:i===4?.72:[.95,1.25,.75,1.1,.85,1.4,.8,1.7,2.6][wi],element:s.element??(i===2?'lightning':null),pierce:w.pierce+(charged&&j===0?1:0),unit:i,hit:new Set()})}}}
 
 const squadFront=squadPredecessors(s.enemies);
-catalogFlush(s);for(let ei=0,initialEnemies=s.enemies.length;ei<initialEnemies;ei++){const e=s.enemies[ei];if(e.dead)continue;if(e.targetLane!=null){let delta=e.targetLane-e.lane;e.lane+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.8);if(Math.abs(e.targetLane-e.lane)<1e-6){e.lane=e.targetLane;e.targetLane=null}}if(e.boss&&(!e.fixed||e.z<=.520001))e.bossAge=(e.bossAge||0)+dt;if(e.kind===5)updatePredator(s,e,dt,locked);if(e.kind===9)shieldAllies(s,e,dt);if(e.kind===10)healAllies(s,e,dt);if(e.burn>0){e.burn-=dt;e.burnTick=(e.burnTick||0)+dt;if(e.burnTick>=.25){damage(e,e.burnDps*e.burnTick);e.burnTick=0;}if(e.dead)continue}e.slow-=dt;if(e.nest){e.shot-=dt;if(e.shot<=0&&e.z>.12){e.shot=1.5;enemy(false,0,e.lane,Math.max(.08,e.z-.05));enemy(false,1,e.lane,Math.max(.08,e.z-.02))}}if(e.blinkCast&&e.z<=.29){e.blinkCast=null;e.blinkSpent=true;}updateHunterBlink(s,e,dt,locked);const previousZ=e.z,previousFormationZ=formationDepth(e);const approach=e.fixed?(e.siegeGuard?.at===null ? .10 : .07):e.nest?0:e.boss?.035:(.040*d.speed)*worldRules[s.world].enemySpeed*kinds[e.kind].speed*(e.speedBoost||1)*(s.rageUntil>s.t?1.5:1);
+catalogFlush(s);for(let ei=0,initialEnemies=s.enemies.length;ei<initialEnemies;ei++){const e=s.enemies[ei];if(e.dead)continue;if(e.targetLane!=null){let delta=e.targetLane-e.lane;e.lane+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.8);if(Math.abs(e.targetLane-e.lane)<1e-6){e.lane=e.targetLane;e.targetLane=null}}if(e.boss&&(!e.fixed||e.z<=.520001))e.bossAge=(e.bossAge||0)+dt;if(e.kind===5||e.fusionPredator)updatePredator(s,e,dt,locked);if(e.kind===9)shieldAllies(s,e,dt);if(e.kind===10)healAllies(s,e,dt);if(e.burn>0){e.burn-=dt;e.burnTick=(e.burnTick||0)+dt;if(e.burnTick>=.25){damage(e,e.burnDps*e.burnTick);e.burnTick=0;}if(e.dead)continue}e.slow-=dt;if(e.nest){e.shot-=dt;if(e.shot<=0&&e.z>.12){e.shot=1.5;enemy(false,0,e.lane,Math.max(.08,e.z-.05));enemy(false,1,e.lane,Math.max(.08,e.z-.02))}}if(e.blinkCast&&e.z<=.29){e.blinkCast=null;e.blinkSpent=true;}updateHunterBlink(s,e,dt,locked);const previousZ=e.z,previousFormationZ=formationDepth(e);const approach=e.fixed?(e.siegeGuard?.at===null ? .10 : .07):e.nest?0:e.boss?.035:(.040*d.speed)*worldRules[s.world].enemySpeed*kinds[e.kind].speed*(e.speedBoost||1)*(s.rageUntil>s.t?1.5:1);
 const meleeSpeed=e.blinkCast?0:meleeMotion(s,e,dt),walk=approach*(e.slow>0&&!e.fixed?.55:1)*meleeSpeed,advance=locked?0:roadSpeed/48,step=dt*(walk+advance);advanceRoadEntry(e,squadFront?.get(e),step,dt);if(e.melee?.state==='dash'&&previousZ>.115)e.z=Math.max(.115,e.z);if(e.boss)e.z=Math.max(e.fixed?.52:.23,e.z);e.walkSpeed=dt>0?Math.max(0,(previousFormationZ-formationDepth(e))*48/dt-(locked?0:roadSpeed)):0;e.hit-=dt;e.shot-=dt;if(e.boss&&e.hp<e.max*.5&&e.stage===1){e.stage=2;sound('bossRage',e.lane,e.z);announce('首领狂暴！');for(let i=0;i<6;i++)enemy(false,i%2,battleLanes[i%laneCount],Math.min(1.1,e.z+.22))}if([3,6,11,12,14].includes(e.kind))updateRangedAttack(s,e,dt);if((e.boss||![3,6,11,12,14].includes(e.kind))&&e.z<.75&&e.z>.16&&e.shot<=0&&(!e.fixed||e.z<=.520001)){e.shot=e.boss?(e.stage===2?1.15:2.2)/Math.min(3,1+Math.floor(e.bossAge/15)*.22):2.8;if(e.boss){e.lastAttack=s.t;sound('enemyBoss',e.lane,e.z);if(e.z<=.24&&(!e.giant||Math.abs(e.lane-s.x)<e.hitWidth)){hurtArmy(s,s.maxHp*(e.giant?.18:.12)*(1-s.armor)*(1+.08*(s.vulnerability||0)));announce("首领压制！")}for(let l of (e.stage===2?(Math.random()<.5?[-1,0]:[1,2]):[laneRandom()]))s.hostile.push({kind:"boss",lane:l,z:e.z,power:(e.fixed?.18:e.mini?.12:.07)*Math.min(3,1+Math.floor(e.bossAge/15)*.25)*(e.variant===1?1.2:1)*bossBoltPower(e)})}else if(e.kind===5){const direction=Math.random()<.5?-1:1;if(s.wave<6&&!e.predatorPack)e.targetLane=laneClamp(laneNearest(e.lane)+direction);}}}
 if(typeof updateBossSkills==='function')updateBossSkills(s,dt);if(locked){for(const e of s.enemies)if(e.fixed&&!e.dead)bossParts(e);bossSupport(s)}else{s.bossSupplyAt=null;s.bossIntercepts=0;}
 // Move hostile bolts first, but defer player damage until interception resolves.

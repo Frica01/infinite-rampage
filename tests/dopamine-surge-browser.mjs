@@ -23,8 +23,8 @@ export async function dopamineSurgeEvidence(browser,port,out,engine){
     if(name==='joined')assert(data.depths.every(e=>!e.entry&&e.z===e.base&&e.z<=1.65));
     await captureDesktopWebGL(page,resolve(out,'dopamine-surge-'+name+'-'+width+'x'+height+'.png'),engine,width);
    }
-   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=300;draw(0)});
-   assert.match(await button.getAttribute('aria-label'),/40只/);if(width<900)await button.tap();else await button.click();
+   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=300;s.wave=1+Math.floor(s.t/22);s.bossWave=s.wave;draw(0)});
+   assert.match(await button.getAttribute('aria-label'),/40只/);assert(await button.isEnabled());if(width<900)await button.tap();else await button.click();
    const late=await page.evaluate(()=>{phase='pause';draw(0);return {count:s.manualSurgeSpawned,enemies:s.enemies.filter(e=>e.bonusWave).length}});assert.deepEqual(late,{count:40,enemies:40});
    await captureDesktopWebGL(page,resolve(out,'player-experience-surge-40-'+width+'x'+height+'.png'),engine,width);
    await page.evaluate(()=>{start('campaign');draw(0)});assert(await button.isHidden());assert.deepEqual(errors,[]);
