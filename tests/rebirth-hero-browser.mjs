@@ -24,6 +24,20 @@ export async function rebirthHeroEvidence(browser,port,out,engine){
     if(engine==='three-webgl2'){assert.equal(result.identity.role,role);assert(result.identity.parts>=5);assert(Math.abs(result.weapon.yaw-Math.PI)<.08)}
     await page.screenshot({path:resolve(out,'rebirth-hero-battle-'+role+'-'+width+'x'+height+'.png')})
     results.push({width,height,mode:'REBIRTH IV hero identity',...result})
+    // Seed only the collection eligibility, exercise real UI selection and run initialization.
+    await page.evaluate(i=>{menu();best.heroWardrobe=wardrobeCollection();best.heroWardrobe[i]={score:8,flags:7,outfit:0};selected=i;showRole();document.getElementById('heroWardrobe').open=true},role)
+    for(const tier of [1,2]){
+      await page.locator('#heroOutfit').selectOption(String(tier))
+      if(engine==='three-webgl2')await page.waitForFunction(i=>document.getElementById('heroPreview').dataset.outfitTier===String(i),tier,{timeout:20000})
+      assert.equal(await page.evaluate(()=>wardrobeEntry(selected).outfit),tier)
+      if(width===390)await page.screenshot({path:resolve(out,'rebirth-outfit-lobby-'+role+'-'+tier+'.png')})
+      const state=await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;phase='pause';draw(0);return {tier:s.outfitTier,identity:window.__battleRenderStats.heroIdentity??null}})
+      assert.equal(state.tier,tier);if(engine==='three-webgl2')assert.equal(state.identity.tier,tier)
+      if(width===390)await page.screenshot({path:resolve(out,'rebirth-outfit-battle-'+role+'-'+tier+'.png')})
+      await page.evaluate(()=>menu())
+    }
+    await page.locator('#heroOutfit').selectOption('0')
+    await page.evaluate(()=>{document.getElementById('heroWardrobe').open=false})
    }
    assert.deepEqual(errors,[])
   }finally{await page.close()}

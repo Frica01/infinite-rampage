@@ -958,12 +958,13 @@ function drawMonsterEpoch(ctx,P,a,quality='medium'){
 }
 
 // REBIRTH IV: identity silhouette drawn with the same normalized pose in Canvas fallback.
-function drawHeroIdentity2d(ctx,role,x,y,k,quality='medium'){
+function drawHeroIdentity2d(ctx,role,x,y,k,quality='medium',tier=0){
  ctx.save();ctx.translate(x,y);ctx.scale(k,k);const low=quality==='low';
  const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)},dot=(x,y,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()},line=(x1,y1,x2,y2,c,w)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
  if(role===0){box(-10,-21,20,17,'#163547');box(-8,-19,16,11,'#38ecd1');box(-6,-17,12,3,'#9cfff1');dot(-13,-30,4,'#38ecd1');dot(13,-30,4,'#38ecd1');if(!low){box(-6,-10,3,3,'#9cfff1');box(3,-10,3,3,'#9cfff1')}}
  else if(role===1){box(-15,-23,30,12,'#252734');line(-12,-22,-8,-7,'#f5bb50',2.5);line(12,-22,8,-7,'#f5bb50',2.5);box(-4,-17,8,6,'#f5bb50');if(!low)box(-6,-7,12,2,'#fff0b0')}
  else if(role===2){line(-8,-19,-16,6,'#d8c3ff',5);line(8,-19,16,6,'#d8c3ff',5);line(-9,0,10,-26,'#95f6e6',4);dot(0,-42,4,'#95f6e6');if(!low){line(-15,4,-17,12,'#95f6e6',2);line(15,4,17,12,'#95f6e6',2)}}
  else{box(-17,-25,10,12,'#37bfff');box(7,-25,10,12,'#37bfff');box(-10,-22,20,18,'#244d79');dot(0,-13,6,'#37bfff');box(-12,-16,5,16,'#ffb44c');box(7,-16,5,16,'#ffb44c');if(!low){dot(-9,0,2,'#37bfff');dot(9,0,2,'#37bfff')}}
+ if(tier===1||tier===2){const c=tier===2?'#fff1ae':['#9cfff1','#fff0b0','#95f6e6','#ffb44c'][role];line(-10,-23,-14,-9,c,2);line(10,-23,14,-9,c,2);dot(0,-15,tier===2?4:3,c);if(tier===2){line(-9,-5,0,-1,c,2);line(0,-1,9,-5,c,2)}}
  ctx.restore()
 }

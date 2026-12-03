@@ -13,9 +13,16 @@ function fields(o, allowed) {
   requireValid(record(o) && Object.keys(o).every(k => allowed.includes(k)));
 }
 export function validateProgress(p) {
-  fields(p, ['coins','kills','level','training','wins','campaignUnlocked','exploration','bestiary','eventAtlas','variantAtlas','heroMastery']);
+  fields(p, ['coins','kills','level','training','wins','campaignUnlocked','exploration','bestiary','eventAtlas','variantAtlas','heroMastery','heroWardrobe']);
   for (const k of ['coins','kills','level','training','wins']) if (own(p,k)) requireValid(integer(p[k]));
   if (own(p,'heroMastery')) requireValid(Array.isArray(p.heroMastery)&&p.heroMastery.length===4&&p.heroMastery.every(n=>integer(n)));
+  if (own(p,'heroWardrobe')) {
+    requireValid(Array.isArray(p.heroWardrobe)&&p.heroWardrobe.length===4);
+    for(const e of p.heroWardrobe){
+      fields(e,['score','flags','outfit']);
+      requireValid(integer(e.score)&&integer(e.flags,7)&&integer(e.outfit,e.score>=8?2:e.score>=3?1:0));
+    }
+  }
   if (own(p,'variantAtlas')) requireValid(integer(p.variantAtlas,31));
   if (own(p,'eventAtlas')) requireValid(integer(p.eventAtlas,127));
   if (own(p,'campaignUnlocked')) requireValid(integer(p.campaignUnlocked,7));

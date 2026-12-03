@@ -100,6 +100,7 @@ export function startHeroPreview() {
       if (rotating && pointer === undefined&&!reduced?.matches) targetAngle += dt * .48
       angle += (targetAngle-angle)*(1-Math.exp(-dt*16))
       actor.root.rotation.y = angle
+      const tier=globalThis.rampageOutfitTier??0;updateHeroIdentity(actor,role,'high',tier);canvas.dataset.outfitTier=String(tier);
       const epic=Boolean(globalThis.rampageEpicPreview),epicColors=['#25f1bd','#ffad40','#b67aff','#30caff'];
       actor.color(epic?epicColors[role]:['#ffffff', '#f4adef', '#ffdc9e', '#89dfff', '#c5a4ff', '#83e6c6', '#d69be9'][+skin.value],epic?.23:0)
       stage.material.color.set(epic?epicColors[role]:'#5b7b86')
