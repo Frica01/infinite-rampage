@@ -8,7 +8,7 @@ export async function heroHallEvidence(browser,port,out,engine){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:width<900,reducedMotion:'reduce'}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   try{
-   await page.addInitScript(()=>{if(!sessionStorage.getItem('hall-fixture')){sessionStorage.setItem('hall-fixture','1');localStorage.setItem('rampage-v01',JSON.stringify({coins:400,training:0,heroWardrobe:[{score:3,flags:2,outfit:1},{score:0,flags:0,outfit:0},{score:0,flags:0,outfit:0},{score:0,flags:0,outfit:0}],funCostumes:{mask:1,equipped:1}}))}});
+   await page.addInitScript(origin=>{if(location.origin!==origin)return;if(!sessionStorage.getItem('hall-fixture')){sessionStorage.setItem('hall-fixture','1');localStorage.setItem('rampage-v01',JSON.stringify({coins:400,training:0,heroWardrobe:[{score:3,flags:2,outfit:1},{score:0,flags:0,outfit:0},{score:0,flags:0,outfit:0},{score:0,flags:0,outfit:0}],funCostumes:{mask:1,equipped:1}}))}},'http://127.0.0.1:'+port);
    // Real prior document; homepage back must leave the game rather than endlessly rearm.
    await page.goto('about:blank');await page.goto('http://127.0.0.1:'+port+'/?view=0');
    await page.waitForFunction(e=>window.__battleRenderStats?.engine===e,engine,{timeout:60000});
@@ -50,6 +50,7 @@ export async function heroHallEvidence(browser,port,out,engine){
    assert.equal((await state()).equipped,1);
    assert.deepEqual(errors,[]);
    await page.goBack({waitUntil:'domcontentloaded'});assert.equal(page.url(),'about:blank','home should leave the game');
+   assert.deepEqual(errors,[]);
    const report={mode:'PLAYER EXPERIENCE V hero hall and native history',engine,width,height,layout,paused,homeLeaves:true,training:1};await writeFile(resolve(out,'hero-hall-'+width+'x'+height+'.json'),JSON.stringify(report,null,2));reports.push(report)
   }finally{await page.close()}
  }
