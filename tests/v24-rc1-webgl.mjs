@@ -142,8 +142,10 @@ try{
     s.enemies.find(e=>e.kind===4).small=true;phase='pause';draw(0)})
   await page.screenshot({path:resolve(out,width+'-monster-lineup.png')})
   const sizes=await page.evaluate(()=>s.enemies.map(e=>({kind:e.kind,...renderer.projectEnemy(e)})))
-  assert(sizes.find(e=>e.kind===2).bodyHeight===3.1&&sizes.find(e=>e.kind===9).bodyHeight===3.1)
-  assert(sizes.find(e=>e.kind===0).bodyHeight===1.96*1.15)
+  // DOPAMINE IV: exact per-species heights (ordinary, non-elite), independently checked in beta12-visual.mjs.
+  assert.equal(sizes.find(e=>e.kind===2).bodyHeight,2.48*1.35)
+  assert.equal(sizes.find(e=>e.kind===9).bodyHeight,2.48*1.34)
+  assert.equal(sizes.find(e=>e.kind===0).bodyHeight,1.96*1.22)
   assert(sizes.every(e=>Number.isFinite(e.x+e.y+e.bodyWidth+e.bodyHeight)))
   await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;s.lane=s.x=0;
     for(let i=0;i<4;i++){enemy(false,11+i,i%3-1,.24+i*.13);const e=s.enemies.at(-1);e.elite=false;e.shot=0}
