@@ -1,4 +1,5 @@
 import { heroWeaponYaw } from './weapon-evolution.mjs'
+import { updateHeroIdentity } from './hero-identity.mjs'
 import * as T from 'three'
 import { allowBloom, bodyPoseTargets, advanceEnemyGait, squadGait, hitPulse, chibiMotion, chibiDeathTilt } from './cartoon-style.mjs'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
@@ -252,7 +253,7 @@ export function createBattleRenderer(canvas, adapters) {
   const spot = (offset, vehicle) => ({ x: (offset?.x ?? 0) * (vehicle ? 1.16 : 1),
     z: .034 - ((offset.z * 1.08) + .63 + (vehicle ? .28 : 0)) / depthScale })
 
-  function drawSquad(state, time, timing, roadTime) {
+  function drawSquad(state, time, timing, roadTime, quality) {
     const distance = adapters.roadDistance(roadTime)
     const advance = distance - previousSquadDistance
     const sideways = (state.x - previousSquadX) * laneWidth
@@ -277,6 +278,7 @@ export function createBattleRenderer(canvas, adapters) {
       if (!actor) continue
       actor.squadEvolved=evolved
       actor.contactVehicle=vehicle
+      if(isHero&&!vehicle)actor.identityParts=updateHeroIdentity(actor,state.role,quality)
       squadContacts.push(actor)
       let position
       if (isHero) position = { x: 0, z: .045 }
@@ -433,7 +435,7 @@ export function createBattleRenderer(canvas, adapters) {
     buildBins(state)
     squadContacts.length=0
     if (state) {
-      drawSquad(state, time, timing, roadTime)
+      drawSquad(state, time, timing, roadTime, quality)
       for (const enemy of state.enemies) if (!enemy.dead) drawEnemy(enemy, state.x, time, timing, false, quality)
       for (const enemy of state.defeated) drawEnemy(enemy, state.x, time, timing, true, quality)
       for (const item of state.loot) {
@@ -460,7 +462,7 @@ export function createBattleRenderer(canvas, adapters) {
     }finally{if(active)gpuTimer.end()}
     renderCost += (performance.now() - started - renderCost) * .05
     const equippedHero=state&&!state.heroRide?actors.get(slots[0]):null;
-    report = { heroEquipment:equippedHero?.weapon?{index:equippedHero.weaponIndex,quality:equippedHero.weaponQuality,rank:equippedHero.weaponRank,extent:equippedHero.weaponExtent,yaw:equippedHero.squadYaw,parts:equippedHero.weapon.getObjectByName('weapon-ornament')?.children.length??0}:null, engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
+    report = { heroIdentity:equippedHero?.heroIdentity?{role:state.role,parts:equippedHero.identityParts}:null, heroEquipment:equippedHero?.weapon?{index:equippedHero.weaponIndex,quality:equippedHero.weaponQuality,rank:equippedHero.weaponRank,extent:equippedHero.weaponExtent,yaw:equippedHero.squadYaw,parts:equippedHero.weapon.getObjectByName('weapon-ornament')?.children.length??0}:null, engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,bossAtmosphere:atmosphere.bossMix,
       frame: generation, calls: gl.info.render.calls, triangles: gl.info.render.triangles,
       playerTrailCount:effects.playerTrailCount,hostileCoreCount:effects.hostileCoreCount,gateCount:effects.gateCount,warningCount:effects.warningCount,gateShardCount:effects.gateShardCount,deathFragmentCount:effects.deathFragmentCount,objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
       frameCpuMs: renderCost, ...gpuTimer.stats(), bufferResizes, selectedQuality, scale, pressure, bufferWidth:canvas.width,bufferHeight:canvas.height, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,

@@ -23,10 +23,10 @@ const weaponVisualProfiles=Object.freeze([
 ].map(p=>Object.freeze({width:p[0],length:p[1],core:p[2],intensity:p[3],duration:p[4],flash:p[5],kick:p[6],muzzle:p[7],canvasLength:p[8]})));
 function weaponVisualProfile(weapon,unit=0){return weaponVisualProfiles[unit===4||unit===5?9:Number.isInteger(weapon)&&weapon>=0&&weapon<9?weapon:0]}
 const heroMotionProfiles=[
- {lean:.075,roll:.145,rate:1.08,bob:.021,kick:.90}, // agile hacker
- {lean:.038,roll:.095,rate:1.00,bob:.013,kick:1.00}, // controlled agent
- {lean:.018,roll:.105,rate:.91,bob:.017,kick:.75}, // upright cultivator
- {lean:.095,roll:.072,rate:.86,bob:.009,kick:1.12}, // heavy mech
+ {lean:.082,roll:.145,rate:1.12,bob:.021,kick:.90}, // agile hacker
+ {lean:.032,roll:.085,rate:1.00,bob:.011,kick:1.00}, // controlled agent
+ {lean:.012,roll:.095,rate:.91,bob:.018,kick:.75}, // upright cultivator
+ {lean:.095,roll:.065,rate:.84,bob:.008,kick:1.12}, // heavy mech
  {lean:.055,roll:.13,rate:1,bob:.014,kick:1} // support
 ];
 function combatPose(role,weapon,shot,time,forward,lateral,traveling=false,vehicle=false,out={}){
@@ -955,4 +955,15 @@ function drawMonsterEpoch(ctx,P,a,quality='medium'){
   }
 
  }
+}
+
+// REBIRTH IV: identity silhouette drawn with the same normalized pose in Canvas fallback.
+function drawHeroIdentity2d(ctx,role,x,y,k,quality='medium'){
+ ctx.save();ctx.translate(x,y);ctx.scale(k,k);const low=quality==='low';
+ const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)},dot=(x,y,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()},line=(x1,y1,x2,y2,c,w)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
+ if(role===0){box(-10,-21,20,17,'#163547');box(-8,-19,16,11,'#38ecd1');box(-6,-17,12,3,'#9cfff1');dot(-13,-30,4,'#38ecd1');dot(13,-30,4,'#38ecd1');if(!low){box(-6,-10,3,3,'#9cfff1');box(3,-10,3,3,'#9cfff1')}}
+ else if(role===1){box(-15,-23,30,12,'#252734');line(-12,-22,-8,-7,'#f5bb50',2.5);line(12,-22,8,-7,'#f5bb50',2.5);box(-4,-17,8,6,'#f5bb50');if(!low)box(-6,-7,12,2,'#fff0b0')}
+ else if(role===2){line(-8,-19,-16,6,'#d8c3ff',5);line(8,-19,16,6,'#d8c3ff',5);line(-9,0,10,-26,'#95f6e6',4);dot(0,-42,4,'#95f6e6');if(!low){line(-15,4,-17,12,'#95f6e6',2);line(15,4,17,12,'#95f6e6',2)}}
+ else{box(-17,-25,10,12,'#37bfff');box(7,-25,10,12,'#37bfff');box(-10,-22,20,18,'#244d79');dot(0,-13,6,'#37bfff');box(-12,-16,5,16,'#ffb44c');box(7,-16,5,16,'#ffb44c');if(!low){dot(-9,0,2,'#37bfff');dot(9,0,2,'#37bfff')}}
+ ctx.restore()
 }
