@@ -604,9 +604,10 @@ function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
  else{const heavy=[2,8,9].includes(kind),width=heavy?.86:.64;for(const side of [-1,1]){shape(side*.34,-.22+side*(bob+life.stride*.11+locomotion.stride*.15),.23,.34,dark);shape(side*(width+.08),-.95,heavy?.38:.25,heavy?.48:.36,fill)}shape(0,-1,width,.80,kind===6||kind===10?dark:fill);shape(0,-1.76,heavy?.73:.79,.65,fill);eyes(-1.85);shape(0,-1.55,.18,.06,dark);if(kind===6){for(const x of [-.11,0,.11])shape(x,-1.54,.04,.055,'#fff4db')}shape(0,-.97,.34,.31,accent);
  if(kind===0)shape(-.30,-2.27,.32,.12,dark);if(kind===5||kind===8){for(const side of [-1,1])shape(side*.54,-2.29,.20,.34,accent);if(kind===5&&e.feeds){for(const side of [-1,1])shape(side*.70,-1.30,.20,.38,'#cb89ff');if(e.feeds>=2)shape(0,-2.48,.21,.33,'#f0beff')}}if(kind===6||kind===10){shape(.94,-1.1,.09,.88,dark);shape(.94,-1.95,.26,.26,accent)}if(kind===7){shape(0,-.93,.52,.51,dark);shape(0,-.93,.28,.28,accent);shape(0,-2.40,.10,.16,accent)}if(kind===9){shape(0,-.95,.91,.72,dark);shape(0,-.95,.73,.57,accent);shape(0,-.95,.33,.27,fill)}}
  if(e.feedKinds?.length){for(let i=0;i<e.feedKinds.length;i++){
-  const k=e.feedKinds[i],side=i===0?-1:1,x=side*.76,y=-1.48,armor=[2,9].includes(k),energy=[3,6,10].includes(k);
-  if(armor){ctx.fillStyle='#78c4ec';ctx.fillRect(x-.22,y-.32,.44,.64);ctx.fillStyle='#c9f3ff';ctx.fillRect(x-.16,y-.24,.32,.09)}
-  else if(energy){ctx.fillStyle='#66ffda';ctx.beginPath();ctx.moveTo(x,y-.55);ctx.lineTo(x+.25,y);ctx.lineTo(x,y+.34);ctx.lineTo(x-.25,y);ctx.closePath();ctx.fill()}
+  const k=e.feedKinds[i],side=i===0?-1:1,x=side*.67,y=-1.65,armor=[2,9].includes(k),energy=[3,6,10].includes(k);
+  shape(x,y,.31,.43,'#34243d');
+  if(armor){ctx.fillStyle='#78c4ec';ctx.fillRect(x-.25,y-.36,.50,.72);ctx.fillStyle='#e3f8ff';ctx.fillRect(x-.19,y-.27,.38,.12)}
+  else if(energy){ctx.fillStyle='#66ffda';ctx.beginPath();ctx.moveTo(x,y-.55);ctx.lineTo(x+.29,y);ctx.lineTo(x,y+.38);ctx.lineTo(x-.29,y);ctx.closePath();ctx.fill()}
   else{ctx.fillStyle='#ffce7c';ctx.beginPath();ctx.moveTo(x-side*.20,y+.18);ctx.lineTo(x+side*.29,y-.58);ctx.lineTo(x+side*.14,y+.22);ctx.closePath();ctx.fill()}
  }}
  ctx.restore();
@@ -909,20 +910,88 @@ function recordEcology(a,source,target,kind){
  if(list.length>=24)list.shift();
  list.push({at:a.t,source,target,kind});
 }
-function drawPredatorWarnings(ctx,P,a){
- for(const e of a.enemies){if(e.dead||(!e.feedCast&&!e.huntCast&&!e.feeds))continue;
-  const p=P(e.lane,e.z,.04),head=P(e.lane,e.z,2.6*enemyVisualGrowth(e));if(p.visible===false||head.visible===false||!Number.isFinite(p.x+p.y+head.x+head.y))continue;
-  const cast=e.feedCast||e.huntCast,c=e.feedCast?'#d9a3ff':e.huntCast?'#ffae80':'#cf98ff';
-  ctx.save();ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=3;ctx.font='bold 14px system-ui';ctx.textAlign='center';
-  if(cast){const target=e.feedCast?P(cast.prey.lane,cast.prey.z,.5):P(cast.to,e.z,.04);if(target.visible!==false){ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(target.x,target.y);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.ellipse(target.x,target.y,Math.max(8,18*target.k),Math.max(3,6*target.k),0,0,Math.PI*2);ctx.stroke()}const q=Math.max(0,Math.min(1,1-cast.left/cast.total));ctx.beginPath();ctx.arc(head.x,head.y,15,-Math.PI/2,-Math.PI/2+Math.PI*2*q);ctx.stroke();
-   if(e.feedCast&&target.visible!==false&&Number.isFinite(target.x+target.y)){
-    const radius=Math.max(17,Math.min(60,35*p.k));ctx.globalAlpha=.7;
-    ctx.strokeStyle='#f6b5ff';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(p.x,p.y,radius,radius*.38,0,0,Math.PI*2);ctx.stroke();
-    ctx.fillStyle='#fff0a9';for(let j=0;j<3;j++){const f=(q+j/3)%1;ctx.beginPath();ctx.arc(target.x+(p.x-target.x)*f,target.y+(p.y-target.y)*f,3+j*.65,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1
-   }}
-  const evolvedAge=a.t-(e.feedEvolvedAt??-100);if(evolvedAge>=0&&evolvedAge<1.4){const q=evolvedAge/1.4,r=Math.max(22,Math.min(80,42*p.k))*(1+q*.9);ctx.globalAlpha=1-q*.65;ctx.strokeStyle='#ffaceb';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.42,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;ctx.fillStyle='#ffb6ef'}
-  const label=e.feedCast?'融合中 · 攻击打断':e.huntCast?'换道预警':e.feeds>=2?'巨型融合 III':'融合 II';ctx.strokeStyle='#152034';ctx.lineWidth=3;ctx.strokeText(label,head.x,head.y-14);ctx.fillText(label,head.x,head.y-14);ctx.restore();
+// Read-only presentation plan. Never modifies a creature, target, RNG, or simulation clock.
+function fusionCuePlan(e,t,quality='medium',reduced=false){
+ if(e.dead||e.boss||e.nest||e.bonusWave||(!e.feedCast&&!e.feeds))return null;
+ const stage=Math.min(2,e.feeds||0),scale=e.feedVisualScale??[1,1.35,1.75][stage];
+ const age=t-(e.feedEvolvedAt??-100),target=[1,1.35,1.75][stage];
+ const mode=e.feedCast?'lock':age>=0&&age<.34?'burst':scale<target-1e-7?'grow':age>=0&&age<2.2?'complete':'mature';
+ const progress=e.feedCast?Math.max(0,Math.min(1,1-e.feedCast.left/e.feedCast.total)):Math.max(0,Math.min(1,(scale-[1,1,1.35][stage])/Math.max(.01,target-[1,1,1.35][stage])));
+ return {mode,stage,scale,target,progress,age,reduced,particles:reduced?0:quality==='low'?4:8,rich:mode!=='mature',label:mode==='lock'?'吞噬中 '+Math.round(progress*100)+'%':mode==='burst'?'融合爆发':mode==='grow'?'进化 '+Math.round(scale*100)+'%':(stage===2?'巨兽 III · ':'融合 II · ')+Math.round(target*100)+'%'};
+}
+function drawFusionCue(ctx,P,e,plan,options={}){
+ const p=P(e.lane,e.z,.04),projected=options.body?.(e),head=projected&&projected.visible!==false&&Number.isFinite(projected.x+projected.y)?projected:P(e.lane,e.z,2.6*enemyVisualGrowth(e));
+ const visible=o=>o&&o.visible!==false&&Number.isFinite(o.x+o.y);
+ if(!visible(p)||!visible(head))return false;
+ const width=options.width||390,height=options.height||844,unit=Math.min(width,height);
+ if(p.x< -32||p.x>width+32||p.y<0||p.y>height+32)return false;
+ // Contrast and minimum CSS-pixel size, rather than changing model scale or hitboxes.
+ const radius=Math.max(17,Math.min(48,Math.max(1,Math.abs(p.y-head.y))*.46));
+ const top=Math.min(head.y,p.y-20),centerY=(p.y+top)/2,bodyH=Math.max(20,p.y-top),x=p.x,c=plan.stage===2?'#ff91e9':'#e5adff';
+ const ring=(cx,cy,rx,ry,color,alpha=1,lineWidth=2)=>{ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=lineWidth;ctx.beginPath();ctx.ellipse(cx,cy,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);ctx.stroke()};
+ const line=(x1,y1,x2,y2,color,w=2,alpha=1)=>{ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
+ const dot=(cx,cy,r,color,alpha=1)=>{ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill()};
+ ctx.save();ctx.globalCompositeOperation='source-over';ctx.lineCap='round';
+ if(plan.rich){
+  // Open brackets frame the real creature without painting over its body.
+  const side=Math.max(15,Math.min(39,radius*.8)),endY=p.y+3;
+  for(const d of [-1,1]){const xx=x+d*side;line(xx,top,xx-d*6,top,'#292038',5,.92);line(xx,top,xx,Math.min(top+10,endY),'#292038',5,.92);line(xx,top,xx-d*6,top,c,2.5);line(xx,top,xx,Math.min(top+10,endY),c,2.5);line(xx,endY,xx-d*6,endY,c,2.5);line(xx,endY,xx,endY-8,c,2.5)}
+  ring(x,p.y,radius,radius*.32,'#271b39',.95,5);ring(x,p.y,radius,radius*.32,c,.94,2.8);
  }
+ if(plan.mode==='lock'){
+  const prey=e.feedCast.prey,target=P(prey.lane,prey.z,.48);
+  if(visible(target)){
+   const sx=target.x,sy=target.y,dy=centerY-sy,dx=x-sx,distance=Math.hypot(dx,dy),rr=Math.max(11,Math.min(26,radius*.65));
+   ring(sx,sy,rr,rr*.55,'#201a34',1,5);ring(sx,sy,rr,rr*.55,'#8affde',1,2.5);
+   line(sx,sy,x,centerY,'#312143',7,.9);line(sx,sy,x,centerY,'#ab6be7',4,.9);line(sx,sy,x,centerY,'#f3e4ff',1.8,.98);
+   if(!plan.reduced&&distance>4)for(let i=0;i<plan.particles;i++){const q=(plan.progress+i/plan.particles)%1;dot(sx+dx*q,sy+dy*q,2.5+(i%2),i%2?'#8affde':'#fff2af',.95)}
+   // Arrowhead points toward the actual absorber even when the two models overlap.
+   if(distance>8){const theta=Math.atan2(dy,dx);for(const d of [-1,1])line(x,centerY,x-Math.cos(theta+d*.55)*9,centerY-Math.sin(theta+d*.55)*9,'#fff1c0',2.4)}
+  }
+  ring(x,top-3,11,11,'#261c36',.95,4);
+  ctx.globalAlpha=1;ctx.strokeStyle='#9cffe0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,top-3,11,-Math.PI/2,-Math.PI/2+Math.PI*2*plan.progress);ctx.stroke();
+ }else if(plan.mode==='burst'||plan.mode==='grow'||plan.mode==='complete'){
+  const q=Math.max(0,Math.min(1,plan.age/.8));
+  if(!plan.reduced&&plan.age<.85){
+   const strength=1-q,spread=radius*(.65+q*.95);
+   ring(x,centerY,spread,Math.max(16,bodyH*.48)*(1+q*.25),c,.88*strength,3);
+   ring(x,p.y,radius*(1+q*.9),radius*(.32+q*.21),'#fff0a6',.85*strength,3);
+   for(let i=0;i<plan.particles;i++){const a=i*Math.PI*2/plan.particles,px=x+Math.cos(a)*spread,py=centerY+Math.sin(a)*spread*.85;line(x+Math.cos(a)*spread*.72,centerY+Math.sin(a)*spread*.60,px,py,i%2?c:'#fff1b1',2.7,.85*strength);dot(px,py,2.8,i%2?'#e69aff':'#fff2b1',strength)}
+  }
+  // A fixed-height ruler beside the model exposes gradual growth from the real scale.
+  if(plan.mode!=='complete'){
+   const rx=x+radius*.86,baseline=p.y-2,rh=Math.max(25,Math.min(65,bodyH)),ratio=Math.min(1,plan.scale/plan.target);
+   line(rx,baseline,rx,baseline-rh,'#261c36',6,.95);line(rx,baseline,rx,baseline-rh*ratio,'#ffe5a0',3.5,1);
+   line(rx-4,baseline-rh,rx+4,baseline-rh,c,2.5);
+  }
+ }
+ // Persistent stage identity is compact; active events use larger, high-contrast labels.
+ const size=plan.rich?Math.max(13,Math.min(16,unit*.039)):12;
+ const label=plan.label,half=Math.min(width*.43,label.length*size*.34+7);
+ const lx=Math.max(half+3,Math.min(width-half-3,x)),ly=Math.max(size+4,Math.min(height-4,top-(plan.mode==='lock'?21:8)));
+ ctx.globalAlpha=1;ctx.fillStyle='#221c35';ctx.fillRect(lx-half,ly-size-2,half*2,size+7);
+ ctx.font='900 '+size+'px system-ui';ctx.textAlign='center';ctx.strokeStyle='#221c35';ctx.lineWidth=3;
+ ctx.strokeText(label,lx,ly);ctx.fillStyle=plan.mode==='lock'?'#aaffdf':plan.stage===2?'#ffb0ea':'#f3d2ff';ctx.fillText(label,lx,ly);
+ ctx.restore();return true
+}
+function drawPredatorWarnings(ctx,P,a,options={}){
+ // At most two active casts by gameplay, two recent growth effects and four
+ // persistent labels. Existing lane-change warnings remain unrestricted.
+ let active=0,recent=0,settled=0;
+ for(const e of a.enemies){if(e.dead)continue;
+  if(e.huntCast){const p=P(e.lane,e.z,.04),head=P(e.lane,e.z,2.6*enemyVisualGrowth(e)),c=e.huntCast,target=P(c.to,e.z,.04);
+   if(p.visible!==false&&head.visible!==false&&Number.isFinite(p.x+p.y+head.x+head.y)){
+    ctx.save();ctx.strokeStyle='#ffae80';ctx.fillStyle='#ffae80';ctx.lineWidth=3;ctx.font='bold 14px system-ui';ctx.textAlign='center';
+    if(target.visible!==false&&Number.isFinite(target.x+target.y)){ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(target.x,target.y);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.ellipse(target.x,target.y,Math.max(8,18*target.k),Math.max(3,6*target.k),0,0,Math.PI*2);ctx.stroke()}
+    const q=Math.max(0,Math.min(1,1-c.left/c.total));ctx.beginPath();ctx.arc(head.x,head.y,15,-Math.PI/2,-Math.PI/2+Math.PI*2*q);ctx.stroke();ctx.strokeStyle='#152034';ctx.lineWidth=3;ctx.strokeText('换道预警',head.x,head.y-14);ctx.fillText('换道预警',head.x,head.y-14);ctx.restore();
+   }
+   continue;
+  }
+  const plan=fusionCuePlan(e,a.t,options.quality,options.reduced);if(!plan)continue;
+  if(plan.mode==='lock'?active>=2:plan.rich?recent>=2:settled>=4)continue;
+  if(drawFusionCue(ctx,P,e,plan,options)){if(plan.mode==='lock')active++;else if(plan.rich)recent++;else settled++}
+ }
+ return {active,recent,settled}
 }
 function ecologyMark(e){
  if(e.boss||e.nest||e.small)return null;

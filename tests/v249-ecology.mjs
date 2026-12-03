@@ -156,3 +156,13 @@ assert(run('airstrikeFramePlan(.34).some(f=>f.fall)&&airstrikeFramePlan(.56).som
 assert(run('airstrikeFramePlan(1,true).length===4&&airstrikeFramePlan(1,true).every(f=>!f.fall&&!f.fire&&!f.smoke&&!f.scar)'))
 assert(run('airstrikeFramePlan(1,false,true).every(f=>f.sparks===4&&f.puffs===3)'))
 console.log('PASS: cinematic strike timing, bounded four-lane salvos, reduced motion and low-detail plan')
+
+// 破界显形 III: visual states only, natural mechanics retain previous assertions.
+run('globalThis.cueEnemy={kind:1,feedCast:{prey:{kind:3,lane:0,z:.65},left:.45,total:.9},lane:0,z:.8}')
+assert(run('fusionCuePlan(cueEnemy,10).mode==="lock"&&fusionCuePlan(cueEnemy,10).progress===.5'))
+run('delete cueEnemy.feedCast;cueEnemy.feeds=1;cueEnemy.feedVisualScale=1.17;cueEnemy.feedEvolvedAt=10')
+assert(run('fusionCuePlan(cueEnemy,10.1).mode==="burst"&&fusionCuePlan(cueEnemy,10.4).mode==="grow"&&fusionCuePlan(cueEnemy,10.4,"low").particles===4&&fusionCuePlan(cueEnemy,10.4,"low",true).particles===0'))
+run('refreshFusionGrowth(cueEnemy,.1)');assert(run('Math.abs(cueEnemy.feedVisualScale-1.25)<1e-8'))
+run('refreshFusionGrowth(cueEnemy,1)');assert(run('cueEnemy.feedVisualScale===1.35&&fusionCuePlan(cueEnemy,10.7).mode==="complete"&&fusionCuePlan(cueEnemy,12.3).mode==="mature"'))
+for(const flag of ['dead','boss','nest','bonusWave'])assert(run('fusionCuePlan({...cueEnemy,'+flag+':true},10)===null'))
+console.log('PASS: read-only fusion cue phases, continuous 135% growth, reduced motion and exclusions')

@@ -21,7 +21,7 @@ const heroIdentityTints=['#b2fff1','#fff1c3','#eadbff','#b9e6ff']
 const unitModels = [null, supportHumanModels[0], supportHumanModels[2], supportHumanModels[3], 'Vehicle_Pickup_Armored', 'Mech_FinnTheFrog', supportHumanModels[2], supportHumanModels[1]]
 // Shared low-poly inherited traits; pooled actors reuse meshes.
 const fusionTraitGeometries=[new T.BoxGeometry(.24,.32,.16),new T.OctahedronGeometry(.20,0),new T.ConeGeometry(.13,.34,5)]
-const fusionTraitMaterials=['#78c4ec','#66ffda','#ffce7c'].map(color=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.32,roughness:.65}))
+const fusionTraitMaterials=['#78c4ec','#66ffda','#ffce7c'].map(color=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.60,roughness:.65}))
 const blockedContext = { alpha: false, antialias: false, powerPreference: 'high-performance', stencil: false }
 
 export function createBattleRenderer(canvas, adapters) {
@@ -170,7 +170,7 @@ export function createBattleRenderer(canvas, adapters) {
     actor.fusionDecor.visible=true;
     for(let i=0;i<2;i++){const mesh=actor.fusionDecor.children[i],k=kinds[i];mesh.visible=k!=null;if(k==null)continue;
       const type=[2,9].includes(k)?0:[3,6,10].includes(k)?1:2;
-      mesh.geometry=fusionTraitGeometries[type];mesh.material=fusionTraitMaterials[type];mesh.position.set((i===0?-1:1)*.28,.70,.02);mesh.rotation.z=type===2?(i===0?.38:-.38):0;
+      mesh.geometry=fusionTraitGeometries[type];mesh.material=fusionTraitMaterials[type];mesh.position.set((i===0?-1:1)*.27,.76,.14);mesh.scale.set(1.08,1.14,1);mesh.rotation.z=type===2?(i===0?.38:-.38):0;
     }
   }
   function drawEnemy(enemy, playerLane, time, timing, dead = false, quality='medium') {

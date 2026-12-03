@@ -1509,7 +1509,7 @@ function burst(lane,z,color,n=9){if(particles.length>500)return;for(let i=0;i<n;
 const predatorFeedCap=2,predatorFeedTime=.9,predatorHuntTime=.8;
 function predatorPrey(e,o){return o!==e&&!o.dead&&!o.bonusWave&&!o.boss&&!o.nest&&!o.elite&&!o.mutation&&!o.rareHunt&&!o.roadEntry&&!o.feedCast&&!o.huntCast&&!o.fusionPredator&&!(o.feeds>0)&&!o.blinkCast&&!o.rangedCast&&o.targetLane==null&&![8,11,12,13,14].includes(o.kind)&&Math.abs(o.z-e.z)<(e.predatorPack&&o.predatorPack===e.predatorPack?.22:.12)&&Math.abs(o.lane-e.lane)<.4}
 function fusionStageScale(feeds){return [1,1.35,1.75][Math.min(2,Math.max(0,feeds||0))]}
-function refreshFusionGrowth(e,dt){if(e.feeds){const target=fusionStageScale(e.feeds);e.feedVisualScale=Math.min(target,(e.feedVisualScale??target)+Math.max(0,dt)*1.1)}}
+function refreshFusionGrowth(e,dt){if(e.feeds){const target=fusionStageScale(e.feeds);e.feedVisualScale=Math.min(target,(e.feedVisualScale??target)+Math.max(0,dt)*.8)}}
 function predatorLaneFree(a,e,l){return !a.enemies.some(o=>o!==e&&!o.dead&&Math.abs(o.lane-l)<.4&&Math.abs(o.z-e.z)<.09)}
 function cancelPredatorFeed(a,e){if(!e.feedCast)return;e.feedCast=null;e.feedTimer=4;a.feedInterrupted=(a.feedInterrupted||0)+1}
 function updatePredator(a,e,dt,locked=false){
@@ -1887,7 +1887,7 @@ function drawBossParts(P){
  }
 }
 function drawRangedWarnings(P){
- drawHunterBlinks(ctx,P,s);drawPredatorWarnings(ctx,P,s);
+ drawHunterBlinks(ctx,P,s);drawPredatorWarnings(ctx,P,s,{width:W,height:H,quality:graphics.preset,reduced:Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),body:globalThis.__battleRenderStats?.engine==='three-webgl2'?e=>renderer.projectEnemy(e):null});
  for(const c of s.sporeClouds??[]){const p=P(c.lane,c.z,.02),r=Math.max(8,30*p.k);if(p.visible===false)continue;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(.7,(c.until-s.t)*.5));ctx.strokeStyle='#8aff79';ctx.fillStyle='#4cd47744';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.36,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillStyle='#d3ff63';ctx.strokeStyle='#18332a';ctx.lineWidth=3;ctx.strokeText('孢子云',p.x,p.y-r*.6);ctx.fillText('孢子云',p.x,p.y-r*.6);ctx.restore()}
  for(const e of s.enemies){const melee=e.melee,cast=crowdAttack(e);if(e.dead||!cast)continue;
   const p=P(e.lane,e.z,1.4*enemyVisualGrowth(e));
