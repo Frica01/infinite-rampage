@@ -21,6 +21,7 @@ export async function heroHallEvidence(browser,port,out,engine){
    await activate('lobbyHeroShortcut');await awaitGuard(true);
    if(engine==='three-webgl2')await page.waitForFunction(()=>$('heroPreview').dataset.identityRole==='0');
    const layout=[];
+   const tools=await page.evaluate(()=>{const panel=$('previewPanel'),p=panel.getBoundingClientRect(),tool=$('heroPreviewTools').getBoundingClientRect(),visual=panel.querySelector('.portraitFallback')||$('heroPreview'),v=visual.getBoundingClientRect(),status=$('previewStatus').getBoundingClientRect(),name=panel.querySelector('.heroPlate').getBoundingClientRect();const buttons=[...$('heroPreviewTools').querySelectorAll('button')].filter(b=>!b.hidden);return {count:buttons.length,fit:buttons.every(b=>{const r=b.getBoundingClientRect();return r.height>=44&&r.left>=p.left&&r.right<=p.right&&r.top>=v.bottom&&r.top>=status.bottom&&r.top>=name.bottom&&getComputedStyle(b).position==='static'}),width:tool.width<=p.width+1,canvas:v.height>0}});assert(tools.fit&&tools.width&&tools.canvas,JSON.stringify(tools));
    for(const id of ['heroes','training','evolution','costumes']){
     await activate('heroHallTab-'+id);
     const fit=await page.evaluate(id=>{const p=$('heroHall-'+id),nav=$('heroHallNav'),content=$('lobbyContent');return {visible:!p.hidden,only:document.querySelectorAll('.heroHallSection:not([hidden])').length===1,scroll:content.scrollWidth<=content.clientWidth+2,buttons:[...nav.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44),preview:$('previewPanel').getBoundingClientRect().height>0}},id);
@@ -51,7 +52,7 @@ export async function heroHallEvidence(browser,port,out,engine){
    assert.deepEqual(errors,[]);
    await page.goBack({waitUntil:'domcontentloaded'});assert.equal(page.url(),'about:blank','home should leave the game');
    assert.deepEqual(errors,[]);
-   const report={mode:'PLAYER EXPERIENCE V hero hall and native history',engine,width,height,layout,paused,homeLeaves:true,training:1};await writeFile(resolve(out,'hero-hall-'+width+'x'+height+'.json'),JSON.stringify(report,null,2));reports.push(report)
+   const report={mode:'PLAYER EXPERIENCE V hero hall and native history',engine,width,height,layout,tools,paused,homeLeaves:true,training:1};await writeFile(resolve(out,'hero-hall-'+width+'x'+height+'.json'),JSON.stringify(report,null,2));reports.push(report)
   }finally{await page.close()}
  }
  return reports

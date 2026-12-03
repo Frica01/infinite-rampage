@@ -386,3 +386,27 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 #menu #heroHall-costumes select,#menu #heroHall-costumes #funCostumeAction,#menu #heroHall-training #train,#menu #heroHall-evolution #heroOutfit{min-height:44px;width:100%}
 @media(max-width:620px) and (orientation:portrait){#menu .heroHallGrid{grid-template-columns:1fr;gap:10px}#menu #heroHallNav{gap:4px}#menu .heroHallPreview{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:7px;align-items:stretch}#menu .heroHallGrowth{margin-top:0;padding:8px}#menu .heroHallPreview #previewPanel{min-height:150px}#menu .heroHallPreview #heroPreview{height:112px}#menu .heroHallSection #characters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-height:450px) and (orientation:landscape){#menu .heroHallGrid{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:8px}#menu #heroHallNav button{min-height:44px}#menu .heroHallGrowth{padding:6px 8px}#menu .heroHallPreview #heroPreview{height:112px}}
+
+/* 破界显形 I: real WeChat portrait feedback. Preview controls stay in normal
+   flow, never over the canvas, portrait fallback, name, or status. */
+#menu #previewPanel{justify-content:flex-start;min-width:0;height:auto}
+#menu #previewPanel .heroPlate{position:static;inset:auto;padding:9px 10px 2px;gap:2px;min-width:0;overflow-wrap:anywhere}
+#menu #previewPanel .heroPlate span{letter-spacing:0;font-size:10px;line-height:1.3}
+#menu #previewPanel .heroPlate strong{line-height:1.25}
+#menu #previewPanel #heroPreview{flex:0 0 auto}
+#menu #previewPanel #heroPreview[hidden],#menu #heroPreviewTools button[hidden]{display:none!important}
+#menu #previewPanel #previewStatus{max-width:100%;min-width:0;padding:4px 8px;overflow-wrap:anywhere;line-height:1.35}
+#menu #heroPreviewTools{display:flex;flex-wrap:wrap;align-items:stretch;gap:2px;padding:0 5px 5px;border-top:1px solid #83a3b025;margin-top:auto}
+#menu #heroPreviewTools #heroEpicPreview,#menu #heroPreviewTools #rotatePreview{position:static;inset:auto;z-index:auto;flex:1 1 66px;min-width:0;min-height:44px;height:auto;display:flex;align-items:center;justify-content:center;gap:3px;padding:3px 4px;border:1px solid transparent;border-radius:6px;background:transparent;color:#bdd7df;box-shadow:none;font-size:11px;line-height:1.25;font-weight:500;white-space:normal;text-align:center;overflow-wrap:anywhere}
+#menu #heroPreviewTools button::before{flex:0 0 13px;width:13px;height:13px;margin:0}
+#menu #heroPreviewTools button[aria-pressed="true"]{color:#e1c9f7;background:#ac83d31a;border-color:#d2b2f33d}
+#menu #heroPreviewTools button:focus-visible{outline:2px solid #8fe4c1;outline-offset:-2px}
+#menu #heroPreviewTools button:active{background:#83a3b01a}
+#menu #heroPreviewTools:not(:has(button:not([hidden]))){display:none}
+@media(max-width:420px){#menu #heroPreviewTools button::before{display:none}#menu #heroPreviewTools #heroEpicPreview,#menu #heroPreviewTools #rotatePreview{flex-basis:54px;font-size:10px;padding:3px 2px}}
+/* Keep the two active skills in one right-aligned vertical column. The existing
+   HUD padding owns safe-area insets; the dock itself never intercepts walking. */
+#hud #skillDock{flex-direction:column;align-items:flex-end;justify-content:flex-start;align-self:flex-end;gap:6px;width:max-content;max-width:100%}
+#hud #skillDock #manualSurge,#hud #skillDock #airstrikeButton{width:clamp(100px,28vw,120px);height:52px;min-height:52px;max-height:52px}
+#hud #skillDock button small{white-space:normal;overflow:visible;text-overflow:clip;line-height:12px;font-size:10px}
+@media(max-height:460px) and (orientation:landscape){#topBattleHUD{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}#hud .combatHud{min-width:min(100%,272px);max-width:100%}#hud #skillDock{align-self:start;gap:4px}#hud #skillDock #manualSurge,#hud #skillDock #airstrikeButton{width:108px;height:48px;min-height:48px;max-height:48px}}

@@ -273,7 +273,7 @@ export function createBattleEffects(scene, adapters) {
     for (const bullet of state.hostile) if (!bullet.dead) projectile(bullet, true, time, quality)
     if (muzzleLight.intensity > 0) {
       const { x, y, z } = muzzleLight.position
-      const shot=adapters.visualShot?.(state,0,state.weapon),p=adapters.weaponVisualProfile(state.weapon,0,shot?.quality,shot?.level),boost=1+.18*(p.quality||0)+.08*(p.rank||0)
+      const shot=adapters.visualShot?.(state,0,state.weapon),p=adapters.weaponVisualProfile(state.weapon,0,shot?.quality,shot?.level),boost=1+.18*(p.quality||0)+.38*(p.rank||0)
       stamp(sparks, x / laneWidth+laneOffset, -z / depthScale, y, .13*boost, .14*boost, .27*boost, p.quality?p.core:state.weapon===6?'#8ee5ff':state.weapon===7?'#bfadff':state.weapon===2?'#d4a2ff':(state.buildPoints?.[0]||0)>=2?'#ffd36a':'#ffd08a', 0, time * 18, Math.min(2,muzzleLight.intensity * .40))
     }
     const ultimate = state.ultimateFlash

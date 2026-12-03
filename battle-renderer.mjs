@@ -379,7 +379,7 @@ export function createBattleRenderer(canvas, adapters) {
         const shot=adapters.visualShot(state,0,state.weapon)
         const visual=adapters.weaponVisualProfile(state.weapon,0,shot?.quality,shot?.level)
         lights.color.set(visual.core)
-        lights.intensity = flash * visual.muzzle
+        lights.intensity = flash * visual.muzzle * (1+.24*(visual.rank||0))
       } else if (state.heroRide) {
         hero.root.localToWorld(lights.position.set(0, .81, .88))
         lights.color.set("#ffc886")
