@@ -10,6 +10,7 @@ import {rebirthAuraEvidence} from './rebirth-aura-browser.mjs'
 import {rebirthHeroEvidence} from './rebirth-hero-browser.mjs'
 import {lobbyFeedbackEvidence} from './lobby-feedback-browser.mjs'
 import {locomotionFeedbackEvidence} from './locomotion-feedback-browser.mjs'
+import {ecologyFeedbackEvidence} from './ecology-feedback-browser.mjs'
 const root=resolve('dist'),out=resolve('tests/v251-webgl-evidence')
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary'}
 await mkdir(out,{recursive:true})
@@ -270,5 +271,6 @@ try{
  results.push(...await rebirthHeroEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await lobbyFeedbackEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await locomotionFeedbackEvidence(browser,server.address().port,out,'three-webgl2'))
+ results.push(...await ecologyFeedbackEvidence(browser,server.address().port,out,'three-webgl2'))
  console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release; software results do not certify hardware')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

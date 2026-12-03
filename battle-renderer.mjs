@@ -157,7 +157,7 @@ export function createBattleRenderer(canvas, adapters) {
     return ok
   }
 
-  function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':'#ffffff'}
+  function variantTint(e){if(e.boss||e.nest||e.small)return '#ffffff';return e.kind===5&&e.feeds>=2?'#e8a0ff':e.kind===5&&e.feeds===1?'#c69bff':e.rareHunt?'#e6a4ff':e.mutation==='晶化'?'#86e9ff':e.mutation==='狂暴'?'#ff9a83':e.mutation==='巨型'?'#edc18a':e.elite?'#ffd36a':'#ffffff'}
   function drawEnemy(enemy, playerLane, time, timing, dead = false, quality='medium') {
     if(dead&&!enemy.boss&&!enemy.nest&&time-enemy.deathTime>=(adapters.deathBodyPose?.(enemy,0).duration??.58))return
     const { key, height: tall, horizontal } = enemyAppearance(enemy)

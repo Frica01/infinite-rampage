@@ -473,7 +473,7 @@ const chibiPalette=[['#76d914','#26734b','#ffd329'],['#ff7416','#78224e','#ffe3a
 // Canvas uses the same species growth policy as enemyAppearance, with a separate screen-space width guard.
 function enemyVisualGrowth(e){
  if(e.nest||e.boss||e.giant||e.worldBoss||e.fixed)return 1;
- return e.small?1.05:e.mutation==='巨型'?1.10:([1.15,1.10,1.25,1.15,1.05,1.15,1.15,1.15,1,1.25,1.15][e.kind]??1.15);
+ return (e.small?1.05:e.mutation==='巨型'?1.10:([1.15,1.10,1.25,1.15,1.05,1.15,1.15,1.15,1,1.25,1.15][e.kind]??1.15))*(e.kind===5?1+.12*Math.min(2,e.feeds||0):1);
 }
 function enemyCanvasMetrics(e,k,lanePixels){
  const special=e.boss||e.nest||e.giant||e.worldBoss||e.fixed;
@@ -497,7 +497,7 @@ function enemyLocomotion(e,time,quality='medium',out={}){
  // Grounded warning positions and authentic dash/armed states always win.
  const state=e.melee?.state;
  if(state==='dash'){out.mode='charge';out.pitch=.19;out.squash=.91;out.stride=speed;return out}
- if(e.cast||e.rangedCast||e.blinkCast||e.impact||['windup','armed','recover'].includes(state)){out.mode='warning';return out}
+ if(e.cast||e.rangedCast||e.blinkCast||e.feedCast||e.huntCast||e.impact||['windup','armed','recover'].includes(state)){out.mode='warning';return out}
  if(type==='fly'||type==='hover'){out.lift=(type==='fly'?.53:.32)+(type==='fly'?.16:.11)*wave;out.bank=lite?0:wave*.13*speed;out.pitch=type==='fly'?-.08*speed:0;return out}
  if(!moving)return out;
  out.stride=wave*speed;
@@ -551,7 +551,7 @@ function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
  else if(kind===3){shape(0,-1.12,.95,.71,fill);for(const side of [-1,1]){shape(side*.97,-1.1,.45,.25,dark);shape(side*.97,-1.28,.34,.095,accent)}shape(0,-1.15,.66,.32,dark);shape(0,-1.15,.27,.22,accent);shape(0,-.43,.30,.16,accent)}
  else if(kind===1){for(const side of [-1,1])shape(side*.5,-.19+side*(life.stride*.15+locomotion.stride*.24),.22,.32,dark);shape(0,-.77,.99,.61,fill);shape(0,-1.35,.70,.62,fill);for(const side of [-1,1])shape(side*.53,-1.87,.22,.40,dark);eyes(-1.45,.29);shape(0,-1.11,.42,.22,accent);shape(0,-1.2,.16,.09,dark);for(const side of [-1,1])shape(side*.15,-1.01,.055,.075,'#fff4db')}
  else{const heavy=[2,8,9].includes(kind),width=heavy?.86:.64;for(const side of [-1,1]){shape(side*.34,-.22+side*(bob+life.stride*.11+locomotion.stride*.15),.23,.34,dark);shape(side*(width+.08),-.95,heavy?.38:.25,heavy?.48:.36,fill)}shape(0,-1,width,.80,kind===6||kind===10?dark:fill);shape(0,-1.76,heavy?.73:.79,.65,fill);eyes(-1.85);shape(0,-1.55,.18,.06,dark);if(kind===6){for(const x of [-.11,0,.11])shape(x,-1.54,.04,.055,'#fff4db')}shape(0,-.97,.34,.31,accent);
- if(kind===0)shape(-.30,-2.27,.32,.12,dark);if(kind===5||kind===8){for(const side of [-1,1])shape(side*.54,-2.29,.20,.34,accent)}if(kind===6||kind===10){shape(.94,-1.1,.09,.88,dark);shape(.94,-1.95,.26,.26,accent)}if(kind===7){shape(0,-.93,.52,.51,dark);shape(0,-.93,.28,.28,accent);shape(0,-2.40,.10,.16,accent)}if(kind===9){shape(0,-.95,.91,.72,dark);shape(0,-.95,.73,.57,accent);shape(0,-.95,.33,.27,fill)}}
+ if(kind===0)shape(-.30,-2.27,.32,.12,dark);if(kind===5||kind===8){for(const side of [-1,1])shape(side*.54,-2.29,.20,.34,accent);if(kind===5&&e.feeds){for(const side of [-1,1])shape(side*.70,-1.30,.20,.38,'#cb89ff');if(e.feeds>=2)shape(0,-2.48,.21,.33,'#f0beff')}}if(kind===6||kind===10){shape(.94,-1.1,.09,.88,dark);shape(.94,-1.95,.26,.26,accent)}if(kind===7){shape(0,-.93,.52,.51,dark);shape(0,-.93,.28,.28,accent);shape(0,-2.40,.10,.16,accent)}if(kind===9){shape(0,-.95,.91,.72,dark);shape(0,-.95,.73,.57,accent);shape(0,-.95,.33,.27,fill)}}
  ctx.restore();
 }
 
@@ -850,12 +850,21 @@ function recordEcology(a,source,target,kind){
  if(list.length>=24)list.shift();
  list.push({at:a.t,source,target,kind});
 }
+function drawPredatorWarnings(ctx,P,a){
+ for(const e of a.enemies){if(e.dead||(!e.feedCast&&!e.huntCast&&!(e.kind===5&&e.feeds)))continue;
+  const p=P(e.lane,e.z,.04),head=P(e.lane,e.z,2.6*enemyVisualGrowth(e));if(p.visible===false||head.visible===false||!Number.isFinite(p.x+p.y+head.x+head.y))continue;
+  const cast=e.feedCast||e.huntCast,c=e.feedCast?'#d9a3ff':e.huntCast?'#ffae80':'#cf98ff';
+  ctx.save();ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=2;ctx.font='bold 12px system-ui';ctx.textAlign='center';
+  if(cast){const target=e.feedCast?P(cast.prey.lane,cast.prey.z,.5):P(cast.to,e.z,.04);if(target.visible!==false){ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(target.x,target.y);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.ellipse(target.x,target.y,Math.max(8,18*target.k),Math.max(3,6*target.k),0,0,Math.PI*2);ctx.stroke()}const q=Math.max(0,Math.min(1,1-cast.left/cast.total));ctx.beginPath();ctx.arc(head.x,head.y,10,-Math.PI/2,-Math.PI/2+Math.PI*2*q);ctx.stroke()}
+  const label=e.feedCast?'吞噬蓄力 · 攻击打断':e.huntCast?'换道预警':e.feeds>=2?'成熟体 III':'变异体 II';ctx.strokeStyle='#152034';ctx.lineWidth=3;ctx.strokeText(label,head.x,head.y-14);ctx.fillText(label,head.x,head.y-14);ctx.restore();
+ }
+}
 function ecologyMark(e){
  if(e.boss||e.nest||e.small)return null;
  return e.rareHunt?['#e6a4ff','hunt']:e.mutation==='晶化'?['#86e9ff','crystal']:e.mutation==='狂暴'?['#ff9a83','rage']:e.mutation==='巨型'?['#edc18a','giant']:e.elite?['#ffd36a','elite']:null;
 }
 function ecologyPriority(e){
- return e.rareHunt?5:e.mutation?4:e.rangedCast||e.melee?.state==='windup'||e.melee?.state==='dash'||e.melee?.state==='armed'?3:e.elite?2:e.squadId!=null?1:0;
+ return e.feedCast||e.huntCast?6:e.rareHunt?5:e.feeds?4:e.mutation?4:e.rangedCast||e.melee?.state==='windup'||e.melee?.state==='dash'||e.melee?.state==='armed'?3:e.elite?2:e.squadId!=null?1:0;
 }
 function drawEcology(ctx,P,a,quality){
  const t=a.t,list=ecologyRuns.get(a),budget=quality==='low'?3:quality==='high'&&a.enemies.length<65?10:6;
