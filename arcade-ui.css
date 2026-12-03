@@ -313,3 +313,13 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 #hud #manualSurge{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(88px,calc(env(safe-area-inset-bottom) + 76px));width:100px;min-height:62px;display:grid;grid-template-columns:24px 1fr;align-items:center;gap:2px 4px;padding:7px;border:1px solid #ffc387;background:linear-gradient(145deg,#a95438,#713a32);color:#fff0c7;border-radius:12px;font-size:12px;font-weight:800;pointer-events:auto;touch-action:manipulation;text-shadow:0 1px 2px #351e19;box-shadow:0 3px 0 #36251f;z-index:2}
 #manualSurge svg{width:24px;height:24px}#manualSurge small{grid-column:1/-1;font-size:10px;font-weight:500}#hud #manualSurge:disabled{opacity:.76;background:#263943;border-color:#627783;color:#becbd3;box-shadow:none}#hud #manualSurge[hidden]{display:none!important}
 @media(max-height:460px){#hud #manualSurge{bottom:max(16px,env(safe-area-inset-bottom));width:96px;min-height:48px;padding:5px}}
+
+/* DOPAMINE III: right-hand active skill, separate from the informational blink HUD. */
+#hud #airstrikeButton{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(112px,calc(env(safe-area-inset-bottom) + 100px));width:100px;min-height:66px;display:grid;grid-template-columns:24px 1fr;align-items:center;gap:3px 4px;padding:7px;border:1px solid #ffca89;background:linear-gradient(145deg,#ac6331,#7d4032);color:#fff1ce;border-radius:13px;font-size:12px;font-weight:800;pointer-events:auto;touch-action:manipulation;z-index:2;box-shadow:0 3px 0 #473021}
+#airstrikeButton svg{width:24px;height:24px}
+#airstrikeButton small{grid-column:1/-1;font-size:10px}
+.airstrikeTrack{grid-column:1/-1;height:5px;overflow:hidden;background:#13263399;border-radius:5px}
+#airstrikeFill{display:block;width:0;height:100%;background:#ffcf83;border-radius:5px}
+#hud #airstrikeButton:disabled{background:#263945;color:#c0d0dc;border-color:#72838c;box-shadow:none;opacity:.85}
+#hud #airstrikeButton[hidden]{display:none!important}
+@media(max-height:460px){#hud #airstrikeButton{bottom:max(102px,calc(env(safe-area-inset-bottom) + 94px));min-height:53px;width:96px;padding:5px}}
