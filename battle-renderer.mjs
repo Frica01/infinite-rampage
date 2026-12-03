@@ -374,7 +374,8 @@ export function createBattleRenderer(canvas, adapters) {
       const gun = hero.combatPose.left ? hero.secondWeapon ?? hero.weapon : hero.weapon
       if (gun && !state.heroRide && hero.weaponIndex===state.weapon) {
         gun.localToWorld(lights.position.copy(hero.muzzleLocal))
-        const visual=adapters.weaponVisualProfile(state.weapon)
+        const shot=adapters.visualShot(state,0,state.weapon)
+        const visual=adapters.weaponVisualProfile(state.weapon,0,shot?.quality,shot?.level)
         lights.color.set(visual.core)
         lights.intensity = flash * visual.muzzle
       } else if (state.heroRide) {

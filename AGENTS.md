@@ -1,3 +1,5 @@
+> 当前阶段：PLAYER EXPERIENCE III · 神兵降世；同一候选PR #41滚动复查，完整通过才合并；V2.8.3不变、不增加闪现按钮、不自动部署。
+
 > 当前阶段：PLAYER EXPERIENCE II · 万物吞噬；滚动复查前序CI和实际产物，不提前合并；V2.8.3不变，不增加闪现按钮，不自动部署。
 
 > 当前开发：PLAYER EXPERIENCE I · 天崩地裂，已授权解除本轮冻结，独立 feedback/player-experience-round3，基线 main 3f47e45 / CI 47067661441；六阶段路线见开发文档.md。滚动开发，不提前合并，不自动部署，不增加闪现按钮，V2.8.3不变。旧冻结说明仅留痕。

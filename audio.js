@@ -117,7 +117,7 @@ const battleAudio=(()=>{
   if(now-lastHaptic<180&&priority<=hapticPriority)return;
   try{navigator.vibrate(pattern);lastHaptic=now;hapticPriority=priority}catch{}
  }
- function play(type,lane=0,depth=.045){
+ function play(type,lane=0,depth=.045,quality=0,level=0){
   const spec=describe(type);if(!spec)return false;haptic(type);
   if(!a||muted||!audioPrefs.values.master||!audioPrefs.values.sfx||a.state!=='running')return false;
   const [interval,priority,layers]=spec,t=a.currentTime,isShot=shots.has(type);
@@ -125,7 +125,12 @@ const battleAudio=(()=>{
   const count=Math.min(layers.length,ceiling-voices,isShot?10-shotVoices:24);
   if(t-(last[type]??-100)<interval||count<=0)return false;
   last[type]=t;const attenuation=1/(1+Math.max(0,(Number.isFinite(depth)?depth:.045)-.045)*(type.startsWith('hit')?1.4:2.6));
-  for(let i=0;i<count;i++)layer(layers[i],t,attenuation,Number.isFinite(lane)?lane:0,isShot);
+  // Upgrade existing layers rather than introducing extra voices or new cooldown keys.
+  const q=isShot&&Number.isInteger(quality)?Math.max(0,Math.min(4,quality)):0,rank=isShot?Math.min(3,Math.floor(Math.max(0,Number.isFinite(level)?level:0)/3)):0;
+  for(let i=0;i<count;i++){
+   const l=layers[i],pitch=1+q*.12+rank*.045,modified=(q||rank)?[l[0]*(i===0?1/pitch:pitch),l[1]*(i===0?1/pitch:pitch),l[2]*(1+q*.055+rank*.025),Math.min(.15,l[3]*(1+q*.06+rank*.025)),l[4],l[5]??0]:l;
+   layer(modified,t,attenuation,Number.isFinite(lane)?lane:0,isShot)
+  }
   return true;
  }
  function syncVibration(){const b=document.getElementById('vibration');if(!b)return;b.disabled=!supports();b.textContent=b.disabled?'震动不可用':'震动'+(vibration?'开':'关');b.setAttribute?.('aria-pressed',String(vibration&&!b.disabled))}

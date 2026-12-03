@@ -14,6 +14,12 @@ for(let index=0;index<9;index++)for(const size of [new Vector3(.6,1,3),new Vecto
 for(const vehicle of [false,true])for(const turn of [-1,0,1])assert(Math.abs(heroWeaponYaw(turn,vehicle)-(Math.PI-turn*.20))<1e-10)
 assert.equal(weaponVisualTier(4,1000).rank,3);assert.equal(weaponVisualTier(2,2).rank,0);assert.equal(weaponVisualTier(2,6).rank,2)
 console.log('PASS: '+cases+' bounded nine-weapon quality/level geometry combinations, original rear-facing yaw and capped upgrades')
+const signatures=new Set();
+for(let index=0;index<9;index++){
+ const group=createWeaponOrnament(index,new Vector3(.8,1,2),new Vector3(),4,3);
+ signatures.add(JSON.stringify(group.children.map(m=>[m.geometry.type,...m.scale.toArray(),m.rotation.y])));
+}
+assert.equal(signatures.size,9,'nine distinct upgrade kit shapes');
 
 const {createHeroIdentity,updateHeroIdentity}=await import('../hero-identity.mjs');
 const {Group}=await import('three');

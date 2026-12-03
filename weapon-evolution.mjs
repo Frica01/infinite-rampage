@@ -3,7 +3,7 @@ const palette=['#b9c6d4','#69baff','#bf8aff','#ffd36a','#ff729d']
 const box=new BoxGeometry(1,1,1), crystal=new OctahedronGeometry(.5,0)
 const metal=new MeshStandardMaterial({color:'#33495f',metalness:.55,roughness:.48})
 const gold=new MeshStandardMaterial({color:'#e5b768',metalness:.55,roughness:.40})
-const energy=palette.map(color=>new MeshStandardMaterial({color,emissive:color,emissiveIntensity:.40,metalness:.25,roughness:.35}))
+const energy=palette.map(color=>new MeshStandardMaterial({color,emissive:color,emissiveIntensity:.72,metalness:.25,roughness:.35}))
 const limits=[.42,.43,.48,.42,.57,.58,.65,.68,.66]
 export function mountedWeaponScale(index,size){
  const staff={2:.48,6:.65,7:.68}[index]
@@ -18,30 +18,33 @@ export function weaponVisualTier(quality,level){
  return {quality:Number.isInteger(quality)?Math.max(0,Math.min(4,quality)):0,rank:Math.min(3,Math.floor(Math.max(0,Number.isFinite(level)?level:0)/3))}
 }
 // Every quality adds a recognizable silhouette detail, not just tint. No new textures,
-// animation loops, lights or gameplay RNG. Components stay within 12% of base extents.
+// animation loops, lights or gameplay RNG. Outer silhouettes are enlarged within bounded weapon-local extents; grip and muzzle stay fixed.
 export function createWeaponOrnament(index,size,center,quality,rank){
  const group=new Group(),q=quality,staff=[2,6,7].includes(index),bow=index===1
  const x=Math.max(.025,size.x),y=Math.max(.025,size.y),z=Math.max(.025,size.z)
  const add=(geometry,material,px,py,pz,sx,sy,sz,yaw=0)=>{
   const m=new Mesh(geometry,material);m.position.set(center.x+px,center.y+py,center.z+pz);m.scale.set(sx,sy,sz);m.rotation.y=yaw;group.add(m)
  }
+ // Each weapon keeps its authored silhouette and gets a distinct upgrade kit.
+ const shape=[
+  [.34,.30,.24,0], [.22,.40,.32,.22], [.28,.42,.28,.14],
+  [.30,.26,.24,.07], [.45,.37,.32,.10], [.41,.26,.45,.04],
+  [.30,.46,.30,.18], [.30,.41,.38,.24], [.42,.30,.48,.03]
+ ][index]??[.34,.30,.24,0];
+ const [bodyW,bodyH,railLength,sweep]=shape;
  if(q>=1){
-  // Reinforced housing / bow limb fittings / staff collar.
-  for(const side of [-1,1])add(box,metal,side*x*.42,0,-z*.12,x*.17,y*.36,z*.30)
+  for(const side of [-1,1])add(box,metal,side*x*.48,y*.06,-z*.10,x*bodyW,y*bodyH,z*(staff?.31:.38),side*sweep);
  }
  if(q>=2){
-  // Visible paired energy rails along the sides or staff shaft.
-  for(const side of [-1,1])add(box,energy[q],side*x*.47,y*.27,z*.04,x*.12,y*.14,z*(bow?.30:.56),staff?side*.08:0)
+  for(const side of [-1,1])add(box,energy[q],side*x*.53,y*.32,z*.08,x*.18,y*.23,z*(bow?.38:railLength+.20),side*sweep);
  }
  if(q>=3){
-  // Gold armor fins and a faceted core, aligned to the weapon's existing silhouette.
-  for(const side of [-1,1])add(box,gold,side*x*.45,-y*.20,z*.23,x*.16,y*.26,z*.28,side*.12)
-  add(crystal,energy[q],0,y*.46,staff?z*.28:0,x*.37,y*.28,z*.22)
+  for(const side of [-1,1])add(staff?crystal:box,gold,side*x*.47,-y*.18,z*.27,x*.24,y*.36,z*.38,side*sweep);
+  add(crystal,energy[q],0,y*.50,staff?z*.25:0,x*.58,y*.45,z*.34);
  }
  if(q>=4){
-  // Twin mythic crystals: no enlarged whole weapon or particle spam.
-  for(const side of [-1,1])add(crystal,energy[q],side*x*.44,y*.43,z*.31,x*.26,y*.30,z*.25)
+  for(const side of [-1,1])add(crystal,energy[q],side*x*.46,y*.43,z*.29,x*.39,y*.44,z*.37,side*sweep);
  }
- for(let i=0;i<rank;i++)add(box,energy[q],0,y*.51,-z*.30+i*z*.13,x*.44,y*.045,z*.05)
+ for(let i=0;i<rank;i++)add(box,energy[q],0,y*.53,-z*.31+i*z*.19,x*.70,y*.11,z*.10);
  return group
 }

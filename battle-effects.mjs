@@ -145,7 +145,7 @@ export function createBattleEffects(scene, adapters) {
       return
     }
     const color = adapters.bulletColor(bullet)
-    const profile=adapters.weaponVisualProfile(bullet.weapon,bullet.unit)
+    const profile=adapters.weaponVisualProfile(bullet.weapon,bullet.unit,bullet.visualQuality,bullet.visualLevel)
     const magic = [2, 6, 7].includes(bullet.weapon)
     const size = profile.width
     const shotSize = bullet.overcharge ? .24 : size
@@ -154,7 +154,7 @@ export function createBattleEffects(scene, adapters) {
     if (!decoration) {
     stamp(bolts, bullet.lane, bullet.z - shotLength / depthScale * .42, y, shotSize * 1.18, shotLength, shotSize * 1.18,
       color, -Math.PI / 2, 0, bullet.overcharge?1.7:Math.min(1.7,profile.intensity*1.08))
-    stamp(sparks, bullet.lane, bullet.z, y, size, size * 1.15, size, profile.core)
+    stamp(sparks, bullet.lane, bullet.z, y, size*(1+(profile.quality||0)*.06), size * 1.15, size*(1+(profile.quality||0)*.06), profile.core)
     return
     }
     if (quality !== 'low' && (bullet.element === 'lightning' || bullet.weapon === 7)) {
@@ -273,7 +273,8 @@ export function createBattleEffects(scene, adapters) {
     for (const bullet of state.hostile) if (!bullet.dead) projectile(bullet, true, time, quality)
     if (muzzleLight.intensity > 0) {
       const { x, y, z } = muzzleLight.position
-      stamp(sparks, x / laneWidth+laneOffset, -z / depthScale, y, .13, .14, .27, state.weapon===6?'#8ee5ff':state.weapon===7?'#bfadff':state.weapon===2?'#d4a2ff':(state.buildPoints?.[0]||0)>=2?'#ffd36a':'#ffd08a', 0, time * 18, muzzleLight.intensity * .40)
+      const shot=adapters.visualShot?.(state,0,state.weapon),p=adapters.weaponVisualProfile(state.weapon,0,shot?.quality,shot?.level),boost=1+.18*(p.quality||0)+.08*(p.rank||0)
+      stamp(sparks, x / laneWidth+laneOffset, -z / depthScale, y, .13*boost, .14*boost, .27*boost, p.quality?p.core:state.weapon===6?'#8ee5ff':state.weapon===7?'#bfadff':state.weapon===2?'#d4a2ff':(state.buildPoints?.[0]||0)>=2?'#ffd36a':'#ffd08a', 0, time * 18, Math.min(2,muzzleLight.intensity * .40))
     }
     const ultimate = state.ultimateFlash
     if (ultimate && ultimate.until > time) {
