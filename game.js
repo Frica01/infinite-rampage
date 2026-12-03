@@ -50,6 +50,8 @@ let lobbySection='battle';
 function showLobbySection(key){
  if(!lobbySections.includes(key)||phase!=='menu')return false;
  lobbySection=key;
+ $('lobbyBrand').hidden=key!=='battle';$('lobbySubhead').hidden=key==='battle';
+ $('lobbySubTitle').textContent=({hero:'英雄殿堂',collection:'荣耀图鉴',settings:'游戏设置'})[key]||'';
  for(const name of lobbySections){$('lobbyPage-'+name).hidden=name!==key;const b=$('lobbyTab-'+name);b.classList.toggle('active',name===key);b.setAttribute?.('aria-pressed',String(name===key))}
  $('lobbyContent').scrollTop=0;
  if(key==='hero')refreshWardrobeLobby();
@@ -57,6 +59,7 @@ function showLobbySection(key){
 }
 for(const name of lobbySections)$('lobbyTab-'+name).onclick=()=>showLobbySection(name);
 $('lobbyHeroShortcut').onclick=()=>showLobbySection('hero');
+$('lobbyBack').onclick=()=>showLobbySection('battle');
 function previewHeroOutfit(tier){
  if(phase!=='menu'||!Number.isInteger(tier)||tier<0||tier>2)return;
  globalThis.rampageOutfitTier=tier;
@@ -77,6 +80,7 @@ function refreshWardrobeLobby(){
  $('heroMasteryProgress').value=Math.min(e.score,8);
  $('heroMasteryNext').textContent=rank===2?'全部战装已解锁':'距下一形态 '+((rank===0?3:8)-e.score)+' 点';
  $('battleHeroSummary').textContent=roles[selected].name+' · '+names[e.outfit]+' · 熟练度 '+Math.min(e.score,8)+'/8';
+ $('homeHeroPortrait').src=globalThis.rampageHeroPortraits?.['./assets/portraits/hero'+selected+'.png']||'assets/portraits/hero'+selected+'.png';
  for(let i=0;i<3;i++){$('outfitName'+i).textContent=names[i];$('outfitStatus'+i).textContent=i===e.outfit?'穿戴中':i>rank?'未解锁 · 可预览':'已收藏 · 可预览'}
  previewHeroOutfit(e.outfit);
 }

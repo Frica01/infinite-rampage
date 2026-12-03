@@ -24,6 +24,22 @@ function loadClassic(src) {
 
 try {
   for (const src of [audio, visuals, bossSkills, game]) await loadClassic(src)
+  // Delegated feedback: one short animation per real activation, no timers/DOM overlays.
+  // Never intercept input or trigger a second click; works for keyboard and touch.
+  const uiAnimations=new WeakMap()
+  document.addEventListener('click',event=>{
+    const button=event.target instanceof Element?event.target.closest('button'):null
+    if(!button||button.disabled||button.hidden||!button.closest('#menu,#overlay,#hud,#codexPanel,#achievementsPanel,#bestiaryPanel'))return
+    if(typeof button.animate!=='function')return
+    uiAnimations.get(button)?.cancel()
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+    const a=button.animate(reduced?[{filter:'brightness(1.18)'},{filter:'none'}]:[
+      {filter:'brightness(1.25)',boxShadow:'inset 0 0 12px #ffffff55, 0 0 0 0 #8cf5df88'},
+      {filter:'brightness(1.12)',boxShadow:'inset 0 0 5px #ffffff20, 0 0 0 5px #8cf5df22'},
+      {filter:'none',boxShadow:getComputedStyle(button).boxShadow}
+    ],{duration:reduced?110:260,easing:'ease-out'})
+    uiAnimations.set(button,a)
+  },true)
   try { installSaveBackup() } catch (error) { console.warn(error) }
   try { startHeroPreview() } catch (error) {
     document.getElementById('previewStatus').textContent = '角色预览不可用 · 战斗不受影响'
