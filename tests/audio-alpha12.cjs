@@ -31,3 +31,11 @@ advance(60);const cueStart=sources.length;assert(run('battleAudio.play("blinkRea
 advance(63);const strikeStart=sources.length;assert(run('battleAudio.play("airstrike")'));assert.equal(sources.length-strikeStart,8);assert(sources.slice(strikeStart).some(o=>o.startAt>=64.31));assert(sources.slice(strikeStart).every(o=>o.endAt<=65.30));assert(!run('battleAudio.play("airstrike")'));assert(run('battleAudio.stats().voices<=24'));advance(65.35);assert(run('battleAudio.stats().voices===0'));run('audioPrefs.set("sfx",0);battleAudio.syncVolume()');assert(!run('battleAudio.play("airstrike")'));console.log('PASS: dedicated staggered airstrike sound, bounded voices, cleanup and mute');
 
 run('audioPrefs.set("sfx",1);battleAudio.syncVolume()');advance(67);const baseShot=sources.length;assert(run('battleAudio.play("shot",0,.045,0,0)'));const basePitch=sources[baseShot].frequency.start;advance(68);const mythicShot=sources.length;assert(run('battleAudio.play("shot",0,.045,4,9)'));assert(sources[mythicShot].frequency.start<basePitch&&sources.length-mythicShot===2);assert(!run('battleAudio.play("shot",0,.045,2,3)'));assert(run('battleAudio.stats().shotVoices<=10'));advance(70);assert(run('battleAudio.stats().voices===0'));console.log('PASS: quality and rank change shot timbre with same voice and rate limits');
+
+// Saturated ordinary audio must leave both skills available, even without decoded buffers.
+advance(80);run('battleAudio.begin()');for(const type of ['shot','bow','magic','dual','scatter','gatling','frost','thunder','laser','tank','charged','kill','killHeavy','killMetal','killStone','bossIntro','fusion0','fusion1','fusion2'])run('battleAudio.play('+JSON.stringify(type)+')');
+assert.equal(run('battleAudio.stats().voices'),22);
+assert(run('battleAudio.play("playerBlink")'));assert(run('battleAudio.play("airstrike")'));
+assert(run('battleAudio.stats().voices===24&&battleAudio.stats().skillTypes.length===2&&battleAudio.stats().ordinaryMix===.26'));
+advance(83);assert(run('battleAudio.stats().voices===0&&battleAudio.stats().ordinaryMix===1'));
+console.log('PASS: saturated real fallback graph reserves both skills and restores ordinary mix');

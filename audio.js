@@ -23,10 +23,10 @@ function martialSkillWave(type){
  const add=(at,length,fn)=>{const start=Math.round(at*rate),frames=Math.min(n-start,Math.round(length*rate));for(let i=0;i<frames;i++){const t=i/rate;dry[start+i]+=fn(t,i/Math.max(1,frames-1))}};
  const air=(at,length,amp,fall=false)=>{let lo=0,hi=0;add(at,length,(t,u)=>{const x=random(),center=fall?1-u:u,fast=.09+.42*center,slow=.015+.04*center;hi+=(x-hi)*fast;lo+=(x-lo)*slow;return (hi-lo)*amp*Math.pow(Math.sin(Math.PI*u),1.1)*(.7+.3*center)})};
  const snap=(at,length,amp)=>{let l=0;add(at,length,(t,u)=>{const x=random();l+=(x-l)*.27;return (x*.32+l*.68)*amp*Math.min(1,t/.0015)*Math.exp(-t*43)*(1-u)})};
- const drum=(at,length,amp,f0,f1)=>{let p=0;add(at,length,(t,u)=>{p+=2*Math.PI*(f1+(f0-f1)*Math.exp(-t*13))/rate;return amp*Math.min(1,t/.005)*Math.exp(-t*6)*(1-u)*(.85*Math.sin(p)+.15*Math.sin(2*p))})};
+ const drum=(at,length,amp,f0,f1)=>{let p=0;add(at,length,(t,u)=>{p+=2*Math.PI*(f1+(f0-f1)*Math.exp(-t*13))/rate;return amp*Math.min(1,t/.005)*Math.exp(-t*6)*(1-u)*(.64*Math.sin(p)+.25*Math.sin(2*p)+.11*Math.sin(3*p))})};
  const gong=(at,length,amp)=>{add(at,length,(t,u)=>amp*Math.min(1,t/.008)*Math.exp(-t*2.8)*(1-u)*(.46*Math.sin(2*Math.PI*211*t)+.27*Math.sin(2*Math.PI*347*t)+.16*Math.sin(2*Math.PI*613*t)+.08*Math.sin(2*Math.PI*1019*t)))};
- if(blink){air(0,.22,1.25);snap(.104,.09,.88);drum(.105,.23,.53,148,62);air(.12,.19,.64,true);gong(.115,.23,.12)}
- else{air(.015,.60,.79);air(.26,.39,.90,true);snap(.62,.16,.94);drum(.62,.78,1.3,118,39);drum(.70,.64,.53,76,34);gong(.625,1.40,.48);air(.62,.32,1.06,true);snap(.765,.10,.28);drum(.91,.56,.27,66,31)}
+ if(blink){snap(.012,.07,.42);air(0,.22,1.25);snap(.104,.09,.88);drum(.105,.23,.53,148,62);air(.12,.19,.64,true);gong(.115,.23,.12)}
+ else{gong(.025,.54,.24);air(.015,.60,.79);air(.26,.39,.90,true);snap(.62,.16,.94);drum(.62,.78,1.3,118,39);drum(.70,.64,.53,76,34);gong(.625,1.40,.48);air(.62,.32,1.06,true);snap(.765,.10,.28);drum(.91,.56,.27,66,31)}
  const mix=new Float64Array(n);let peak=0;const taps=blink?[[.037,.16],[.078,.085]]:[[.071,.19],[.139,.13],[.227,.08],[.347,.045]];
  for(let i=0;i<n;i++){let x=dry[i];for(const [delay,gain] of taps){const j=i-Math.round(delay*rate);if(j>=0)x+=dry[j]*gain}x*=Math.min(1,i/(rate*.003),(n-1-i)/(rate*.035));mix[i]=x;peak=Math.max(peak,Math.abs(x))}
  const bytes=new ArrayBuffer(44+n*2),v=new DataView(bytes),str=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i))};
@@ -37,10 +37,13 @@ function martialSkillWave(type){
 
 /* V2.4.2 — original layered procedural audio, independent of combat RNG. */
 const battleAudio=(()=>{
- let a=null,bus=null,muted=!audioPrefs.values.sfxOn,noise=null,voices=0,shotVoices=0,active=false,lastHaptic=-Infinity,hapticPriority=0;
+ let a=null,bus=null,ordinaryBus=null,skillBus=null,muted=!audioPrefs.values.sfxOn,noise=null,voices=0,shotVoices=0,active=false,lastHaptic=-Infinity,hapticPriority=0;
  // Keep the prior callout counters as an unchanged browser-test contract; buffers are now nonverbal foley.
  const calloutBuffers=new Map(),calloutPending=new Set(),calloutPlaying=new Set(),calloutMeta=new Map();
- let calloutCount=0;
+ let calloutCount=0,skillEpoch=0,ordinaryMix=1,shotStarts=0,skillStarts=0;
+ const skillLive=new Map(),pendingSkills=new Set();
+ const isSkill=type=>type==='playerBlink'||type==='airstrike';
+ function updateSkillMix(){const next=skillLive.size?.26:1;if(next===ordinaryMix)return;ordinaryMix=next;if(ordinaryBus)setMixGain(ordinaryBus.gain,a.currentTime,next,next<1?.018:.12);if(typeof battleMusic!=='undefined')battleMusic.setSkillDuck(next<1)}
  function warmCallouts(){
   if(!a?.decodeAudioData)return;
   for(const type of ['playerBlink','airstrike']){
@@ -58,13 +61,13 @@ const battleAudio=(()=>{
  }
  function playCallout(type,t){
   const buffer=calloutBuffers.get(type);
-  if(!active||!buffer||voices>=24||calloutPlaying.size>=1||typeof document!=='undefined'&&document.hidden)return false;
+  if(!active||!buffer||voices>=24||[...skillLive.values()].includes(type)||typeof document!=='undefined'&&document.hidden)return false;
   const source=a.createBufferSource(),gain=a.createGain();
-  source.buffer=buffer;gain.gain.value=.78;source.connect(gain);gain.connect(bus);
-  voices++;calloutPlaying.add(source);let released=false;
-  const cleanup=()=>{if(released)return;released=true;voices--;calloutPlaying.delete(source);source.disconnect();gain.disconnect()};
+  source.buffer=buffer;gain.gain.value=.98;source.connect(gain);gain.connect(skillBus||bus);
+  voices++;calloutPlaying.add(source);skillLive.set(source,type);let released=false;
+  const cleanup=()=>{if(released)return;released=true;voices--;calloutPlaying.delete(source);skillLive.delete(source);source.disconnect();gain.disconnect();updateSkillMix()};
   source.onended=cleanup;
-  try{source.start(t);calloutCount++;return true}catch{cleanup();return false}
+  try{source.start(t);calloutCount++;skillStarts++;updateSkillMix();return true}catch{cleanup();return false}
  }
  const last=Object.create(null),key='rampage-haptics-v1';
  let vibration=false;
@@ -139,23 +142,24 @@ const battleAudio=(()=>{
  function unlock(){try{
   a??=new(window.AudioContext||window.webkitAudioContext)();
   if(!bus){bus=a.createGain();bus.gain.value=muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx;const c=a.createDynamicsCompressor?.();if(c){c.threshold.value=-18;c.knee.value=18;c.ratio.value=4;c.attack.value=.003;c.release.value=.15;bus.connect(c);c.connect(a.destination)}else bus.connect(a.destination)}
-  if(a.state!=='running')a.resume()?.catch?.(()=>{});
-  warmCallouts();
+  if(!ordinaryBus){ordinaryBus=a.createGain();ordinaryBus.gain.value=ordinaryMix;ordinaryBus.connect(bus);skillBus=a.createGain();skillBus.gain.value=1;skillBus.connect(bus)}
+  const resume=a.state!=='running'?a.resume():null;resume?.catch?.(()=>{});
+  warmCallouts();return resume;
  }catch{}}
  function noiseBuffer(){if(!noise&&a.createBuffer){const n=Math.ceil(a.sampleRate*.25);noise=a.createBuffer(1,n,a.sampleRate);const data=noise.getChannelData(0);let seed=72341;for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1}}return noise}
- function layer(spec,t,attenuation,lane,isShot){
+ function layer(spec,t,attenuation,lane,isShot,skillType=null){
   const [from,to,dur,volume,type,delay=0]=spec;t+=delay;
   const buffer=type==='noise'?noiseBuffer():null,o=buffer?a.createBufferSource():a.createOscillator(),g=a.createGain();
   let filter=null;
   if(buffer){o.buffer=buffer;filter=a.createBiquadFilter?.();if(filter){filter.type='lowpass';filter.frequency.setValueAtTime(from,t);filter.frequency.exponentialRampToValueAtTime(to,t+dur);o.connect(filter);filter.connect(g)}else o.connect(g)}
   else{o.type=type==='noise'?'triangle':type;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+dur);o.connect(g)}
   g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(volume*attenuation,t+.005);g.gain.exponentialRampToValueAtTime(.001,t+dur);
-  const pan=a.createStereoPanner?.();if(pan){pan.pan.value=Math.max(-.85,Math.min(.85,lane*.55));g.connect(pan);pan.connect(bus)}else g.connect(bus);
-  voices++;if(isShot)shotVoices++;let released=false;
-  o.onended=()=>{if(released)return;released=true;voices--;if(isShot)shotVoices--;o.disconnect();filter?.disconnect();g.disconnect();pan?.disconnect()};
+  const pan=a.createStereoPanner?.();const destination=skillType?(skillBus||bus):(ordinaryBus||bus);if(pan){pan.pan.value=Math.max(-.85,Math.min(.85,lane*.55));g.connect(pan);pan.connect(destination)}else g.connect(destination);
+  voices++;if(isShot){shotVoices++;shotStarts++}if(skillType){skillLive.set(o,skillType);updateSkillMix()}let released=false;
+  o.onended=()=>{if(released)return;released=true;voices--;if(isShot)shotVoices--;if(skillType)skillLive.delete(o);o.disconnect();filter?.disconnect();g.disconnect();pan?.disconnect();if(skillType)updateSkillMix()};
   o.start(t);o.stop(t+dur);
  }
- function stopHaptics(){for(const source of calloutPlaying){try{source.stop()}catch{}}if(active&&supports()&&vibration){try{navigator.vibrate(0)}catch{}}active=false;lastHaptic=-Infinity;hapticPriority=0}
+ function stopHaptics(){skillEpoch++;pendingSkills.clear();for(const source of skillLive.keys()){try{source.stop()}catch{}}if(active&&supports()&&vibration){try{navigator.vibrate(0)}catch{}}active=false;lastHaptic=-Infinity;hapticPriority=0}
  function haptic(type){
   if(!active||!vibration||!supports()||document.hidden)return;
   let pattern=null,priority=1;
@@ -172,34 +176,44 @@ const battleAudio=(()=>{
  }
  function play(type,lane=0,depth=.045,quality=0,level=0){
   const spec=describe(type);if(!spec)return false;haptic(type);
-  if(!a||muted||!audioPrefs.values.master||!audioPrefs.values.sfx||a.state!=='running')return false;
+  if(muted||!audioPrefs.values.master||!audioPrefs.values.sfx)return false;
+  const skill=isSkill(type);
+  if(!a||a.state!=='running'){
+   if(skill&&active&&!pendingSkills.has(type)&&!document.hidden){const epoch=skillEpoch,requested=Date.now();pendingSkills.add(type);const resume=unlock();if(resume?.then)resume.then(()=>{if(epoch!==skillEpoch)return;pendingSkills.delete(type);if(active&&Date.now()-requested<=450&&!document.hidden&&a.state==='running')play(type,lane,depth,quality,level)}).catch(()=>{if(epoch===skillEpoch)pendingSkills.delete(type)});else pendingSkills.delete(type)}
+   return false;
+  }
   const [interval,priority,layers]=spec,t=a.currentTime,isShot=shots.has(type);
-  const ceiling=priority===3?24:priority===2?21:priority===1?18:14;
+  if(t-(last[type]??-100)<interval)return false;
+  if(skill&&active&&playCallout(type,t)){last[type]=t;return true}
+  if(skill&&active&&[...skillLive.values()].includes(type))return false;
+  // Reserve two of the original 24 voices for independent active skills. Fallback keeps one slot for the other skill.
+  const ceiling=skill?([...skillLive.values()].some(x=>x!==type)?24:23):priority===3?22:priority===2?21:priority===1?18:14;
   const count=Math.min(layers.length,ceiling-voices,isShot?10-shotVoices:24);
-  if(t-(last[type]??-100)<interval||count<=0)return false;
-  last[type]=t;if(playCallout(type,t))return true;const attenuation=1/(1+Math.max(0,(Number.isFinite(depth)?depth:.045)-.045)*(type.startsWith('hit')?1.4:2.6));
+  if(count<=0)return false;
+  last[type]=t;const attenuation=1/(1+Math.max(0,(Number.isFinite(depth)?depth:.045)-.045)*(type.startsWith('hit')?1.4:2.6));
   // Upgrade existing layers rather than introducing extra voices or new cooldown keys.
   const q=isShot&&Number.isInteger(quality)?Math.max(0,Math.min(4,quality)):0,rank=isShot?Math.min(3,Math.floor(Math.max(0,Number.isFinite(level)?level:0)/3)):0;
   const layerCount=Math.min(count,Math.max(0,ceiling-voices));
   for(let i=0;i<layerCount;i++){
    const l=layers[i],pitch=1+q*.12+rank*.045,modified=(q||rank)?[l[0]*(i===0?1/pitch:pitch),l[1]*(i===0?1/pitch:pitch),l[2]*(1+q*.055+rank*.025),Math.min(.15,l[3]*(1+q*.06+rank*.025)),l[4],l[5]??0]:l;
-   layer(modified,t,attenuation,Number.isFinite(lane)?lane:0,isShot)
+   layer(modified,t,skill?1:attenuation,Number.isFinite(lane)?lane:0,isShot,skill?type:null)
   }
+  if(skill)skillStarts++;
   return true;
  }
  function syncVibration(){const b=document.getElementById('vibration');if(!b)return;b.disabled=!supports();b.textContent=b.disabled?'震动不可用':'震动'+(vibration?'开':'关');b.setAttribute?.('aria-pressed',String(vibration&&!b.disabled))}
  function toggleVibration(){if(!supports())return false;vibration=!vibration;if(!vibration){try{navigator.vibrate(0)}catch{}}try{localStorage.setItem(key,vibration?'1':'0')}catch{}syncVibration();return vibration}
- return {unlock,play,begin(){if(!active){active=true;lastHaptic=-Infinity;hapticPriority=0}},stopHaptics,toggleVibration,syncVibration,stats(){return {voices,shotVoices,calloutReady:calloutBuffers.size,calloutPlaying:calloutPlaying.size,calloutCount,skillEffects:[...calloutMeta.values()]}},syncVolume(){if(bus){const p=bus.gain,t=a.currentTime;setMixGain(p,t,muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx,.035)}},toggle(){muted=!muted;audioPrefs.set('sfxOn',!muted);this.syncVolume();return muted}};
+ return {unlock,play,begin(){if(!active){active=true;lastHaptic=-Infinity;hapticPriority=0}},stopHaptics,toggleVibration,syncVibration,stats(){return {voices,shotVoices,calloutReady:calloutBuffers.size,calloutPlaying:calloutPlaying.size,calloutCount,skillEffects:[...calloutMeta.values()],skillStarts,shotStarts,ordinaryMix,skillTypes:[...new Set(skillLive.values())],contextState:a?.state??'uninitialized'}},syncVolume(){if(bus){const p=bus.gain,t=a.currentTime;setMixGain(p,t,muted?0:.72*audioPrefs.values.master*audioPrefs.values.sfx,.035)}},toggle(){muted=!muted;audioPrefs.set('sfxOn',!muted);this.syncVolume();return muted}};
 })();
-document.addEventListener('pointerdown',()=>battleAudio.unlock());document.addEventListener('keydown',()=>battleAudio.unlock());document.addEventListener('click',()=>battleAudio.unlock());
+for(const event of ['pointerdown','pointerup','touchend','keydown','click'])document.addEventListener(event,()=>battleAudio.unlock(),{capture:true,passive:true});
 document.getElementById('sound').onclick=()=>{battleAudio.unlock();battleAudio.toggle();syncAudioControls()};
 const vibrationButton=document.getElementById('vibration');if(vibrationButton){vibrationButton.onclick=()=>battleAudio.toggleVibration();battleAudio.syncVibration()}
 // Original layered score: continuous battle clock, bounded voices and short fades.
 const battleMusic=(()=>{
- let a=null,bus=null,enabled=audioPrefs.values.musicOn,next=0,step=0,scene='',run=null,tension=0,lastTick=0,target=0,nextScan=0,duckUntil=0,ducked=false;
+ let a=null,bus=null,enabled=audioPrefs.values.musicOn,next=0,step=0,scene='',run=null,tension=0,lastTick=0,target=0,nextScan=0,duckUntil=0,ducked=false,skillDucked=false;
  const musicLevel=.55,duckLevel=.17;
  const live=new Set(),patterns={menu:[0,4,7,11,7,4,2,7],battle:[0,0,7,3,5,0,10,7],boss:[0,0,1,7,0,6,3,1]};
- function fade(value){if(!bus)return;const t=a.currentTime,p=bus.gain;setMixGain(p,t,value*audioPrefs.values.master*audioPrefs.values.music,.12)}
+ function fade(value){if(!bus)return;const t=a.currentTime,p=bus.gain;setMixGain(p,t,value*(skillDucked?.32:1)*audioPrefs.values.master*audioPrefs.values.music,.12)}
  function unlock(){try{a??=new(window.AudioContext||window.webkitAudioContext)();if(!bus){bus=a.createGain();bus.gain.value=0;bus.connect(a.destination)}if(a.state!=='running')a.resume()?.catch?.(()=>{})}catch{}}
  function clear(){if(!a)return;for(const v of live){try{const t=a.currentTime;v.g.gain.cancelScheduledValues?.(t);v.g.gain.setValueAtTime(v.g.gain.value,t);v.g.gain.linearRampToValueAtTime(.0001,t+.06);v.o.stop(t+.07)}catch{}}next=0;step=0}
  function note(freq,t,dur,volume,type){if(live.size>=16)return;const o=a.createOscillator(),g=a.createGain(),v={o,g};o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(volume,t+.014);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(bus);live.add(v);o.onended=()=>{live.delete(v);o.disconnect();g.disconnect()};o.start(t);o.stop(t+dur+.01)}
@@ -223,9 +237,9 @@ const battleMusic=(()=>{
    step++;next+=beat;
   }
  }
- return {unlock,tick,duck(){if(a&&enabled&&scene==='boss'){duckUntil=a.currentTime+.72;ducked=true;fade(duckLevel)}},syncVolume(){fade(!enabled||scene==='silent'||!scene?0:ducked?duckLevel:musicLevel)},toggle(){enabled=!enabled;audioPrefs.set('musicOn',enabled);clear();scene='';fade(0);return enabled}};
+ return {unlock,tick,setSkillDuck(on){if(skillDucked===on)return;skillDucked=on;this.syncVolume()},duck(){if(a&&enabled&&scene==='boss'){duckUntil=a.currentTime+.72;ducked=true;fade(duckLevel)}},syncVolume(){fade(!enabled||scene==='silent'||!scene?0:ducked?duckLevel:musicLevel)},toggle(){enabled=!enabled;audioPrefs.set('musicOn',enabled);clear();scene='';fade(0);return enabled}};
 })();
-document.addEventListener('pointerdown',()=>battleMusic.unlock());document.addEventListener('keydown',()=>battleMusic.unlock());document.addEventListener('click',()=>battleMusic.unlock());document.getElementById('music').onclick=()=>{battleMusic.unlock();battleMusic.toggle();syncAudioControls()};
+for(const event of ['pointerdown','pointerup','touchend','keydown','click'])document.addEventListener(event,()=>battleMusic.unlock(),{capture:true,passive:true});document.getElementById('music').onclick=()=>{battleMusic.unlock();battleMusic.toggle();syncAudioControls()};
 const mixControls=[['master','Master'],['music','Music'],['sfx','Sfx']];
 function syncAudioControls(){for(const [k,name] of mixControls)for(const loc of ['Lobby','Pause']){const id='audio'+name+loc,e=document.getElementById(id),out=document.getElementById(id+'Value'),v=Math.round(audioPrefs.values[k]*100);if(e)e.value=String(v);if(out)out.textContent=v+'%'}for(const [id,k,label] of [['music','musicOn','音乐'],['sound','sfxOn','音效']]){const e=document.getElementById(id);if(e){e.textContent=label+(audioPrefs.values[k]?'开':'关');e.setAttribute?.('aria-pressed',String(audioPrefs.values[k]))}}}
 for(const [k,name] of mixControls)for(const loc of ['Lobby','Pause']){const e=document.getElementById('audio'+name+loc);if(e)e.oninput=()=>{audioPrefs.set(k,Number(e.value)/100);battleAudio.syncVolume();battleMusic.syncVolume();syncAudioControls()}}

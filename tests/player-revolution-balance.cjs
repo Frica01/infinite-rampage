@@ -18,4 +18,10 @@ assert(totals.completed>=prior.completed*1.5,'natural feeding did not materially
 assert(totals.coins/totals.seconds<=prior.coins/prior.seconds*1.15,'income rate inflated');
 assert.equal(rows[10].wave,martialBaseline[10][0]);assert.equal(rows[10].seconds,martialBaseline[10][1]);assert.equal(rows[10].coins,martialBaseline[10][2]);
 const highIndexes=[4,5,6,7,12,13,14,15];assert(highIndexes.reduce((a,i)=>a+rows[i].wave,0)<=highIndexes.reduce((a,i)=>a+martialBaseline[i][0],0)+2,'high-training aggregate pressure regressed');
-const result={reference,martialBaseline,prior,totals,rows};fs.writeFileSync('tests/player-revolution-balance.json',JSON.stringify(result,null,2));console.log('PASS: 16 actual 420s strategy samples (original 8 + 8 holdout), matched 0/30 training, natural feed and income rate',JSON.stringify({prior,totals,rows}));
+// Exact previous main ae35837, 16 paired rows; retain all earlier gates.
+const sensoryBaseline=[[11,255.6,740,18],[11,250.8,787,14],[2,39.4,50,0],[16,384.1,1179,10],[12,281.7,874,12],[12,271.2,849,19],[13,307.7,988,12],[11,260.1,823,9],[11,253.1,770,10],[13,297,877,16],[2,30.9,0,0],[12,282.3,907,11],[9,200.8,588,8],[17,398.1,1335,9],[13,307.4,964,3],[14,317.2,964,10]];
+const sensoryPrior=sensoryBaseline.reduce((a,r)=>({seconds:a.seconds+r[1],coins:a.coins+r[2],completed:a.completed+r[3]}),{seconds:0,coins:0,completed:0});
+assert(totals.completed>=sensoryPrior.completed*1.2,'sensory natural feed improvement regressed');
+assert(totals.coins/totals.seconds<=sensoryPrior.coins/sensoryPrior.seconds*1.15,'sensory income rate inflated');
+assert(highIndexes.reduce((a,i)=>a+rows[i].wave,0)<=highIndexes.reduce((a,i)=>a+sensoryBaseline[i][0],0)+2,'sensory high-training pressure regressed');
+const result={reference,martialBaseline,prior,totals,sensoryBaseline,sensoryPrior,rows};fs.writeFileSync('tests/player-revolution-balance.json',JSON.stringify(result,null,2));console.log('PASS: 16 actual 420s strategy samples (original 8 + 8 holdout), matched 0/30 training, natural feed and income rate',JSON.stringify({prior,totals,rows}));
