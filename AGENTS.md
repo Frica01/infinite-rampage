@@ -1,7 +1,8 @@
 ## Game Development Workflow 3.0 · CI REVOLUTION III（2026-12-04，独立候选）
 
+- 后续静态复核：基于候选 b13101f7aa414188aeb9db7623759db523d6895f 的实际远端源文件和 Git 树清单，在隔离 JS 环境执行新增 audit-scopes.cjs，277/277 项断言通过，覆盖7个SMART组、100个实际引用命令/助手文件；检查的是静态契约而非真实执行，不代表新候选CI通过。前序 #45 原FULL仍在运行。
 - 已实际读取通用Skill完整原文：https://github.com/Frica01/road-fury-xi/blob/c1452c689ed5b1998688aa87f44c6f63a16e0c47/.agents/skills/game-development-workflow/SKILL.md（SHA c1452c689ed5b1998688aa87f44c6f63a16e0c47）。项目级Skill同步精准CI、滚动开发、每轮成果、下一阶段2–4项预告/轻量预演、一键继续及1–3张适用原创动漫示意图规范；概念图明确非实机，纯CI/文档无需生成。玩法冻结、V2.8.3、不自动部署不变。
-- 已核查实际 Vite+Three/Canvas、经典共享脚本、独立存档与Docker；Audio只启动Canvas，Effects原局部Canvas/WebGL，Render保留全量GPU，未知/共享核心FULL；无独立文案/联机/APK专项，不冒称可用。两个Audio/Effects共同测试助手改为并集，UI补原v246静态单测，存档测试文件归logic+ui。新增FAST静态入口契约检查（npm脚本展开、真实命令路径、FULL助手调用、Audio/Effects边界、缓存/迁移接线）；源代码分类/凭证 66/66 自测通过、审计脚本语法通过，完整审计及远端执行尚未完成。原ci.yml/release-gate及游戏运行时代码未改。
+- 已核查实际 Vite+Three/Canvas、经典共享脚本、独立存档与Docker；Audio只启动Canvas，Effects原局部Canvas/WebGL，Render保留全量GPU，未知/共享核心FULL；无独立文案/联机/APK专项，不冒称可用。两个Audio/Effects共同测试助手改为并集，UI补原v246静态单测，存档测试文件归logic+ui。新增FAST静态入口契约检查（npm脚本展开、真实命令路径、FULL助手调用、Audio/Effects边界、缓存/迁移接线）；源代码分类/凭证 66/66 自测通过、审计脚本语法与隔离静态审计通过，远端CI尚未执行。原ci.yml/release-gate及游戏运行时代码未改。
 - 依赖PR #45 HEAD 3b27f9579c419f55ace1b1e3280f7816e8824703，CI 47174762159已取得Audio/Effects/FAST通过证据，FULL仍须完成；不改其HEAD、不取消有效CI、不把旧证据用于新树。独立候选[skip ci]，不改main、不触发重复CI，前序通过且main验证后按依赖顺序接续，首次迁移保留原FULL和专项。下一阶段轻量预演：已读取实际shell、package scripts、双引擎调用链，下一步仅工程验收，无新增玩法或动漫图需求。微信真机/真人配音限制保留。
 
 ## CI REVOLUTION II · 精准打击 / PLAYER REVOLUTION III 原验收归档（2026-12-04）

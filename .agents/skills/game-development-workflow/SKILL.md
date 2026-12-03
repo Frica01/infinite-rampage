@@ -53,7 +53,7 @@ description: 游戏项目的版本迭代、AI 接力、测试、GitHub 交付与
 - 架构：Vite 8 / Three.js 0.187，main.mjs 顺序加载经典 audio.js、visuals.js、boss-skills.js、game.js；Canvas 回退及 three-webgl2 双引擎，独立预览、存档 save-backup.mjs，四轨射击/无尽/战役，Nginx Docker。手机优先，保留现有横竖屏适配；不新增闪现按钮、不改存档/奖励、不升级 V2.8.3、不自动部署。玩法冻结，不为分类而重构共享大文件。
 - 实际分类与命令：FAST = release-gate --self-test、audit-scopes、plan --plan；Markdown无累计待验代码才FAST。UI：style.css、arcade-ui.css、index.html、v246 UI 测试，执行静态 UI 单测、构建、test:ui（Canvas；内含部分音频/效果交互，非完全隔离）；独立游戏内文案目前无专门资源，改 game.js 仍FULL。Audio：audio.js、三个音频单测、共享技能/连续实战助手，原单测、构建、scoped-feedback-browser.mjs audio（禁WebGL，真实解码/PCM/开火）。Effects：隔离融合/怪潮/技能/连续实战助手，构建、scoped-feedback-browser.mjs effects（Canvas及软件WebGL局部视觉与PCM，无整套GPU压力）；共享助手 sensory-battle-browser 和 dopamine-airstrike-browser 同时被Audio/Effects消费，改动取并集。Render：共享3D模块、visuals.js、视觉资产，logic+render，执行原Canvas与完整WebGL。Balance：已存在的配对模拟文件执行 test:balance；Logic：npm test 全量单测；Save：save-backup.mjs 与 v24-rc3-save.mjs 走logic+ui（旧存档/导入校验及浏览器）；Docker：原容器测试。Online/APK：当前无已隔离、验证的对应专项，不生造组；未知/共享核心保守FULL。正式FULL原文件与发布检查器不变，其逻辑/Canvas/WebGL原入口已调用全部新增 scoped helper；迁移首次另验 Audio、Effects 入口，新增必须门禁未被原 FULL 覆盖时须明确补入，不以 SMART 代替。
 - 下一阶段轻量预演：非FINAL且有授权阶段时，2–4项具体拟调整、玩家预期、验收重点、边界；做低成本调用链/逻辑/布局核查并标明结果或未做原因，不提前改下轮代码；一键继续传递未验证据与约束。玩法/视觉/操作交付优先1–3张有价值的原创动漫概念演示，标注非实机；实际截图、WAV、PCM及性能独立保留。本轮仅工程，无视觉变化，不生成无意义概念图；冻结不虚构新玩法阶段。
-- 每轮先说实际成果与玩家影响，再按价值附演示图、实际验收及选择理由、交付状态、遗留/下一阶段（适用时）；纯复查不反复提交。新增静态入口契约审计，候选分类/凭证 66 项自测通过；审计脚本语法通过、完整执行待复核，不冒充实际浏览器。保留累计diff、真实checkout tree/run attempt、缓存仅依赖下载与迁移入口证明；不取消有效旧CI。
+- 每轮先说实际成果与玩家影响，再按价值附演示图、实际验收及选择理由、交付状态、遗留/下一阶段（适用时）；纯复查不反复提交。新增静态入口契约审计，候选分类/凭证 66 项自测通过；审计脚本语法及隔离静态复核通过，不冒充实际浏览器。保留累计diff、真实checkout tree/run attempt、缓存仅依赖下载与迁移入口证明；不取消有效旧CI。
 
 ## 统一交付约定 · 精准 CI 与阶段接力（2026-12-04）
 
@@ -107,3 +107,5 @@ description: 游戏项目的版本迭代、AI 接力、测试、GitHub 交付与
 - 功能、美术、场景、操作、成长或玩法交付/下一阶段预告，可附原创动漫式概念图、前后对比示意图、分镜、操作漫画、机制图解等，帮助用户直观看懂变化及预期玩法。优先选择有实际解释价值的 1–3 张，保持项目美术方向、角色辨识度与原创/授权要求；纯文档、CI 或无视觉变化的修复可不附图，不为出图阻塞滚动开发。
 - 图片明确标注「概念演示/动漫示意（非游戏实机截图）」及对应已完成成果或下一阶段设计；不得将生成图、插画或模拟图作为真实截图、实机效果、测试通过或性能证据。实际验收仍须独立保留真实截图、日志、测试报告和设备限制。
 - 交付顺序：实际成果 → 适用的演示图 → 实际验收及 CI 选择 → 交付/遗留 → 下一阶段预告、轻量预演及一键继续（适用时）。
+
+- 后续静态复核：基于候选 b13101f7aa414188aeb9db7623759db523d6895f 的实际远端源文件和 Git 树清单，在隔离 JS 环境执行新增 audit-scopes.cjs，277/277 项断言通过，覆盖7个SMART组、100个实际引用命令/助手文件；检查的是静态契约而非真实执行，不代表新候选CI通过。前序 #45 原FULL仍在运行。
