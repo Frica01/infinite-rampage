@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
+import {writeFile} from 'node:fs/promises'
 export async function rebirthHeroEvidence(browser,port,out,engine){
  const results=[]
  for(const [width,height] of [[390,844],[844,390],[1280,720]]){
@@ -33,26 +34,45 @@ export async function rebirthHeroEvidence(browser,port,out,engine){
       if(width===390)await page.screenshot({path:resolve(out,'rebirth-outfit-lobby-'+role+'-'+tier+'.png')})
       const state=await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=3;phase='pause';draw(0);return {tier:s.outfitTier,identity:window.__battleRenderStats.heroIdentity??null}})
       assert.equal(state.tier,tier);if(engine==='three-webgl2')assert.equal(state.identity.tier,tier)
-      // A synchronous draw reports the current JS state, not necessarily the composited browser frame.
-      // Pause freezes simulation; explicitly repaint across animation frames before capturing.
+      // Compare the ordinary repaint with a clean reference of the identical frozen state.
+      // Alpha alone is not evidence of stale labels: legitimate overlay pixels are allowed.
       const painted=await page.evaluate(async({role,tier,engine})=>{
-        for(let i=0;i<3;i++)await new Promise(resolve=>requestAnimationFrame(()=>{draw(0);resolve()}))
-        await new Promise(resolve=>requestAnimationFrame(resolve))
+        const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+        for(let i=0;i<3;i++){await raf();draw(0)}
+        await raf()
         const st=window.__battleRenderStats;
         const empty=s.gates.length===0&&s.enemies.length===0;
-        // WebGL overlay in this controlled empty scene must not retain old gate/monster labels.
-        // Inspect only the middle/upper field, not the hero or bottom guide.
-        let stale=0;
-        if(engine==='three-webgl2'&&innerWidth===390){
-          const y=Math.floor(canvas.height*.20),h=Math.floor(canvas.height*.40),d=ctx.getImageData(0,y,canvas.width,h).data;
-          for(let i=3;i<d.length;i+=4)if(d[i]>0)stale++;
-        }
-        return {engine:st.engine,role:s.role,tier:s.outfitTier,identity:st.heroIdentity??null,empty,stale,sceneVisible:document.getElementById('scene3d').style.visibility!=='hidden'}
+        const anchors=engine==='three-webgl2'?renderer.auraAnchors(s):null;
+        const heroVisible=engine!=='three-webgl2'||Boolean(anchors&&[anchors.foot,anchors.head,anchors.middle].every(p=>p.visible!==false&&Number.isFinite(p.x+p.y)&&p.x>=0&&p.x<=innerWidth&&p.y>=0&&p.y<=innerHeight));
+        const result={engine:st.engine,role:s.role,tier:s.outfitTier,identity:st.heroIdentity??null,empty,heroVisible,actors:st.activeActors??null,frame:st.frame??null,gateLabels:foregroundGateCount,sceneVisible:document.getElementById('scene3d').style.visibility!=='hidden'};
+        if(engine!=='three-webgl2')return result;
+        const read=()=>ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        const diff=(a,b)=>{let changed=0,alpha=0;for(let i=0;i<a.length;i+=4){if(a[i+3])alpha++;if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])changed++}return {changed,alpha}};
+        const ordinary=read(),ordinaryImage=canvas.toDataURL();
+        // Reference deliberately clears canvas state, then uses the same production renderer.
+        resetForeground();draw(0);const reference=read(),referenceImage=canvas.toDataURL();
+        // Negative control: insert a conspicuous artificial stale label in the prior frame,
+        // then verify the normal renderer erases it, with no special clear in between.
+        ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.fillStyle='#ff00ff';ctx.fillRect(2,Math.floor(canvas.height*.35),32,16);ctx.restore();
+        const contaminated=read();draw(0);const repainted=read();
+        return {...result,ordinary:diff(ordinary,reference),control:diff(contaminated,reference),repainted:diff(repainted,reference),ordinaryImage,referenceImage}
       },{role,tier,engine})
+      // Save the actual composited battle and forensic evidence BEFORE any assertion.
+      const tag='rebirth-outfit-'+role+'-'+tier+'-'+width+'x'+height;
+      if(width===390||engine==='three-webgl2')await page.screenshot({path:resolve(out,width===390?'rebirth-outfit-battle-'+role+'-'+tier+'.png':tag+'-battle.png')});
+      const {ordinaryImage,referenceImage,...diagnostic}=painted;
+      if(engine==='three-webgl2'){
+        await writeFile(resolve(out,tag+'-diagnostic.json'),JSON.stringify(diagnostic,null,2));
+        if(painted.ordinary.changed||painted.repainted.changed||!painted.heroVisible){
+          await writeFile(resolve(out,tag+'-ordinary-overlay.png'),Buffer.from(ordinaryImage.split(',')[1],'base64'));
+          await writeFile(resolve(out,tag+'-reference-overlay.png'),Buffer.from(referenceImage.split(',')[1],'base64'));
+        }
+      }
       assert.equal(painted.engine,engine);assert.equal(painted.role,role);assert.equal(painted.tier,tier);assert(painted.empty);
-      if(engine==='three-webgl2'){assert.equal(painted.identity?.role,role);assert.equal(painted.identity?.tier,tier);assert(painted.sceneVisible);assert.equal(painted.stale,0,JSON.stringify(painted))}
-      if(width===390)await page.screenshot({path:resolve(out,'rebirth-outfit-battle-'+role+'-'+tier+'.png')})
-      results.push({width,height,mode:'REBIRTH FINAL painted outfit evidence',...painted})
+      if(engine==='three-webgl2'){
+        assert.equal(painted.identity?.role,role);assert.equal(painted.identity?.tier,tier);assert(painted.sceneVisible);assert(painted.heroVisible,JSON.stringify(diagnostic));assert.equal(painted.gateLabels,0);assert(painted.control.changed>0,'negative control must actually dirty the overlay');assert.equal(painted.ordinary.changed,0,JSON.stringify(diagnostic));assert.equal(painted.repainted.changed,0,JSON.stringify(diagnostic));
+      }
+      results.push({width,height,mode:'REBIRTH FINAL painted outfit evidence',...diagnostic})
       await page.evaluate(()=>menu())
     }
     await page.locator('#heroOutfit').selectOption('0')
