@@ -1692,7 +1692,13 @@ function drawAirstrike(P){
     oval(x,py,r*.92,r*.92,'#f3bb3a',.16);palm(x,py,r,.98)}
    continue;
   }
-  if(m.scar){const life=Math.max(0,1-m.local/1.68);oval(x,y,r*1.04,r*.40,'#a86924',.42*life);palm(x,y,r*.85,.9*life,true)}
+  if(m.scar){
+   // Hold a readable local seal, then contract and fade once; no screen tint or flash.
+   const q=Math.max(0,Math.min(1,(m.local-.80)/.88)),life=1-q,extent=1-.30*q;
+   oval(x,y,r*1.04*extent,r*.55*extent,'#f7b441',.78*life);
+   oval(x,y,r*1.04*extent,r*.55*extent,'#fff1b0',.94*life,Math.max(2,r*.11));
+   palm(x,y,r*.85*extent,.96*life,true)
+  }
   if(m.fire){const q=m.local/.48;oval(x,y,r*(.8+q*.55),r*(.38+q*.18),'#fff0ac',.92*(1-q),Math.max(2,unit*.005));palm(x,y-r*.50,r*(1+.15*q),.98*(1-q));
    for(let k=0;k<m.sparks;k++){const a=k*2.399+m.i*.65,d=r*(.42+q*.86);oval(x+Math.cos(a)*d,y+Math.sin(a)*d*.45-r*q*.42,r*.065,r*.065,'#fff1a3',.8*(1-q))}
   }
