@@ -12,10 +12,10 @@ base=http://127.0.0.1:18088
 curl --fail --silent "$base/healthz" | grep -qx ok
 version=$(node -p "require('./package.json').version")
 html=$(curl --fail --silent "$base/")
-printf '%s\n' "$html" | grep -Fq "INFINITE RAMPAGE / V$version " || { echo "Expected release V$version in served HTML" >&2; exit 1; }
+printf '%s\n' "$html" | grep -Fq "INFINITE RAMPAGE · V$version</div>" || { echo "Expected release V$version in served HTML" >&2; exit 1; }
 for query in '?lanes=3' '?lanes=4' '?lanes=4&qa=1'; do
   legacy=$(curl -fsS "$base/$query")
-  printf '%s\n' "$legacy" | grep -Fq "INFINITE RAMPAGE / V$version "
+  printf '%s\n' "$legacy" | grep -Fq "INFINITE RAMPAGE · V$version</div>"
   test "$legacy" = "$html" || { echo "Legacy URL does not serve the same four-lane HTML: $query" >&2; exit 1; }
 done
 if printf '%s\n' "$html" | grep -Fq 'id="laneSwitch"'; then
