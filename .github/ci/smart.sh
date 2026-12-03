@@ -9,6 +9,7 @@ case "${1:-}" in
     ;;
   ui)
     build_deps
+    node tests/v246-ui.cjs
     npm run build
     fonts
     npm run test:ui

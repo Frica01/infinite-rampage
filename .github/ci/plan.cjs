@@ -51,6 +51,9 @@ function selftest(){
  const ok=name=>({name,status:'completed',conclusion:'success'});
  assert.deepEqual(classify(['audio.js','README.md'],cfg.rules),['audio']);
  assert.deepEqual(classify(['audio.js','game.js'],cfg.rules),['full']);
+ assert.deepEqual(classify(['tests/sensory-battle-browser.mjs','README.md'],cfg.rules),['audio','effects']);
+ assert.deepEqual(classify(['tests/v24-rc3-save.mjs','audio.js'],cfg.rules),['audio','logic','ui']);
+ assert.deepEqual(classify(['tests/dopamine-airstrike-browser.mjs','game.js'],cfg.rules),['full']);
  assert.deepEqual(classify(['audio.js','tests/player-revolution-balance.cjs','tests/ecology-feedback-browser.mjs'],cfg.rules),['audio','balance','effects']);
  assert.deepEqual(classify(['audio.js','battle-renderer.mjs'],cfg.rules),['audio','logic','render']);
  assert(reusable([ok('FAST CI'),ok('SMART audio')],['audio']));
