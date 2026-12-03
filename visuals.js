@@ -67,8 +67,43 @@ const laneName=x=>['左外','左内','右内','右外'][laneIndex(x)];
 const roadSpeed=2.4;
 function roadDistance(time){return time*roadSpeed}
 
+// REBIRTH I is a query-only visual experiment. Unknown values retain the shipped view.
+// Shared classic-script camera math is consumed by Three and Canvas; no save/RNG writes.
+const rebirthAngle=typeof location==='object'&&typeof URLSearchParams==='function'?([55,65,75].includes(Number(new URLSearchParams(location.search).get('view')))?Number(new URLSearchParams(location.search).get('view')):0):0;
+let rebirthFrameCache=null;
+function rebirthCameraSpec(w,h){
+ if(!rebirthAngle)return null;
+ if(rebirthFrameCache?.w===w&&rebirthFrameCache.h===h)return rebirthFrameCache;
+ const angle=rebirthAngle*Math.PI/180,sin=Math.sin(angle),cos=Math.cos(angle),fov=75,tan=Math.tan(fov*Math.PI/360);
+ // Ground anchors: hero at 78%, actual ordinary spawn at 22% of viewport height.
+ const hero=-.04*48,far=-1.18*48,L=hero-far,nearN=-.56*tan,farN=.56*tan;
+ const distance=L*(sin-farN*cos)/(farN-nearN),up=nearN*distance;
+ const y=distance*sin-up*cos,z=hero+distance*cos+up*sin;
+ const edge=-1.10*tan,nearDepth=-(hero-(edge*distance-up)/(sin-edge*cos))/48;
+ return rebirthFrameCache={w,h,angle:rebirthAngle,sin,cos,fov,tan,y,z,nearDepth:Math.min(-.11,nearDepth)};
+}
+function rebirthCanvasPoint(l,z,w,h,height=0){
+ const f=rebirthCameraSpec(w,h),dz=f.z+z*48,dy=f.y-height;
+ const depth=Math.max(.2,dy*f.sin+dz*f.cos),up=-dy*f.cos+dz*f.sin;
+ const pixels=h/(2*f.tan*depth);
+ return {x:w/2+(l-laneCenter)*2.15*pixels,y:h/2-up*pixels,k:pixels/24,visible:depth>.2};
+}
+function rebirthRoadNear(w,h){return rebirthCameraSpec(w,h)?.nearDepth??-.11}
+// Intersect the pointer's row with the actual projected lane-boundary lines.
+function rebirthLaneAtPoint(x,y,w,h,P){
+ if(!rebirthAngle)return laneAtScreen(x,w);
+ let i=0;
+ for(const lane of battleLanes.slice(0,-1)){
+  const a=P(lane+.5,.04,0),b=P(lane+.5,1.18,0);
+  const t=Math.max(0,Math.min(1,(y-a.y)/(b.y-a.y)));
+  if(x>=a.x+(b.x-a.x)*t)i++;
+ }
+ return battleLanes[i];
+}
+
 // Continuous projective road, including the foreground behind the hero.
-function canvasRoadPoint(l,z,w,h,shake=0){
+function canvasRoadPoint(l,z,w,h,shake=0,height=0){
+ if(typeof rebirthAngle!=='undefined'&&rebirthAngle)return rebirthCanvasPoint(l,z,w,h,height);
  const depth=Math.max(-.11,Math.min(1.65,z)),p=.35/(depth+.35),width=Math.min(w*.89,h*.85*(laneCount/3));
  return {x:w/2+(l-laneCenter)*width/laneCount*p,y:h*(.07+.78*p)+shake,k:1.2/(1+depth*4.5)+.13};
 }
@@ -111,6 +146,8 @@ function drawBattleBackdrop2d(ctx,w,h,world,index,time){
  const sky=ctx.createLinearGradient(0,0,0,h*.55);
  sky.addColorStop(0,p.sky);sky.addColorStop(.79,p.horizon);sky.addColorStop(1,p.horizon);
  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ // A high-angle camera sees ground, not a horizon or a sun behind the road.
+ if(typeof rebirthAngle!=='undefined'&&rebirthAngle){ctx.fillStyle=p.ground;ctx.fillRect(0,0,w,h);return}
  ctx.fillStyle=p.sun+'28';ctx.beginPath();ctx.arc(w*(index===3?.70:.29),h*(.14+twilight*.07),Math.min(w,h)*(index===3?.112:.066),0,Math.PI*2);ctx.fill();
  ctx.fillStyle=p.sun+'da';ctx.beginPath();ctx.arc(w*(index===3?.70:.29),h*(.14+twilight*.07),Math.min(w,h)*(index===3?.072:.031),0,Math.PI*2);ctx.fill();
  if(index===3){ctx.strokeStyle=p.sun+'a0';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(w*.7,h*(.14+twilight*.07),Math.min(w,h)*.12,Math.min(w,h)*.021,-.28,0,Math.PI*2);ctx.stroke()}
@@ -152,12 +189,13 @@ function drawBattleRoad2d(ctx,P,w,h,index,time){
    }
   }
  }
- const roadShape=half=>[P(laneCenter-half,1.65),P(laneCenter+half,1.65),P(laneCenter+half,-.11),P(laneCenter-half,-.11)];
+ const near=typeof rebirthAngle!=='undefined'&&rebirthAngle?rebirthRoadNear(w,h):-.11;
+ const roadShape=half=>[P(laneCenter-half,1.65),P(laneCenter+half,1.65),P(laneCenter+half,near),P(laneCenter-half,near)];
  scenePolygon2d(ctx,roadShape(laneCount/2+.19),p.curb);scenePolygon2d(ctx,roadShape(laneCount/2+.07),p.near);
  const asphalt=ctx.createLinearGradient(0,h*.34,0,h);asphalt.addColorStop(0,p.far);asphalt.addColorStop(.45,p.road);asphalt.addColorStop(1,p.road);
  scenePolygon2d(ctx,roadShape(laneCount/2),asphalt);
  // Subtle tire lanes stay below battle objects and never suggest extra playable lanes.
- for(const lane of battleLanes)scenePolygon2d(ctx,[P(lane-.13,1.65),P(lane+.13,1.65),P(lane+.13,-.11),P(lane-.13,-.11)],'#1724310d');
+ for(const lane of battleLanes)scenePolygon2d(ctx,[P(lane-.13,1.65),P(lane+.13,1.65),P(lane+.13,near),P(lane-.13,near)],'#1724310d');
  drawRoadMarkings2d(ctx,P,time);
 }
 // Screen-space energy veil: a translucent cue on the actual projected aperture.
