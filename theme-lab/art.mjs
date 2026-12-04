@@ -19,7 +19,8 @@ export function heroSvg(id){
 export function enemySvg(id,alert=false){
  const a=enemyArt(id),c=a.cloth,s=a.skin,sh=a.shape,heavy=['heavy','king','shield','brute','bull'].includes(sh),fly=['flyer','wisp'].includes(sh),w=heavy?18:12;
  let b=ellipse(0,0,heavy?20:15,4,'#17242D80');
- if(sh==='orb'||sh==='wisp'){b+=path('M-15 -14 Q-23 -35 0 -39 Q23 -35 15 -14 L5 -18 L0 -10 L-5 -18Z',c,P.ink,2)+ellipse(0,-29,9,8,s,P.ink,1)+ellipse(-3,-30,2,2,P.ink)+ellipse(3,-30,2,2,P.ink);return b;}
+ if(sh==='orb'||sh==='wisp'){b+=path(sh==='wisp'?'M0 -55 C-19 -42 -23 -30 -14 -16 L-4 -23 L0 -7 L8 -22 L17 -14 C28 -33 13 -43 0 -55Z':'M-17 -8 Q-26 -32 0 -39 Q26 -32 17 -8 Q0 -2 -17 -8Z',c,P.ink,2)+ellipse(0,sh==='wisp'?-35:-25,9,8,s,P.ink,1)+ellipse(-3,sh==='wisp'?-36:-26,2,2,P.ink)+ellipse(3,sh==='wisp'?-36:-26,2,2,P.ink);return b;}
+ if(sh==='courier'){b+=path('M-26 -15 L-22 -32 L3 -33 L12 -45 L21 -44 L26 -31 L15 -22 L9 -5 L2 -5 L1 -22 H-11 L-15 -5 H-23 L-18 -22Z','#BDAC8C',P.ink,2)+path('M9 -44 L7 -56 L15 -47 M20 -44 L24 -54 L25 -43',c,P.ink,2)+rect(-13,-48,18,18,s,4,P.ink)+path('M-17 -48 L-10 -58 H2 L9 -48Z',c,P.ink,2)+rect(-7,-43,5,11,P.paper,1,P.ink)+path('M-16 -32 L5 -32','none','#884E42',4);return b;}
  if(sh==='spider'){for(const sign of [-1,1])for(let j=0;j<3;j++)b+=path('M'+sign*7+' '+(-23+j*4)+' L'+sign*(18+j*3)+' '+(-28+j*4)+' L'+sign*(24+j*3)+' '+(-7+j*3),'none',c,4);return b+ellipse(0,-23,14,13,c,P.ink,2)+ellipse(0,-27,9,7,s,P.ink,1)+rect(-5,-29,10,3,P.ink,1);}
  if(fly)b+=path('M-10 -38 L-31 -25 L-25 -12 L0 -29 L25 -12 L31 -25 L10 -38Z',c,P.ink,2);
  else b+=path('M-9 -14 L-12 -1 H-3 L0 -12 L3 -1 H12 L9 -14Z','#293844');
@@ -28,11 +29,13 @@ export function enemySvg(id,alert=false){
  b+=rect(-w-10,-26,7,10,s,2,P.ink)+rect(w+3,-26,7,10,s,2,P.ink)+rect(-11,-55,22,22,s,5,P.ink);
  const cap=sh==='runner'?'M-15 -52 L0 -68 L15 -52Z':sh==='king'?'M-18 -52 L-15 -70 L-7 -62 L0 -75 L7 -62 L15 -70 L18 -52Z':'M-15 -53 L-10 -65 H10 L15 -53Z';
  b+=path(cap,heavy?'#343647':'#364A63',P.ink,2)+rect(-8,-47,5,3,P.ink,1)+rect(3,-47,5,3,P.ink,1)+rect(-3,-55,6,15,P.paper,1,P.ink)+rect(-1,-51,2,5,'#AB5945');
+ if(sh==='runner')b+=path('M-19 -38 L-25 -18 L-12 -23 M19 -38 L25 -18 L12 -23',c,P.ink,2);
  if(heavy)b+=path('M-18 -38 L-26 -31 L-19 -24 L-11 -32 M18 -38 L26 -31 L19 -24 L11 -32','#8B8798',P.ink,2);
  if(sh==='shield')b+=path('M9 -40 L24 -44 L36 -32 L31 -14 L18 -8 L7 -20Z','#456B86',P.thunder,3)+path('M16 -34 L29 -20 M29 -34 L16 -20','none','#B9D7E4',2);
- if(sh==='caster'||sh==='priest')b+=path('M22 -56 V-4','none','#9D754B',4)+ellipse(22,-59,8,8,sh==='priest'?P.jade:P.violet,P.ink,2);
+ if(sh==='caster'||sh==='priest'){b+=path('M22 -56 V-4','none','#9D754B',4)+ellipse(22,-59,8,8,sh==='priest'?'none':P.violet,sh==='priest'?P.jade:P.ink,3);if(sh==='priest')b+=path('M-13 -42 L0 -36 L13 -42 L9 -26 L0 -21 L-9 -26Z',P.jade,P.ink,1);else b+=path('M-15 -53 L-22 -39 L-9 -44 M15 -53 L22 -39 L9 -44',c,P.ink,2);}
  if(sh==='volatile')b+=path('M0 -34 L-6 -25 L2 -28 L-2 -17 L8 -29 H3 L7 -35Z',P.danger,P.ink,1);
- if(sh==='bull'||sh==='brute')b+=path('M-8 -59 Q-24 -59 -26 -73 Q-19 -64 -6 -65 M8 -59 Q24 -59 26 -73 Q19 -64 6 -65',P.paper,P.ink,2);
+ if(sh==='bull')b+=path('M-8 -59 Q-24 -59 -26 -73 Q-19 -64 -6 -65 M8 -59 Q24 -59 26 -73 Q19 -64 6 -65',P.paper,P.ink,2)+ellipse(0,-38,8,4,'#D0A78C',P.ink,1);
+ if(sh==='brute')b+=path('M-20 -37 L-27 -31 L-19 -28 L-26 -23 L-12 -25 L-6 -34 L0 -29 L6 -34 L12 -25 L26 -23 L19 -28 L27 -31 L20 -37Z','#4A3C5E',P.ink,2)+path('M-14 -56 L-9 -69 L-4 -59 M14 -56 L9 -69 L4 -59',P.paper,P.ink,2);
  if(alert)b+=path('M0 -78 L-6 -67 H6Z',P.danger,'#FFE6B8',1);
  return b;
 }
