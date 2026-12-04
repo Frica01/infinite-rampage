@@ -1,3 +1,5 @@
+import './style.css'
+import './arcade-ui.css'
 import audio from './audio.js?url&no-inline'
 import visuals from './visuals.js?url&no-inline'
 import bossSkills from './boss-skills.js?url&no-inline'
