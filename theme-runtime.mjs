@@ -1,12 +1,10 @@
 // Presentation-only theme; no mutation of simulation, save data or combat RNG.
 import {canonicalTheme,heroArt,enemyArt} from './theme-lab/spec.mjs'
 export const THEME_STORAGE='rampage-theme-v1'
-const sessions=new WeakMap()
 const kinds=new Set([0,2,3,7,9])
 export const themeHeroKeys=Object.freeze([0,1,2,3].map(i=>'MaoshanHero'+i))
 export const themeEnemyKeys=Object.freeze([...kinds,8].map(i=>'MaoshanEnemy'+i))
 export const themeModelKeys=Object.freeze([...themeHeroKeys,...themeEnemyKeys])
-let preference='classic'
 export function createThemePreference(storage){
  let chosen='classic';try{chosen=canonicalTheme(storage?.getItem(THEME_STORAGE))}catch{}
  const runs=new WeakMap()

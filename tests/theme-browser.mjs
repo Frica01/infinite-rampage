@@ -1,8 +1,29 @@
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
 import {captureDesktopWebGL} from './desktop-webgl-evidence.mjs'
+import {renderBattle} from '../theme-lab/art.mjs'
+import {themeModelKeys} from '../theme-runtime.mjs'
+import {createThemeAsset} from '../theme-models.mjs'
+import {Box3,Vector3,AnimationMixer} from 'three'
 export async function themeEvidence(browser,port,out,engine){
  const results=[];
+ if(engine==='Canvas'){
+  await import('../theme-lab/test.mjs');
+  for(const key of themeModelKeys){
+   const asset=createThemeAsset(key),bounds=new Box3().setFromObject(asset.frame),size=bounds.getSize(new Vector3());
+   assert(Math.abs(size.y-1)<1e-5&&Math.abs(bounds.min.y)<1e-5&&Number.isFinite(asset.footprint)&&asset.footprint>0,key+' normalization');
+   if(key.startsWith('MaoshanHero'))assert(asset.frame.getObjectByName('Middle1L')&&asset.frame.getObjectByName('Middle1R'),key+' weapon anchors');
+   const mixer=new AnimationMixer(asset.frame),clip=asset.animations.find(a=>a.name==='Walk');mixer.clipAction(clip).play();mixer.update(.25);assert(Math.abs(asset.frame.getObjectByName('ThemeLegL').rotation.x)>.05,key+' movement binding');mixer.stopAllAction();mixer.uncacheRoot(asset.frame);
+   asset.frame.traverse(n=>{if(n.isMesh)n.geometry.dispose()});asset.frame.traverse(n=>{if(n.isMesh)n.material.dispose()});
+  }
+  // Real browser captures of the independent I-stage vectors; never game evidence.
+  const sample=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
+  try{for(const count of [24,80,180])for(const gray of [false,true]){
+   await sample.setContent('<html><body style="margin:0">'+renderBattle({width:390,height:844,count,gray})+'</body></html>');
+   const svg=sample.locator('svg');assert(await svg.isVisible());assert((await svg.boundingBox()).height>800);
+   await sample.screenshot({path:resolve(out,'theme-I-lab-'+count+(gray?'-gray':'')+'.png')});
+  }}finally{await sample.close()}
+ }
  for(const [width,height] of [[390,844],[844,390]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:true,reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   try{
