@@ -143,7 +143,7 @@ async function verifyFixedSkillDock(browser,port,out){
     assert(Math.abs(v.dock.right-v.anchor.right)<.75,'dock right anchor '+tag);
     if(stacked){
      assert(v.status.y>=v.anchor.top-.75&&v.status.bottom+3<=v.dock.y,'readout must be ABOVE skills '+tag);
-     assert(v.dock.y>=Math.max(140,height*.26)+46-.75,'dock overlaps existing canvas banner band '+tag);
+     assert(v.dock.y>=Math.max(140,height*.26)+46-52-.75,'dock above adjusted readout reserve '+tag);
      if(v.toastVisible)assert(v.toast.bottom+3<=v.dock.y,'notice must be ABOVE skills '+tag);
      assert(v.dock.bottom<=height*.70,'dock blocks lower walking zone '+tag);
     }else assert(Math.abs(v.dock.y-v.anchor.top)<.75,'wide dock not anchored '+tag);

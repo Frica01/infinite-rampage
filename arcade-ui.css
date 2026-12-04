@@ -425,10 +425,10 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 #hud .battleToast #notice[data-tone="fusion"]{border-color:#cc9aef;color:#f1d2ff;background:#302038ed}
 #hud .battleToast #notice[data-tone="extreme"]{border-color:#f47677;color:#ffd4ba;background:#382127ed}
 
-/* UX HOTFIX PATCH: user screenshot correction. Readout FIRST, skills BELOW
-   in narrow portrait. Keep the canvas evolution banner's existing 26vh/46px
-   presentation clear, without modifying the shared game loop. Dense/expanded
-   readouts may grow naturally instead of clipping warnings or covering keys. */
+/* UX HOTFIX PATCH: readout FIRST, skills BELOW in narrow portrait.
+   Player-requested follow-up: reduce the reserved readout height by one
+   52px button, retaining normal flow. Dense/expanded readouts may grow
+   naturally instead of clipping warnings or covering keys. */
 #battleReadout{display:contents}
 #hud #skillDock{display:grid;grid-template-columns:max-content;grid-template-rows:repeat(2,52px);justify-items:end;align-items:start}
 #hud #skillDock:not(:has(button:not([hidden]))){display:none}
@@ -443,7 +443,7 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 }
 @media(max-height:460px) and (orientation:landscape){#hud #skillDock{grid-template-rows:repeat(2,48px)}}
 @media(max-width:639px) and (min-height:461px), (max-width:639px) and (orientation:portrait){
- #battleReadout{display:flex;flex-direction:column;align-items:stretch;min-height:max(160px,calc(max(140px,26dvh) + 46px - max(12px,env(safe-area-inset-top))))}
+ #battleReadout{display:flex;flex-direction:column;align-items:stretch;min-height:max(108px,calc(max(140px,26dvh) + 46px - max(12px,env(safe-area-inset-top)) - 52px))}
  #hud #skillDock{order:0;align-self:flex-end}
  #hud .battleToast{position:relative;top:auto;bottom:auto;left:auto;transform:none;margin:5px auto 0}
  #hud #hudDetails{max-height:min(42dvh,max(84px,calc(26dvh - 64px)))}
