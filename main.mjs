@@ -32,7 +32,7 @@ function loadClassic(src) {
 
 export async function startGame(report) {
   report(15,'游戏引擎模块已就绪')
-  for (const [src,percent,label] of [[audio,30,'音效资源已就绪'],[visuals,45,'视觉资源已就绪'],[bossSkills,55,'技能模块已就绪'],[game,70,'大厅与存档已就绪']]) {
+  for (const [src,percent,label] of [[audio,30,'音效模块已就绪'],[visuals,45,'视觉模块已就绪'],[bossSkills,55,'技能模块已就绪'],[game,70,'大厅与存档已就绪']]) {
     await loadClassic(src)
     report(percent,label)
   }
@@ -59,7 +59,7 @@ export async function startGame(report) {
     console.warn(error)
   }
   report(80,'正在准备战斗资源…')
-  // Only the current portrait is a startup dependency; other portraits and scenery retain their existing lazy/browser loading.
+  // Only the current portrait is awaited; other portraits and scenery keep their existing loading paths.
   const portrait=document.getElementById('homeHeroPortrait')
   const portraitReady=portrait?.decode ? Promise.race([portrait.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,3000))]) : Promise.resolve()
   // Reuse the actual launch gate (including its existing 20-second Canvas fallback); never unlock before the real buttons can launch.
