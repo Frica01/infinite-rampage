@@ -22,15 +22,75 @@ import {heroHallEvidence} from './hero-hall-browser.mjs'
 const root=resolve('dist'),out=resolve('tests/v246-ui-evidence')
 await mkdir(out,{recursive:true})
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary','.svg':'image/svg+xml'}
+let bootAssetRequests=0
 const server=createServer(async(req,res)=>{
  const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname.replace(/^\/$/,'/index.html'))
  if(!path.startsWith(root+sep)){res.writeHead(403).end();return}
- try{if(!(await stat(path)).isFile())throw Error('not file');res.writeHead(200,{'content-type':mime[extname(path)]||'application/octet-stream'});createReadStream(path).pipe(res)}catch{res.writeHead(404).end()}
+ try{if(!(await stat(path)).isFile())throw Error('not file');const asset=path.startsWith(resolve(root,'assets')+sep);if(asset)bootAssetRequests++;res.writeHead(200,{'content-type':mime[extname(path)]||'application/octet-stream','cache-control':asset?'public, max-age=31536000, immutable':'no-cache'});createReadStream(path).pipe(res)}catch{res.writeHead(404).end()}
 })
 await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser
+
+async function verifyBoot(browser,port,out,assetRequests){
+ const url='http://127.0.0.1:'+port+'/'
+ const ready=page=>page.waitForFunction(()=>document.querySelector('#bootScreen')?.dataset.state==='ready'&&!document.querySelector('#menu').inert&&!document.querySelector('#endless').disabled&&!document.querySelector('#campaign').disabled,undefined,{timeout:65000})
+ const snapshot=page=>page.evaluate(()=>({progress:document.querySelector('#bootProgress').value,state:document.querySelector('#bootScreen').dataset.state||'loading',inert:document.querySelector('#menu').inert,menuVisibility:getComputedStyle(document.querySelector('#menu')).visibility,screenHidden:document.querySelector('#bootScreen').hidden,status:document.querySelector('#bootStatus').textContent,ms:performance.now(),engine:globalThis.__battleRenderStats?.engine}))
+ const report=[]
+ // Real HTTP cold/warm navigation in the same browser context, with production-like immutable asset caching.
+ const context=await browser.newContext({viewport:{width:844,height:390},reducedMotion:'reduce'})
+ try{
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message))
+  const before=assetRequests();await page.goto(url+'?boot=cold');await ready(page)
+  const cold=await snapshot(page),coldRequests=assetRequests()-before
+  assert.equal(cold.progress,100);assert(cold.screenHidden&&!cold.inert&&cold.menuVisibility==='visible');assert(coldRequests>0)
+  await page.screenshot({path:resolve(out,'boot-cold-ready.png')})
+  const hotBefore=assetRequests();await page.goto(url+'?boot=hot');await ready(page)
+  const hot=await snapshot(page),hotRequests=assetRequests()-hotBefore
+  assert.equal(hot.progress,100);assert(hotRequests<coldRequests,'immutable asset cache not reused: '+hotRequests+'/'+coldRequests)
+  await page.locator('#endless').click();await page.waitForFunction(()=>phase==='play'&&s.t>.1)
+  await page.screenshot({path:resolve(out,'boot-first-battle.png')})
+  assert.deepEqual(errors,[])
+  report.push({case:'cold/warm and first battle (Canvas)',cold,hot,coldRequests,hotRequests})
+ }finally{await context.close()}
+ for(const viewport of [{width:390,height:844},{width:844,height:390}]){
+  const page=await browser.newPage({viewport,reducedMotion:'reduce'})
+  let release;const held=new Promise(r=>release=r)
+  const gameAsset=/\/assets\/game-[^/]+\.js(?:\?.*)?$/
+  try{
+   await page.route(gameAsset,async route=>{await held;await route.continue()})
+   await page.goto(url+'?boot=slow',{waitUntil:'commit'})
+   await page.waitForFunction(()=>document.querySelector('#bootProgress')?.value===55,undefined,{timeout:20000})
+   const pending=await snapshot(page)
+   assert.equal(pending.progress,55);assert(pending.inert&&!pending.screenHidden&&pending.menuVisibility==='hidden')
+   assert(await page.locator('#bootScreen').isVisible());assert(await page.locator('#menu').isHidden())
+   const geometry=await page.locator('#bootScreen .bootInner').boundingBox();assert(geometry&&geometry.x>=0&&geometry.y>=0&&geometry.x+geometry.width<=viewport.width+1&&geometry.y+geometry.height<=viewport.height+1)
+   await page.screenshot({path:resolve(out,'boot-slow-'+viewport.width+'.png')})
+   release();await ready(page)
+   const complete=await snapshot(page);assert.equal(complete.progress,100)
+   report.push({case:'held critical script',viewport,pending,complete})
+  }finally{release();await page.close()}
+ }
+ const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
+ const gameAsset=/\/assets\/game-[^/]+\.js(?:\?.*)?$/
+ try{
+  await page.route(gameAsset,route=>route.abort('failed'))
+  await page.goto(url+'?boot=failed')
+  await page.waitForFunction(()=>document.querySelector('#bootScreen')?.dataset.state==='failed')
+  const failed=await snapshot(page)
+  assert(failed.inert&&!failed.screenHidden&&failed.progress<100);assert(await page.locator('#bootRetry').isVisible())
+  await page.screenshot({path:resolve(out,'boot-failed.png')})
+  await page.unroute(gameAsset)
+  await page.locator('#bootRetry').click();await ready(page)
+  const recovered=await snapshot(page);assert.equal(recovered.progress,100)
+  await page.locator('#campaign').click();await page.waitForFunction(()=>phase==='play'&&s.t>.1)
+  report.push({case:'critical failure and reload recovery',failed,recovered})
+ }finally{await page.close()}
+ return report
+}
+
 const results=[]
 try{
  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--disable-webgl']})
+ results.push(...await verifyBoot(browser,server.address().port,out,()=>bootAssetRequests))
  for(const [width,height] of [[320,568],[390,844],[1280,720]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:width===390?2:1,reducedMotion:'reduce'}),errors=[]
   page.on('pageerror',e=>errors.push(e.message))
