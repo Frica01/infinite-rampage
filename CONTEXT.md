@@ -66,3 +66,7 @@
 - H-01 V2.0–V2.8.3、ONE WORLD/闪现/战役：原档各标题；tests/v24-rc1-results.txt、tests/campaign-evolution-ii-paired.json、tests/player-revolution-paired-reference.json 已实际读取，历史逻辑/模拟，不当真机。H-02 REBIRTH/PLAYER/DOPAMINE/破界显形：原开发档案标题及ARCH-001；H-03 CI REVOLUTION II/III、特殊批次/提前合并：同名标题及项目Skill。H-04 SOUND/疾风掠影/BOOT FINAL：原档顶部精确记录和CI产物索引。测试路径 tests/v246-ui-evidence/report.json、tests/v251-webgl-evidence/ 为CI生成而非静态根报告；对应产物内boot-*.png/技能JSON/WAV可追溯，是否仍可下载需实时查证。
 
 - UX HOTFIX 微调：用户明确授权窄屏右侧两技能组相对上调约52px、直接main并跳过本轮CI；基线 7038139f37a030a072a3b23a5cfd57a1d08f65b4，只减少battleReadout最小预留及对应旧UI测试阈值，保持提醒在上、按钮尺寸/间距、宽屏与矮横屏不变。密集提醒可能缩小实际位移；未执行浏览器/真机/CI，横幅净空待实测。累计UI未验，不等于精确SHA发布凭证；不升级、不自动部署，保持冻结。
+
+
+## THEME-01 · 茅山伏魔（独立美术候选）
+用户明确授权纯主题开发，main基线 52f086652f0bd58fc524c6b8553d927ab0a9f67a 保持冻结；独立 theme/01-maoshan-art；实际加载通用V4.8.0 style-cartoon/craft-assets/craft-effects。完整规划、色板、稳定ID及验收合同见 docs/THEME-REVOLUTION.md；theme-lab/ 为原创矢量样板非游戏实机，384组确定性场景及映射纯函数测试通过（隔离JS），真实浏览器/实际双引擎/性能/真机待验。未修改正式游戏文件，不改数值/存档/原音效/版本/部署，不开发S弯。上次UI 52f0866 跳过CI的累计风险保留。下一阶段 THEME II 先检查样板实际视口和剪影，再接主题选择及双引擎代表小样，按真实影响选CI，不擅自合并/部署。
