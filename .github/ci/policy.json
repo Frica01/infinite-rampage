@@ -68,7 +68,7 @@
       ]
     ],
     [
-      "^tests/(?:sensory-battle-browser|ecology-feedback-browser|dopamine-airstrike-browser|dopamine-surge-browser)\\.mjs$",
+      "^tests/(?:ecology-feedback-browser|dopamine-surge-browser)\\.mjs$",
       [
         "effects"
       ]
@@ -84,6 +84,20 @@
       [
         "logic",
         "effects"
+      ]
+    ],
+    [
+      "^tests/(?:sensory-battle-browser|dopamine-airstrike-browser)\\.mjs$",
+      [
+        "audio",
+        "effects"
+      ]
+    ],
+    [
+      "^tests/v24-rc3-save\\.mjs$",
+      [
+        "logic",
+        "ui"
       ]
     ]
   ],
@@ -116,6 +130,7 @@
     [
       "tests/sensory-battle-browser.mjs",
       [
+        "audio",
         "effects"
       ]
     ],
@@ -137,6 +152,63 @@
       [
         "effects",
         "logic"
+      ]
+    ],
+    [
+      "tests/dopamine-airstrike-browser.mjs",
+      [
+        "audio",
+        "effects"
+      ]
+    ],
+    [
+      "tests/ecology-feedback-browser.mjs",
+      [
+        "effects"
+      ]
+    ],
+    [
+      "tests/v24-rc3-save.mjs",
+      [
+        "logic",
+        "ui"
+      ]
+    ],
+    [
+      "tests/v246-ui.cjs",
+      [
+        "ui"
+      ]
+    ],
+    [
+      "tests/beta3-music.cjs",
+      [
+        "audio"
+      ]
+    ],
+    [
+      "battle-renderer.mjs",
+      [
+        "logic",
+        "render"
+      ]
+    ],
+    [
+      "main.mjs",
+      [
+        "full"
+      ]
+    ],
+    [
+      "index.html",
+      [
+        "ui"
+      ]
+    ],
+    [
+      ".github/ci/audit-scopes.cjs",
+      [
+        "full"
       ]
     ]
   ],

@@ -32,6 +32,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           node .github/ci/release-gate.cjs --self-test
+          node .github/ci/audit-scopes.cjs
           node .github/ci/plan.cjs --plan
       - uses: actions/upload-artifact@v4
         with:

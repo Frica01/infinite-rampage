@@ -1,3 +1,16 @@
+## CI REVOLUTION III FINAL · 浑然天成（2026-12-04，接续验收）
+
+- 前序 PR #45 HEAD 3b27f9579c419f55ace1b1e3280f7816e8824703 / CI 47174762159 attempt 1 已完整成功：FAST、Audio、Effects、原FULL（逻辑、构建、Canvas、40组平衡、WebGL、Docker）。下载最终 UI 15760934672（624 PNG/20 JSON/2 WAV）、release 15762967021（688 PNG/79 JSON/2 WAV）及精确checkout凭证15759064289，目视复核6张实战关键截图。Canvas/WebGL 单时钟双技能34.5667秒、锁定50秒、融合50.45秒；普通PCM峰值RMS .007581/.010458，技能 .353705/.187136，新增武器音源12/16，有效持续开火且混音活跃样本11/10。16组新增配对报告265次吞噬/10656金币/3514.5秒，原24组平衡门禁均通过；非真人听感/实体手机硬件验收。远端标记仍靠近HUD，冻结不改。
+- #45 已合并 main 8df7f877242a7f6500aec1879586d0af7e979d25，树 db27fb610c25b3d8d9d9bef0afb45da13b82f103 与通过的PR实际checkout完全一致。main CI 47182776601 completed success；FAST日志与下载凭证15763092752确认复用47174762159的原FULL及全部迁移专项，full=false, verifyScopes=false, groups=[]，没有重复执行GPU/容器/专项。复用不是正式生产独立FULL凭证。
+- 接续独立3.0候选 7006f6ef33f6d2ea9db0d630a768473ad6fc1df8，基于已验main建立正常触发的工程候选。原候选343项静态断言已重新实际执行（66分类/凭证、277静态契约，7组100个引用文件）；不改游戏运行时代码、package.json、原ci.yml、release-gate.cjs；本次迁移仍需新树原FULL与独立Audio/Effects、FAST契约审计实际成功，随后才合并并验证main凭证。冻结玩法，V2.8.3不变，不自动部署，不新增后续玩法阶段。
+
+## Game Development Workflow 3.0 · CI REVOLUTION III（2026-12-04，独立候选）
+
+- 后续静态复核：基于候选 b13101f7aa414188aeb9db7623759db523d6895f 的实际远端源文件和 Git 树清单，在隔离 JS 环境执行新增 audit-scopes.cjs，277/277 项断言通过，覆盖7个SMART组、100个实际引用命令/助手文件；检查的是静态契约而非真实执行，不代表新候选CI通过。前序 #45 原FULL仍在运行。
+- 已实际读取通用Skill完整原文：https://github.com/Frica01/road-fury-xi/blob/c1452c689ed5b1998688aa87f44c6f63a16e0c47/.agents/skills/game-development-workflow/SKILL.md（SHA c1452c689ed5b1998688aa87f44c6f63a16e0c47）。项目级Skill同步精准CI、滚动开发、每轮成果、下一阶段2–4项预告/轻量预演、一键继续及1–3张适用原创动漫示意图规范；概念图明确非实机，纯CI/文档无需生成。玩法冻结、V2.8.3、不自动部署不变。
+- 已核查实际 Vite+Three/Canvas、经典共享脚本、独立存档与Docker；Audio只启动Canvas，Effects原局部Canvas/WebGL，Render保留全量GPU，未知/共享核心FULL；无独立文案/联机/APK专项，不冒称可用。两个Audio/Effects共同测试助手改为并集，UI补原v246静态单测，存档测试文件归logic+ui。新增FAST静态入口契约检查（npm脚本展开、真实命令路径、FULL助手调用、Audio/Effects边界、缓存/迁移接线）；源代码分类/凭证 66/66 自测通过、审计脚本语法与隔离静态审计通过，远端CI尚未执行。原ci.yml/release-gate及游戏运行时代码未改。
+- 依赖PR #45 HEAD 3b27f9579c419f55ace1b1e3280f7816e8824703，CI 47174762159已取得Audio/Effects/FAST通过证据，FULL仍须完成；不改其HEAD、不取消有效CI、不把旧证据用于新树。独立候选[skip ci]，不改main、不触发重复CI，前序通过且main验证后按依赖顺序接续，首次迁移保留原FULL和专项。下一阶段轻量预演：已读取实际shell、package scripts、双引擎调用链，下一步仅工程验收，无新增玩法或动漫图需求。微信真机/真人配音限制保留。
+
 ## CI REVOLUTION II · 精准打击 / PLAYER REVOLUTION III 原验收归档（2026-12-04）
 
 - PR #44 精确HEAD 6f9ec395cfc3efd0aba33b569b3a517c82de631d 原CI 47168051037 已完整通过（FAST、逻辑、生产构建、Canvas、40组平衡、WebGL、Docker），下载Canvas 15760345162（624 PNG/20 JSON/2 WAV）及WebGL+平衡15759199673（688 PNG/79 JSON/2 WAV），目视抽查14张；实际连招、吞噬、175%持续地环；Canvas/WebGL技能总线采样峰RMS .31295/.37707、普通总线 .004454/.003737，技能期间武器音源增量16/4，实际开火更新，首次自然融合50.45/50.53秒（第3波）。实际WAV一致（24kHz/16位/mono，0.42/2.18秒），16对报告吞噬161→265，金币12695→10656，总时4137.4→3514.5秒，高训练波次总和101→95。实际画面远端怪物仍小，标签偶靠近HUD；保留真机与真人喝喊未验限制。游戏已合并 b913f6b，内容冻结。
