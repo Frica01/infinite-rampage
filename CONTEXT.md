@@ -2,13 +2,13 @@
 > 快照：2026-12-04，东京时区（UTC+09）；本次任务期间观察，精确查询秒未提供。不是授权/实时状态/发布凭证。每次重新核对实际 ref、证据与授权。
 
 ## 0. 快照来源
-- repo Frica01/infinite-rampage；迁移分支 docs/memory-revolution 基于原main bf28c42bb8d7543a238d8362be1de6ff59b7825f（原tree接口未返回，unknown）。已快进main b1374cca23386e32d2b989c8030dfdd3471d870b / tree 63b8eb19b162a640e484d99ef6dd25ee11d664b7，SMART 47275258421 attempt1 success。最终状态归档 main 639ed0c3d089553168900afea9220a278e47576b / tree 02ac801c3930f3be76cb3c9563f9b1fa80488ee1 / SMART 47275455549 completed success，FAST only。本轮UX候选自身SHA/tree pending-commit，接手实时回读；勿把blob当commit。
+- repo Frica01/infinite-rampage；迁移分支 docs/memory-revolution 基于原main bf28c42bb8d7543a238d8362be1de6ff59b7825f（原tree接口未返回，unknown）。已快进main b1374cca23386e32d2b989c8030dfdd3471d870b / tree 63b8eb19b162a640e484d99ef6dd25ee11d664b7，SMART 47275258421 attempt1 success。最终状态归档 main 639ed0c3d089553168900afea9220a278e47576b / tree 02ac801c3930f3be76cb3c9563f9b1fa80488ee1 / SMART 47275455549 completed success，FAST only。UX HUD已验main 912574bb4ae4a4cb14e2b9b3d5f4365f75116ff1 / tree 4cde0d7b6c6af4950c29c317e744516a0678e713 / SMART 47276778573 attempt1 success；最终纯文档归档SHA接手实时回读，勿把blob当commit。
 - 已安装 Game Dev Studio 4.5.0，release pluginrel_6b124a9e093881919e7a642c627d856c；实际读主 Skill、V4.4 context-management/context-template/context-migration 与 V4.5 short-handoff。项目 [AGENTS.md](AGENTS.md)、[项目 Skill](.agents/skills/game-development-workflow/SKILL.md)；原文件 3.0 集成保留，最新通用插件优先，项目实际门禁不降级。
-- 本次搜索 open PR 返回0；近期 #38–#49 已闭合且合并；旧分支仍存在（含 experiment/rebirth、feedback/*、boot-revolution、ci-revolution-*），不是活动候选/新授权，未改动或删除。#49 source head、合并 SHA、验收 SHA、纯归档 SHA 分别见 §5。历史独立实验若再授权必须重新查 HEAD/tree/PR/CI。工作区状态 unknown：远端连接器，未操作用户本地/SSH。无其他活动候选；本轮低风险HUD按原授权直接main，待真实UI验收。
+- 本次搜索 open PR 返回0；近期 #38–#49 已闭合且合并；旧分支仍存在（含 experiment/rebirth、feedback/*、boot-revolution、ci-revolution-*），不是活动候选/新授权，未改动或删除。#49 source head、合并 SHA、验收 SHA、纯归档 SHA 分别见 §5。历史独立实验若再授权必须重新查 HEAD/tree/PR/CI。工作区状态 unknown：远端连接器，未操作用户本地/SSH。无其他活动候选；本轮低风险HUD已在main完成真实UI验收。
 - 原 [开发文档.md](开发文档.md) blob b885836780110c73fdc6365f4782fa95939dfc22、原 AGENTS blob 89548a5fbd9c9ffc6521c42fb4eb1a728aa6a954、旧项目 Skill blob e0dc32c32ea2d9e067fda7950e94382b00c987ce、README blob 2c470bbabb922b069a671d47e3d27bfa8fda151a，均来自上述固定 main。完整旧 AGENTS 见 [ARCH-001](docs/history/AGENTS-pre-memory-20261204.md)，内容与 blob 完全一致（65标题、216非空行未完全重复于原开发文档，非语义独有项计数）。原开发文档不删不改旧正文，仅加迁移记录。README 保留按需读；根 CHANGELOG.md、TEST_REPORT.md、TEST-REPORT.md 实际查询404；历史测试报告分布 tests/、CI产物、原开发档案，不虚构统一文件。
 
 ## 1. 目标、状态与长期授权
-- 四轨自动射击+轻肉鸽+临时军团+探索成长，快速爽感、战术取舍、再玩一局，鲜艳精致卡通但不低龄；背身，四英雄/六流派、八关战役及无尽；不主动堆玩法/签到。V2.8.3；游戏仅限 HUD 布局解冻（limited_unfreeze），用户授权UX-HUD-20261204：技能组与提醒顺序互换、按钮固定、横竖屏触控及走位；其余冻结，不改玩法、音效、数值、存档、版本、不打包、不自动部署。
+- 四轨自动射击+轻肉鸽+临时军团+探索成长，快速爽感、战术取舍、再玩一局，鲜艳精致卡通但不低龄；背身，四英雄/六流派、八关战役及无尽；不主动堆玩法/签到。V2.8.3；游戏正式冻结（frozen）；UX-HUD-20261204 已完成，授权范围关闭。技能组与提醒换序、按钮固定、横竖屏触控及走位已通过UI验收；玩法、音效、数值、存档、版本不变，不打包、不自动部署。无新阶段授权。
 - 保留旧存档 rampage-v01、rampage-graphics、rampage-guide-v24、现行音频键及 save-backup.mjs；同 origin 继续，导入校验、旧字段兼容，不虚构奖励、不清卷。无账号云同步。浏览器缓存 Nginx HTML no-cache/哈希 assets immutable。APK applicationId/versionCode/证书及原生打包：N/A（无经验证原生专项/本轮未构建，不主张存在APK）。正式发布/生产当前精确 SHA、服务器版本与缓存 unknown；README 历史公网入口 http://www.xueshanshenjiu.com/infinite-rampage/，未访问验证，旧用户部署不代表最新代码已上线。用户另行批准固定目标。
 - 批次特殊授权有效：仅已锚定连续批次中间阶段可 [skip ci] + 快速/必要专项，FINAL 集中累计门禁；见 AGENTS 与项目 Skill 同名章节。不能套用到本次独立迁移/正式发布/未知高风险。#41、#44 一次性提前合并已结束，不能复用为普遍豁免。普通已授权低风险默认 main，高风险与独立实验仍按原验收。
 
@@ -21,7 +21,7 @@
 - 真实 CI：.github/ci/policy.json/plan.cjs/audit-scopes.cjs，.github/workflows/smart-ci.yml 与 ci.yml；FAST release-gate --self-test、audit-scopes、plan --plan；七组 logic/ui/audio/render/balance/docker/effects。npm test / npm run build / npm run test:ui / npm run test:balance / npm run test:webgl / sh tests/v251-docker.sh；audio/effects 各原 scoped-feedback-browser.mjs 模式（共享 sensory-battle-browser 与 dopamine-airstrike-browser 取并集）；save-backup 逻辑+UI。game.js/main.mjs/boss-skills.js/未知 boot.mjs FULL，visuals.js/render共享logic+render。Markdown根/docs/.agents 按原分类跳过专项但累计失败保留；当前独立文档CI应FAST，不更改脚本。真实分类器决定结果，不预报通过。
 
 ## 3. 最近成果（已合并，不等于生产）
-- UX HUD 候选：原窄屏技能组随上方战况提醒推低；宽屏旧align-self也随提醒变化。新增固定网格槽+窄屏顺序+宽屏顶对齐，仅CSS及UI测试。基于已验dist的离线真实Chromium DOM/CSS探针4视口通过，非完整游戏；本地HTTP被浏览器管理员策略阻止，完整CI及实际新图待验。
+- UX HUD FINAL：固定两技能行槽、窄屏技能先于提醒、宽/横屏保留左右分区固定顶端。main 912574bb4ae4a4cb14e2b9b3d5f4365f75116ff1 / SMART 47276778573 FAST+UI completed success；实际下载UI15813038540（643 PNG/20 JSON/2 WAV）、计划15812673610，核查完整report.json 143条记录中4个专项报告并目视全部12张新HUD图。四视口320×568/390×844/844×390/1280×720各7种状态，所有可见技能坐标零偏移，按钮高52/52/48/52 CSS px；提醒不拦截走位，四轨70%高度命中Canvas，实际触控/鼠标移动至lane2、两技能各触发一次且不改变lane、冷却与战役隐藏槽通过，四报告无pageerror。展开状态的截图仍覆盖部分远端战场（原展开信息设计），未见新按钮重叠/裁切；仅Canvas Chromium UI，未做实体微信或WebGL压力测试。无确认失败，运行时代码不追加改动。
 - BOOT REVOLUTION FINAL：独立加载、门禁、冷热缓存、失败重试，测试旧 page.goto 立即点击可能先于音频监听，修为等待真实 boot ready 再真实手势，保留15s解码与原断言。最新 PR 冷321.3ms/11 HTTP、热76.9ms/0（单次CI本地，非公网/真机）；首轮3378.6/161.3ms，波动保留。9张boot及2张WebGL实图此前目视；main实际完整通过，未重下主线截图。
 - SOUND REVOLUTION / 疾风掠影：用户已肯定实际听感，原两技能音效验收；最新BOOT双引擎10组技能、4 WAV哈希一致：闪身 1b28c624c876c03775357ac630bf03a06cd030dcff89100a0d8880b9c865fb66；神掌 90661dc711467ed457a2506ae45da8013b340cf28ab8ac08a8a3a0e4aeaa8259。
 - PLAYER 系列：大厅/成长/设置、道路远景、怪物生态、六路线附体、四英雄/战装、技能演出及实际连续战斗。三维战装侧部重叠门禁通过，核心AABB竖屏25/648→1/648、横屏0/72，非绝对零穿模；保留诊断。CI REVOLUTION III 已实际集成7组及原FULL，V4.2发布接力/V4.3原生专项未经本项目集成验证，不宣称可用。
@@ -54,7 +54,7 @@
 - RISK-05 migration：本轮结构/回读与主线文档CI已通过，迁移风险关闭；原主线游戏冻结不解除，若出现并发或新PR/累计代码，停止自动合并、按实际风险重新计划。旧 AGENTS 中所有历史未测/失败逐字归档，摘要非语义无损，相关风险查询时按原记录展开。
 
 ## 6. 接力
-- UX-HUD-20261204 唯一已授权目标：arcade-ui.css 固定技能两行槽，窄屏主动键先于动态战况/提醒，宽屏/短横屏保留左右并排并固定顶部；战役隐藏怪潮不移动神掌。保留原走位/技能语义。tests/v246-ui-browser.mjs 新增四视口实际UI回归，FAST+UI，实际CI待查（main候选自身SHA/run待回读）。仅复查该轮真实截图/报告、确认失败项；全部通过恢复冻结，不开启新阶段。不升级、不部署。
+- UX-HUD-20261204 已完成，实际CI、截图、触控及走位全部通过，正式冻结；无下一阶段。等待玩家实际体验和明确解冻。只做最终文档归档，按原文档CI实时核查，不因自引用循环归档。不升级、不部署。
 ## 7. 历史与证据索引
 - ARCH-001 [原 AGENTS](docs/history/AGENTS-pre-memory-20261204.md)，固定原main bf28c42bb8d7543a238d8362be1de6ff59b7825f、blob 89548a5fbd9c9ffc6521c42fb4eb1a728aa6a954，原65标题及全部文本；ARCH-002 [原开发文档](开发文档.md)，原blob b885836780110c73fdc6365f4782fa95939dfc22、同固定commit，保留完整旧正文；迁移记录映射长期约束/历史决策/失败与风险。README原样、[ASSETS.md](ASSETS.md) 资产；RELEASE-V2.7.md、RELEASE-V2.8.2.md 旧发布手册。
 - H-01 V2.0–V2.8.3、ONE WORLD/闪现/战役：原档各标题；tests/v24-rc1-results.txt、tests/campaign-evolution-ii-paired.json、tests/player-revolution-paired-reference.json 已实际读取，历史逻辑/模拟，不当真机。H-02 REBIRTH/PLAYER/DOPAMINE/破界显形：原开发档案标题及ARCH-001；H-03 CI REVOLUTION II/III、特殊批次/提前合并：同名标题及项目Skill。H-04 SOUND/疾风掠影/BOOT FINAL：原档顶部精确记录和CI产物索引。测试路径 tests/v246-ui-evidence/report.json、tests/v251-webgl-evidence/ 为CI生成而非静态根报告；对应产物内boot-*.png/技能JSON/WAV可追溯，是否仍可下载需实时查证。
