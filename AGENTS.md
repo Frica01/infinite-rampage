@@ -1,3 +1,8 @@
+## BOOT REVOLUTION FINAL · 一触即发（2026-12-04，正式冻结）
+
+- 最终复查：main 533e5db6dfe42614a6092dbbb2fb5f65c10c8104 / CI 47267319853 completed success。FAST 144821027146、FULL fallback / verify 144821265739 均成功；依赖、npm test、生产构建、UI、Balance、WebGL、Docker 全部实际执行通过，并上传 UI 15811865253、WebGL+Balance 15811960100、dist 15811608542、CI计划15809742753。主线非独立发布FULL，不代替正式发布凭证。此次仅核查主线状态及产物清单，未重新下载/目视主线截图；前一轮PR实际截图、冷热缓存、失败恢复、双引擎及原音效证据见下方归档。
+- PR #49 已合并 main 946c9e8fc0f5b66aa7964fd292a7590d5aad6e86；主线复验消除剩余待验事项。独立轻量启动界面、真实任务阶段进度、资源就绪门禁、热缓存无强制等待、异常重试及Canvas兼容路径交付完毕。V2.8.3、原音效、玩法、数值、存档不变；本轮仅文档归档，不新增功能、不修改运行时代码、不重复触发CI、不自动部署。正式冻结开发，不开启新阶段；仅在用户明确解冻后处理新需求。纯归档提交使用[skip ci]，不声称归档新SHA已单独测试；正式生产仍须固定干净SHA独立FULL、原设备/素材权利及发布批准。
+
 ## BOOT REVOLUTION · 蓄势待发（2026-12-04，独立候选待验收）
 
 - 用户已验收上一轮闪身步音效，仅授权解冻启动体验。基线 main c004e159857037fc0f3ce22814e6a8363a6ae7f3，前序运行时 main 31af5dbab88a43afa485f82268dc5958e0ee1606 / SMART 47259530363 completed success。实际读取已安装通用 Game Dev Studio 4.3.0（release pluginrel_6b123716aad48191a751e836fecbb9c6，skills://plugins/game-dev-studio/game-development-workflow/skill.md）、索引、权限预检及 craft-ui / craft-performance / craft-assets、项目 Skill、AGENTS、README、开发文档、实际代码与 CI policy/workflow。保留横竖屏、原四轨、存档、音效及 V2.8.3。
