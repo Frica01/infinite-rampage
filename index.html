@@ -1,5 +1,6 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" type="image/png" href="./assets/portraits/hero0.png"><title>无限暴走</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="arcade-ui.css"><style>
-#bootScreen{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:auto;box-sizing:border-box;padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 35%,#3a2458 0%,#171f38 48%,#0b1221 100%);color:#f5f7ff;font:16px system-ui,sans-serif;text-align:center}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" type="image/png" href="./assets/portraits/hero0.png"><title>无限暴走</title><style>
+body[data-boot]{margin:0;overflow:hidden;background:#0b1221}
+#bootScreen{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:auto;touch-action:pan-y;box-sizing:border-box;padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 35%,#3a2458 0%,#171f38 48%,#0b1221 100%);color:#f5f7ff;font:16px system-ui,sans-serif;text-align:center}
 #bootScreen[hidden],#bootRetry[hidden]{display:none!important}
 body[data-boot] #menu,body[data-boot] #game,body[data-boot] #scene3d,body[data-boot] #hud,body[data-boot] #overlay{visibility:hidden!important}
 #bootScreen .bootInner{width:min(100%,420px);margin:auto}
