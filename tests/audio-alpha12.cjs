@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 const sources=[],pans=[],gains=[],contexts=[],vibrations=[],store={};let now=0;
 const param=()=>({value:0,setValueAtTime(v,t){this.value=v;this.start=v;this.at=t},exponentialRampToValueAtTime(v){this.end=v},linearRampToValueAtTime(v){this.peak=v;this.value=v},cancelScheduledValues(){}});
 class Context{constructor(){contexts.push(this);this.currentTime=0;this.state='running';this.destination={}}resume(){}createGain(){const g={gain:param(),connect(){},disconnect(){}};gains.push(g);return g}createStereoPanner(){const p={pan:param(),connect(){},disconnect(){}};pans.push(p);return p}createOscillator(){const o={frequency:param(),connect(){},disconnect(){this.done=true},start(t){this.startAt=t},stop(t){this.endAt=t}};sources.push(o);return o}}
-const el={};const c=vm.createContext({window:{AudioContext:Context},document:{addEventListener(){},getElementById(id){return el[id]??={}}},navigator:{vibrate(p){vibrations.push(p);return true}},performance:{now:()=>now},localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v}});
+const el={};const c=vm.createContext({atob:globalThis.atob,window:{AudioContext:Context},document:{addEventListener(){},getElementById(id){return el[id]??={}}},navigator:{vibrate(p){vibrations.push(p);return true}},performance:{now:()=>now},localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v}});
 vm.runInContext(fs.readFileSync('audio.js','utf8'),c);
 const run=x=>vm.runInContext(x,c);run('battleAudio.unlock()');const a=contexts[0];
 function advance(t){a.currentTime=t;now=t*1000;for(const o of sources)if(!o.done&&o.endAt<=t)o.onended()}
@@ -41,8 +41,8 @@ advance(83);assert(run('battleAudio.stats().voices===0&&battleAudio.stats().ordi
 console.log('PASS: saturated real fallback graph reserves both skills and restores ordinary mix');
 
 // SOUND REVOLUTION: actual generator bytes, not browser mock or physical speaker certification.
-for(const type of ['playerBlink','airstrike']){
- const b=run('martialSkillWave('+JSON.stringify(type)+')'),v=new DataView(b),rate=v.getUint32(24,true),samples=Array.from({length:(b.byteLength-44)/2},(_,i)=>v.getInt16(44+i*2,true)/32768);
+for(const [type,fn] of [['playerBlink','martialSkillWave'],['airstrike','martialFoleyWave'],['airstrike','martialSkillWave']]){
+ const b=run(fn+'('+JSON.stringify(type)+')'),v=new DataView(b),rate=v.getUint32(24,true),samples=Array.from({length:(b.byteLength-44)/2},(_,i)=>v.getInt16(44+i*2,true)/32768);
  const tag=at=>String.fromCharCode(...new Uint8Array(b,at,4));assert.equal(tag(0),'RIFF');assert.equal(tag(8),'WAVE');assert.equal(tag(12),'fmt ');assert.equal(tag(36),'data');assert.equal(v.getUint32(4,true),b.byteLength-8);assert.equal(v.getUint32(40,true),b.byteLength-44);assert.equal(v.getUint16(20,true),1);
  assert.equal(rate,24000);assert.equal(v.getUint16(22,true),1);assert.equal(v.getUint16(34,true),16);assert.equal(samples.length/rate,type==='playerBlink'?.42:2.18);
  assert(samples.every(Number.isFinite));const peak=samples.reduce((m,x)=>Math.max(m,Math.abs(x)),0);assert(peak>.8&&peak<.86);
@@ -51,7 +51,8 @@ for(const type of ['playerBlink','airstrike']){
  const w=2*Math.PI*500/rate,c=Math.cos(w),alpha=Math.sin(w)/Math.sqrt(2),b0=(1+c)/2/(1+alpha),b1=-(1+c)/(1+alpha),a1=-2*c/(1+alpha),a2=(1-alpha)/(1+alpha);let x1=0,x2=0,y1=0,y2=0;
  const mid=samples.map(x=>{const y=b0*x+b1*x1+b0*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=y;return y});
  const rms=(start,end)=>{const a=mid.slice(Math.round(start*rate),Math.round(end*rate));return Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length)};
- const blink=type==='playerBlink';assert(rms(0,.1)>(blink?.24:.21),'weak initial cue '+type);assert(rms(blink?.1:.62,blink?.23:.92)>(blink?.26:.22),'weak impact '+type);assert(rms(blink?.23:1,blink?.39:1.6)>(blink?.08:.09),'weak arrival/aftershock '+type);
- assert.deepEqual(Array.from(new Uint8Array(b)),Array.from(new Uint8Array(run('martialSkillWave('+JSON.stringify(type)+')'))),'deterministic original source');
+ const blink=type==='playerBlink',voice=type==='airstrike'&&fn==='martialSkillWave';assert(rms(0,.1)>(voice?.05:blink?.24:.21),'weak initial cue '+type);assert(rms(blink?.1:.62,blink?.23:.92)>(blink?.26:.22),'weak impact '+type);assert(rms(blink?.23:1,blink?.39:1.6)>(voice?.11:blink?.08:.09),'weak arrival/aftershock '+type);
+ if(voice){assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(b)).digest('hex'),'90661dc711467ed457a2506ae45da8013b340cf28ab8ac08a8a3a0e4aeaa8259');assert(rms(.2,1.8)>.14,'weak sustained voice mix');}
+ assert.deepEqual(Array.from(new Uint8Array(b)),Array.from(new Uint8Array(run(fn+'('+JSON.stringify(type)+')'))),'deterministic original source');
 }
-console.log('PASS: martial cue format, headroom, 500Hz high-pass onset/impact/aftershock and deterministic PCM (speaker proxy only)');
+console.log('PASS: original foley gates plus exact approved voice WAV SHA256, format, headroom, intersample, onset/impact/aftershock and sustained PCM (speaker proxy only)');
