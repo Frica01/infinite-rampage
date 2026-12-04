@@ -125,32 +125,45 @@ async function verifyFixedSkillDock(browser,port,out){
    const snapshot=()=>page.evaluate(()=>{
     const rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right,bottom:b.bottom}};
     const m=$('manualSurge'),a=$('airstrikeButton'),hud=$('hud'),dock=$('skillDock'),status=document.querySelector('.combatHud'),guide=$('sortieGuide');
-    const h=rect(hud),style=getComputedStyle(hud),hit=e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e};
-    return {manual:rect(m),palm:rect(a),dock:rect(dock),status:rect(status),anchor:{top:h.y+parseFloat(style.paddingTop),right:h.right-parseFloat(style.paddingRight)},manualHidden:m.hidden,manualDisabled:m.disabled,palmDisabled:a.disabled,manualHit:hit(m),palmHit:hit(a),guidePass:getComputedStyle(guide).pointerEvents==='none',road:[.125,.375,.625,.875].every(x=>document.elementFromPoint(innerWidth*x,innerHeight*.70)===$('game')),reminders:['lowDefense','tacticalAlert','weatherStatus','fieldEvent','bossPanel'].filter(id=>!$(id).hidden)};
+    const h=rect(hud),style=getComputedStyle(hud),toast=document.querySelector('.battleToast'),hit=e=>{const b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===e};
+    return {manual:rect(m),palm:rect(a),dock:rect(dock),status:rect(status),toast:rect(toast),toastVisible:getComputedStyle(toast).display!=='none'&&rect(toast).h>0,readout:rect($('battleReadout')),anchor:{top:h.y+parseFloat(style.paddingTop),right:h.right-parseFloat(style.paddingRight)},manualHidden:m.hidden,manualDisabled:m.disabled,palmDisabled:a.disabled,manualHit:hit(m),palmHit:hit(a),guidePass:getComputedStyle(guide).pointerEvents==='none',road:[.125,.375,.625,.875].every(x=>document.elementFromPoint(innerWidth*x,innerHeight*.70)===$('game')),reminders:['lowDefense','tacticalAlert','weatherStatus','fieldEvent','bossPanel'].filter(id=>!$(id).hidden)};
    });
    const same=(x,y)=>Object.keys(x).every(k=>Math.abs(x[k]-y[k])<.75);
    const bounds=r=>r.x>=-1&&r.y>=-1&&r.right<=width+1&&r.bottom<=height+1&&r.h>=44;
-   const check=(v,initial,checkRoad=true)=>{
-    assert(same(v.palm,initial.palm),'palm moved '+tag+' '+JSON.stringify(v));
-    if(!v.manualHidden)assert(same(v.manual,initial.manual),'manual moved '+tag);
-    assert(Math.abs(v.dock.y-v.anchor.top)<.75&&Math.abs(v.dock.right-v.anchor.right)<.75,'dock not anchored '+tag);
+   const stacked=width<640&&(height>460||height>=width);
+   const check=(v,initial,checkRoad=true,allowExpandedGrowth=false)=>{
+    // User corrected the former top-first order. Fixed slots in ordinary play;
+    // allow only an explicitly expanded, overflowing readout to grow downward.
+    if(!allowExpandedGrowth||!stacked){
+     assert(same(v.palm,initial.palm),'palm moved '+tag+' '+JSON.stringify(v));
+     if(!v.manualHidden)assert(same(v.manual,initial.manual),'manual moved '+tag);
+    }else{
+     assert(v.dock.y>=initial.dock.y-.75&&Math.abs(v.palm.x-initial.palm.x)<.75,'expanded dock moved sideways or upward '+tag);
+    }
+    assert(Math.abs(v.dock.right-v.anchor.right)<.75,'dock right anchor '+tag);
+    if(stacked){
+     assert(v.status.y>=v.anchor.top-.75&&v.status.bottom+3<=v.dock.y,'readout must be ABOVE skills '+tag);
+     assert(v.dock.y>=Math.max(140,height*.26)+46-.75,'dock overlaps existing canvas banner band '+tag);
+     if(v.toastVisible)assert(v.toast.bottom+3<=v.dock.y,'notice must be ABOVE skills '+tag);
+     assert(v.dock.bottom<=height*.70,'dock blocks lower walking zone '+tag);
+    }else assert(Math.abs(v.dock.y-v.anchor.top)<.75,'wide dock not anchored '+tag);
     assert(bounds(v.palm)&&(!v.manualHidden?bounds(v.manual):true),'skill hit size/bounds '+tag);
     assert(v.guidePass&&(!checkRoad||v.road),'noninteractive guide/road '+tag);
    };
    const initial=await snapshot();check(initial,initial);
    assert(initial.manual.bottom+3<=initial.palm.y&&Math.abs(initial.manual.right-initial.palm.right)<.75);
-   if(width<640&&height>width)assert(initial.dock.bottom+3<=initial.status.y,'skills must precede reminders in portrait');
-   await page.evaluate(()=>{s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.enemies=[];s.t=9;s.airstrikeEnergy=100;enemy(false,0,0,.45);s.defense=28;s.trapUntil=s.t+5;refreshTacticalStrip(s);refreshDefenseAlert(s);setGuideEnabled(true);updateSortieGuide();draw(0)});
+   if(stacked)assert(initial.status.bottom+3<=initial.dock.y,'readout must precede skills in portrait');
+   await page.evaluate(()=>{s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.enemies=[];s.t=9;s.airstrikeEnergy=100;enemy(false,0,0,.45);s.defense=28;s.trapUntil=s.t+5;refreshTacticalStrip(s);refreshDefenseAlert(s);setGuideEnabled(true);updateSortieGuide();announce('护盾击破！');evolutionBanner(s,3,2);s.banner.started=s.t-.3;showGrowthReward(s,{lane:0,z:.3},s.quality,s.weapon);refreshGrowthHUD(s);refreshBattleNotice(s);draw(0)});
    const alerted=await snapshot();check(alerted,initial);
-   assert(alerted.reminders.includes('lowDefense')&&alerted.reminders.includes('tacticalAlert'),'fixture lacks real reminders '+tag);
+   assert(alerted.reminders.includes('lowDefense')&&alerted.reminders.includes('tacticalAlert')&&alerted.toastVisible,'fixture lacks real reminders/toast '+tag);
    assert(!alerted.manualDisabled&&!alerted.palmDisabled&&alerted.manualHit&&alerted.palmHit,'ready skill hit target '+tag);
    await page.screenshot({path:resolve(out,'hud-skill-dock-alerts-'+tag+'.png')});
    await activate('hudDetailsToggle');assert(await page.locator('#hudDetails').isVisible());
-   const expanded=await snapshot();check(expanded,initial,false);
+   const expanded=await snapshot();check(expanded,initial,false,true);
    assert(expanded.status.bottom<=height+1,'expanded HUD outside viewport '+tag);
    await page.screenshot({path:resolve(out,'hud-skill-dock-expanded-'+tag+'.png')});
    await activate('hudDetailsToggle');
-   await page.evaluate(()=>{s.defense=100;s.trapUntil=0;refreshDefenseAlert(s);refreshTacticalStrip(s);setGuideEnabled(false);s.x=s.lane=0;s.laneVelocity=0;draw(0)});
+   await page.evaluate(()=>{s.defense=100;s.trapUntil=0;s.noticeTime=0;s.banner=null;growthState(s).reward=null;refreshGrowthHUD(s);refreshBattleNotice(s);refreshDefenseAlert(s);refreshTacticalStrip(s);setGuideEnabled(false);s.x=s.lane=0;s.laneVelocity=0;draw(0)});
    const cleared=await snapshot();check(cleared,initial);
    if(width<900)await page.touchscreen.tap(Math.round(width*.875),Math.round(height*.70));else await page.mouse.click(width*.875,height*.70);
    assert.equal(await page.evaluate(()=>s.lane),2,'road tap did not move to outer lane '+tag);
@@ -162,7 +175,7 @@ async function verifyFixedSkillDock(browser,port,out){
    const campaign=await snapshot();assert(campaign.manualHidden);check(campaign,initial);
    await page.screenshot({path:resolve(out,'hud-skill-dock-campaign-'+tag+'.png')});
    await page.evaluate(()=>{start('endless');draw(0)});const returned=await snapshot();check(returned,initial);
-   assert.deepEqual(errors,[]);reports.push({mode:'UX HOTFIX fixed skill dock / real touch / reminders / campaign slot',width,height,initial,alerted,expanded,cleared,used,campaign,returned,roadLane:lane,errors});
+   assert.deepEqual(errors,[]);reports.push({mode:'UX HOTFIX PATCH readout above lower portrait skills / fixed normal slots / real touch / campaign slot',width,height,initial,alerted,expanded,cleared,used,campaign,returned,roadLane:lane,errors});
   }finally{await page.close()}
  }
  return reports;

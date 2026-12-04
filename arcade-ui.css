@@ -425,15 +425,26 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 #hud .battleToast #notice[data-tone="fusion"]{border-color:#cc9aef;color:#f1d2ff;background:#302038ed}
 #hud .battleToast #notice[data-tone="extreme"]{border-color:#f47677;color:#ffd4ba;background:#382127ed}
 
-/* UX HOTFIX: active controls precede variable-height reminders on narrow screens.
-   Keep two fixed row slots even when a mode hides one skill. */
+/* UX HOTFIX PATCH: user screenshot correction. Readout FIRST, skills BELOW
+   in narrow portrait. Keep the canvas evolution banner's existing 26vh/46px
+   presentation clear, without modifying the shared game loop. Dense/expanded
+   readouts may grow naturally instead of clipping warnings or covering keys. */
+#battleReadout{display:contents}
 #hud #skillDock{display:grid;grid-template-columns:max-content;grid-template-rows:repeat(2,52px);justify-items:end;align-items:start}
 #hud #skillDock:not(:has(button:not([hidden]))){display:none}
 #hud #skillDock #manualSurge{grid-column:1;grid-row:1}
 #hud #skillDock #airstrikeButton{grid-column:1;grid-row:2}
-@media(max-width:639px){#topBattleHUD #skillDock{order:-1}}
-@media(min-width:640px){#hud #skillDock{align-self:start}}
-@media(max-height:460px) and (orientation:landscape){
- #topBattleHUD #skillDock{order:0}
- #hud #skillDock{grid-template-rows:repeat(2,48px)}
+#hud .battleToast:has(#growthReward[hidden]):has(#notice:empty){display:none}
+@media(min-width:640px),(max-height:460px) and (orientation:landscape){
+ #topBattleHUD{row-gap:0}
+ #topBattleHUD .combatHud{grid-column:1;grid-row:1}
+ #hud #skillDock{grid-column:2;grid-row:1;align-self:start}
+ #topBattleHUD .battleToast{grid-column:1/-1;grid-row:2}
+}
+@media(max-height:460px) and (orientation:landscape){#hud #skillDock{grid-template-rows:repeat(2,48px)}}
+@media(max-width:639px) and (min-height:461px), (max-width:639px) and (orientation:portrait){
+ #battleReadout{display:flex;flex-direction:column;align-items:stretch;min-height:max(160px,calc(max(140px,26dvh) + 46px - max(12px,env(safe-area-inset-top))))}
+ #hud #skillDock{order:0;align-self:flex-end}
+ #hud .battleToast{position:relative;top:auto;bottom:auto;left:auto;transform:none;margin:5px auto 0}
+ #hud #hudDetails{max-height:min(42dvh,max(84px,calc(26dvh - 64px)))}
 }
