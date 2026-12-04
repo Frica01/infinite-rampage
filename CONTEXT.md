@@ -2,13 +2,13 @@
 > 快照：2026-12-04，东京时区（UTC+09）；本次任务期间观察，精确查询秒未提供。不是授权/实时状态/发布凭证。每次重新核对实际 ref、证据与授权。
 
 ## 0. 快照来源
-- repo Frica01/infinite-rampage；本轮迁移 docs/memory-revolution 基于 main bf28c42bb8d7543a238d8362be1de6ff59b7825f。原 main tree 未由可用 commit 接口返回，unknown；最近已验证 tree 见 CI 表。迁移最终自身 SHA/tree pending-commit，提交后回读；勿把 blob 当 commit。
+- repo Frica01/infinite-rampage；迁移分支 docs/memory-revolution 基于原main bf28c42bb8d7543a238d8362be1de6ff59b7825f（原tree接口未返回，unknown）。已快进main b1374cca23386e32d2b989c8030dfdd3471d870b / tree 63b8eb19b162a640e484d99ef6dd25ee11d664b7，SMART 47275258421 attempt1 success。最终状态归档自身 SHA/tree pending-commit，正常文档CI，接手实时回读；勿把blob当commit。
 - 已安装 Game Dev Studio 4.5.0，release pluginrel_6b124a9e093881919e7a642c627d856c；实际读主 Skill、V4.4 context-management/context-template/context-migration 与 V4.5 short-handoff。项目 [AGENTS.md](AGENTS.md)、[项目 Skill](.agents/skills/game-development-workflow/SKILL.md)；原文件 3.0 集成保留，最新通用插件优先，项目实际门禁不降级。
 - 本次搜索 open PR 返回0；近期 #38–#49 已闭合且合并；旧分支仍存在（含 experiment/rebirth、feedback/*、boot-revolution、ci-revolution-*），不是活动候选/新授权，未改动或删除。#49 source head、合并 SHA、验收 SHA、纯归档 SHA 分别见 §5。历史独立实验若再授权必须重新查 HEAD/tree/PR/CI。工作区状态 unknown：远端连接器，未操作用户本地/SSH。无当前玩法候选；文档迁移独立。
 - 原 [开发文档.md](开发文档.md) blob b885836780110c73fdc6365f4782fa95939dfc22、原 AGENTS blob 89548a5fbd9c9ffc6521c42fb4eb1a728aa6a954、旧项目 Skill blob e0dc32c32ea2d9e067fda7950e94382b00c987ce、README blob 2c470bbabb922b069a671d47e3d27bfa8fda151a，均来自上述固定 main。完整旧 AGENTS 见 [ARCH-001](docs/history/AGENTS-pre-memory-20261204.md)，内容与 blob 完全一致（65标题、216非空行未完全重复于原开发文档，非语义独有项计数）。原开发文档不删不改旧正文，仅加迁移记录。README 保留按需读；根 CHANGELOG.md、TEST_REPORT.md、TEST-REPORT.md 实际查询404；历史测试报告分布 tests/、CI产物、原开发档案，不虚构统一文件。
 
 ## 1. 目标、状态与长期授权
-- 四轨自动射击+轻肉鸽+临时军团+探索成长，快速爽感、战术取舍、再玩一局，鲜艳精致卡通但不低龄；背身，四英雄/六流派、八关战役及无尽；不主动堆玩法/签到。V2.8.3；游戏运行时冻结（frozen），本轮仅 MEMORY 文档迁移 limited_unfreeze。无玩法后续授权。用户明确本轮不修改待验候选、不改运行时、不增玩法、不升级、不重打APK、不自动部署。
+- 四轨自动射击+轻肉鸽+临时军团+探索成长，快速爽感、战术取舍、再玩一局，鲜艳精致卡通但不低龄；背身，四英雄/六流派、八关战役及无尽；不主动堆玩法/签到。V2.8.3；游戏运行时冻结（frozen），MEMORY 文档迁移已验收并收官；无玩法后续授权。用户明确本轮不修改待验候选、不改运行时、不增玩法、不升级、不重打APK、不自动部署。
 - 保留旧存档 rampage-v01、rampage-graphics、rampage-guide-v24、现行音频键及 save-backup.mjs；同 origin 继续，导入校验、旧字段兼容，不虚构奖励、不清卷。无账号云同步。浏览器缓存 Nginx HTML no-cache/哈希 assets immutable。APK applicationId/versionCode/证书及原生打包：N/A（无经验证原生专项/本轮未构建，不主张存在APK）。正式发布/生产当前精确 SHA、服务器版本与缓存 unknown；README 历史公网入口 http://www.xueshanshenjiu.com/infinite-rampage/，未访问验证，旧用户部署不代表最新代码已上线。用户另行批准固定目标。
 - 批次特殊授权有效：仅已锚定连续批次中间阶段可 [skip ci] + 快速/必要专项，FINAL 集中累计门禁；见 AGENTS 与项目 Skill 同名章节。不能套用到本次独立迁移/正式发布/未知高风险。#41、#44 一次性提前合并已结束，不能复用为普遍豁免。普通已授权低风险默认 main，高风险与独立实验仍按原验收。
 
@@ -45,15 +45,15 @@
 | #47 | 342844ff9e700366549e03167e46821e56fbcbcf / 0bfac7177a922dfd4f130e443265ba626d807130 | 历史47255392594 / main47256062103 passed |
 | #46 | c23d514330a58d00197862d4b7d1fca5e9dae355 / 77ee0492d064e9b11d5e5c25f980cbe4e4b88b7d | 历史47183083666 / main47244748299 passed |
 | #45 | 3b27f9579c419f55ace1b1e3280f7816e8824703 / 8df7f877242a7f6500aec1879586d0af7e979d25 | 历史47174762159 passed，关闭#44 main47172931189单时钟失败 |
-- 以上 PR 合并状态本轮实际查；旧 run 细节来自已确认归档，不重复下载。近期#38–44 精确HEAD/merge与历史CI映射见迁移记录及ARCH-001。历史旧失败/取消保留在原文，后续覆盖证据见对应FINAL；不能复活未完成的旧任务或声称逐个重验全部。CI链接 https://github.com/Frica01/infinite-rampage/actions/runs/47267319853 ；其他按真实run ID定位。迁移候选/CI尚未生成，pending；只含文档，预计FAST，待实际计划核实。
+- 以上 PR 合并状态本轮实际查；旧 run 细节来自已确认归档，不重复下载。近期#38–44 精确HEAD/merge与历史CI映射见迁移记录及ARCH-001。历史旧失败/取消保留在原文，后续覆盖证据见对应FINAL；不能复活未完成的旧任务或声称逐个重验全部。CI链接 https://github.com/Frica01/infinite-rampage/actions/runs/47267319853 ；其他按真实run ID定位。MEMORY 主线已验 b1374cca23386e32d2b989c8030dfdd3471d870b / tree 63b8eb19b162a640e484d99ef6dd25ee11d664b7，SMART push 47275258421 attempt1 success；FAST 144847349389 success，计划15813590023实际下载核实base 533e5db6dfe42614a6092dbbb2fb5f65c10c8104、5 Markdown、full=false、verifyScopes=false、groups=[]；FULL/SMART matrix按计划跳过，不是重跑游戏测试。最终状态归档仅文档，按现行规则正常CI。
 - RISK-01 OPEN：微信iOS/安卓、Safari/Chrome/桌面实体设备触控、切后台、旋转、真实音质/听感、首次加载和公网缓存、发热/耗电、硬件GPU FPS/P95及长时稳定性、实际完整局/真人平衡及留存；原软件SwiftShader/CPU/无头证据不能替代。Windows实体Docker、本地/腾讯云隔离环境与实际部署健康、HTTPS、备份导入回滚尚需确认。参考 RELEASE-V2.7.md / RELEASE-V2.8.2.md（旧三四轨内容已替代，设备/发布限制保留）。
 - RISK-02 OPEN：用户提供两音源来源/游戏商业使用权、AIGC标记与授权，未证明真人录制；ASSETS.md列第三方模型CC0来源及派生，实际发布仍核验权利。旧共享模型、专业独立动作/美术不足、小屏主角及静态预览等历史观察不可冒称解决；不构成新功能授权。
 - RISK-03 OPEN：1/648核心AABB诊断、真实发射/idle不等价；真机穿模/长期视效及平衡（历史军团弱/高训练碾压及模拟差异）仍需真实反馈，不能宣称绝对消除。
 - RISK-04 BLOCKED release：未确认当前目标独立 FULL、设备、批准/实际生产版本、签名/回滚；不自动部署、不重打APK；V4.2 relay未验证，Android/Online 无独立已验证组。历史artifact可能过期，本轮不重新归档二进制；缺证据需重验而非猜测。
-- RISK-05 migration：本轮纯文档验收待实际CI；原主线游戏冻结不解除，若出现并发或新PR/累计代码，停止自动合并、按实际风险重新计划。旧 AGENTS 中所有历史未测/失败逐字归档，摘要非语义无损，相关风险查询时按原记录展开。
+- RISK-05 migration：本轮结构/回读与主线文档CI已通过，迁移风险关闭；原主线游戏冻结不解除，若出现并发或新PR/累计代码，停止自动合并、按实际风险重新计划。旧 AGENTS 中所有历史未测/失败逐字归档，摘要非语义无损，相关风险查询时按原记录展开。
 
 ## 6. 接力
-- 当前唯一已授权 MEMORY-20261204：完成历史保全、文档恢复性检查、原文档CI，不解冻玩法；通过后无下一开发阶段。未完成CI仅复查实际最新迁移 SHA/run，出现确认失败按原门禁处理；无额外功能、版本、APK、部署。冻结后等待真实反馈及明确解冻。任何新 Agent 先查 Git 实际状态而非复用本快照。
+- MEMORY-20261204 已完成历史保全、17项回读/结构化检查、实际主线文档CI，游戏持续冻结。无下一开发阶段；等待真实反馈及明确解冻。最终状态归档仅文档，按原文档CI实时核查；不因自引用制造循环归档提交。无额外功能、版本、APK、部署。任何新 Agent 先查 Git 实际状态而非复用本快照。
 ## 7. 历史与证据索引
 - ARCH-001 [原 AGENTS](docs/history/AGENTS-pre-memory-20261204.md)，固定原main bf28c42bb8d7543a238d8362be1de6ff59b7825f、blob 89548a5fbd9c9ffc6521c42fb4eb1a728aa6a954，原65标题及全部文本；ARCH-002 [原开发文档](开发文档.md)，原blob b885836780110c73fdc6365f4782fa95939dfc22、同固定commit，保留完整旧正文；迁移记录映射长期约束/历史决策/失败与风险。README原样、[ASSETS.md](ASSETS.md) 资产；RELEASE-V2.7.md、RELEASE-V2.8.2.md 旧发布手册。
 - H-01 V2.0–V2.8.3、ONE WORLD/闪现/战役：原档各标题；tests/v24-rc1-results.txt、tests/campaign-evolution-ii-paired.json、tests/player-revolution-paired-reference.json 已实际读取，历史逻辑/模拟，不当真机。H-02 REBIRTH/PLAYER/DOPAMINE/破界显形：原开发档案标题及ARCH-001；H-03 CI REVOLUTION II/III、特殊批次/提前合并：同名标题及项目Skill。H-04 SOUND/疾风掠影/BOOT FINAL：原档顶部精确记录和CI产物索引。测试路径 tests/v246-ui-evidence/report.json、tests/v251-webgl-evidence/ 为CI生成而非静态根报告；对应产物内boot-*.png/技能JSON/WAV可追溯，是否仍可下载需实时查证。
