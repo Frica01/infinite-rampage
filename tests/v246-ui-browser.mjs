@@ -79,7 +79,7 @@ async function verifyBoot(browser,port,out,assetRequests){
   await Promise.race([cssSeen,new Promise((_,reject)=>setTimeout(()=>reject(Error('stylesheet request not observed')),20000))])
   await cssPage.waitForFunction(()=>document.querySelector('#bootScreen')&&!document.querySelector('#bootScreen').hidden)
   const pending=await snapshot(cssPage);assert.equal(pending.progress,0);assert(pending.inert&&pending.menuVisibility==='hidden')
-  await cssPage.screenshot({path:resolve(out,'boot-before-styles.png')})
+  const cdp=await cssPage.context().newCDPSession(cssPage);const {data}=await cdp.send('Page.captureScreenshot',{format:'png'});await writeFile(resolve(out,'boot-before-styles.png'),Buffer.from(data,'base64'));await cdp.detach()
   releaseCss();await ready(cssPage);report.push({case:'bootstrap visible before game CSS',pending,complete:await snapshot(cssPage)})
  }finally{releaseCss();await cssPage.close()}
  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
