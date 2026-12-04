@@ -103,3 +103,44 @@ export function paintThemeSupport(c,state,x,y,r,type=1){
  if(type===2||type===6){box(c,.78,-2.05,.13,1.75,a.trim);ellipse(c,.85,-2.13,.25,.25,a.accent,ink);if(type===6){box(c,-.36,-1.13,.72,.14,a.accent);box(c,-.07,-1.43,.14,.73,a.accent)}}if(type===3||type===7){for(const side of [-1,1])path(c,[[side*.45,-1.74],[side*1.05,-1.58],[side*.91,-1.12],[side*.53,-1.20]],a.trim,a.accent);if(type===7)path(c,[[.47,-1.58],[.99,-1.45],[.83,-.58],[.49,-.81]],a.accent,ink)}
  return true}finally{c.restore()}
 }
+
+// THEME IV: shared foreground presentation, never creates targets or changes combat.
+export function paintThemeThunder(c,state,m,x,y,r,fade,reduce,low,height){
+ if(runTheme(state)!=='maoshan')return null;
+ const clamp=v=>Math.max(0,Math.min(1,v)),local=m.local;
+ const stage=reduce?'static':local<-.36?'seal':local<0?'charge':local<.33?'strike':'decay';
+ const tail=stage==='decay'?clamp(1-(local-.65)/1.02):1;
+ const alpha=a=>{c.globalAlpha=clamp(a*fade)};
+ const oval=(rx,ry,color,a,w=0)=>{alpha(a);c.beginPath();c.ellipse(x,y,rx,ry,0,Math.PI*2);if(w){c.strokeStyle=color;c.lineWidth=w;c.stroke()}else{c.fillStyle=color;c.fill()}};
+ const line=(pts,color,w,a)=>{alpha(a);c.strokeStyle=color;c.lineWidth=w;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke()};
+ const gold='#F5D58B',blue='#8DDBFF';
+ c.save();try{
+  c.globalCompositeOperation='source-over';c.lineCap='round';c.lineJoin='round';
+  const rr=r*(stage==='decay'?.78+.22*tail:1),ry=rr*.42;
+  oval(rr*1.03,ry*1.08,'#263B53',.44*tail);
+  oval(rr,ry,gold,.91*tail,Math.max(1.3,r*.060));
+  oval(rr*.79,ry*.79,blue,.76*tail,Math.max(1,r*.036));
+  // Batch all symbolic ticks in one stroke, rather than one stroke per tick.
+  const n=low?6:8;alpha(.85*tail);c.strokeStyle=gold;c.lineWidth=Math.max(1,r*.036);c.beginPath();
+  for(let i=0;i<n;i++){const a=i*Math.PI*2/n,px=x+rr*.89*Math.cos(a),py=y+ry*.89*Math.sin(a),s=r*.065;c.moveTo(px-s,py);c.lineTo(px+s,py);c.moveTo(px,py-s*.75);c.lineTo(px,py+s*.75)}c.stroke();
+  line([[x,y-ry*.54],[x+rr*.28,y],[x,y+ry*.54],[x-rr*.28,y],[x,y-ry*.54]],gold,Math.max(1.1,r*.045),.90*tail);
+  if(reduce||stage==='seal')return stage;
+  if(stage==='charge'){
+   const q=clamp((local+.36)/.36),h=Math.min(height*.21,r*2.3),n=low?3:5;
+   for(let i=0;i<n;i++){const a=i*2.399+m.i*.57,px=x+Math.cos(a)*r*(.82-.46*q),py=y-h*(1-q*.61)+Math.sin(a)*r*.23;
+    line([[px,py],[x+(px-x)*.36,y-r*.39]],blue,Math.max(1,r*.035),.27+.30*q)}
+   oval(rr*.37,ry*.31,blue,.22+.24*q);return stage;
+  }
+  if(stage==='strike'){
+   const q=clamp(local/.33),h=Math.min(height*.40,r*4.7),a=(1-q)*.87+.10,pts=[];
+   for(let i=0;i<=6;i++)pts.push([x+(i===6?0:Math.sin((i+1)*2.31+m.i*.71)*r*.27),y-h*(1-i/6)]);
+   if(!low)line(pts,'#627FE2',r*.34,a*.24);
+   line(pts,blue,Math.max(2,r*.16),a);line(pts,'#E8F8FF',Math.max(1.1,r*.055),a*.91);
+   for(const side of [-1,1])line([[x,y],[x+side*r*.47,y-r*.20],[x+side*r*.80,y-r*.05]],blue,Math.max(1,r*.045),a*.72);
+   oval(rr*(.62+q*.36),ry*(.66+q*.23),gold,.64*(1-q),Math.max(1,r*.05));return stage;
+  }
+  const q=clamp((local-.33)/1.35);alpha(.58*tail);c.fillStyle=blue;c.beginPath();
+  for(let i=0;i<(low?3:5);i++){const a=i*2.399+m.i*.65,px=x+Math.cos(a)*rr*(.38+.34*q),py=y+Math.sin(a)*ry*.63-r*q*.48,size=Math.max(.8,r*.038);c.moveTo(px+size,py);c.arc(px,py,size,0,Math.PI*2)}c.fill();
+  return stage;
+ }finally{c.restore()}
+}

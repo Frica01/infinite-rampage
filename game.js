@@ -1705,6 +1705,8 @@ function drawAirstrike(P){
   if(!p||p.visible===false||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>W||p.y<0||p.y>H)continue;
   const x=p.x,y=p.y,r=unit*Math.max(.055,Math.min(.115,(Number.isFinite(p.k)?p.k:1)*.11));
   f.visualMarks.push({lane:m.lane,z:m.z,x,y,r});
+  const thunder=globalThis.rampageTheme?.paintThunder(ctx,s,m,x,y,r,fade,reduce,low,H);
+  if(thunder){f.visualMarks.at(-1).stage=thunder;continue}
   if(reduce){oval(x,y,r*1.12,r*.46,'#b57825',.66);palm(x,y,r*.85,.93,true);continue}
   if(m.local<0){
    oval(x,y,r*1.03,r*.40,'#8c531c',.43);palm(x,y,r*.72,.67,true);
