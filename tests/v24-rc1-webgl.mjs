@@ -58,6 +58,9 @@ try{
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await page.goto('http://127.0.0.1:'+server.address().port)
   await page.waitForFunction(()=>window.__battleRenderStats?.engine==='three-webgl2',undefined,{timeout:60000})
+  await page.waitForFunction(()=>document.querySelector('#bootScreen')?.dataset.state==='ready'&&!document.querySelector('#menu').inert&&!document.querySelector('#endless').disabled&&!document.querySelector('#campaign').disabled,undefined,{timeout:65000})
+  assert.equal(await page.locator('#bootProgress').evaluate(e=>e.value),100)
+  await page.screenshot({path:resolve(out,'boot-webgl-ready-'+width+'.png')})
   const gpu=await page.evaluate(()=>{const gl=document.getElementById('scene3d').getContext('webgl2'),e=gl.getExtension('WEBGL_debug_renderer_info');return e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):null})
   assert(gpu,'Unable to identify GPU');if(process.env.ALLOW_SOFTWARE_WEBGL!=='1')assert(!/swiftshader|llvmpipe|software/i.test(gpu),'Hardware WebGL required: '+gpu)
   if(width===390){

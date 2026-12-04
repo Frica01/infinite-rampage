@@ -12,5 +12,7 @@ run('start("campaign");finish(true)');assert(els.overlay.classList.values.has('p
 run('menu()');assert(els.overlay.classList.values.has('panelPause'));assert(!els.overlay.classList.values.has('panelVictory'));
 const html=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('arcade-ui.css','utf8');
 for(const id of ['heroName','heroClass','tacticalStrip','tacticalFusion','tacticalAlert','buildProgress','panelBadge','panelSeal','pause','resume','retry','home','nextStage','music','sound','vibration'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
-assert(html.includes('arcade-ui.css')&&css.includes('prefers-reduced-motion')&&css.includes('focus-visible'));
+const main=fs.readFileSync('main.mjs','utf8');
+assert(main.includes("import './style.css'")&&main.includes("import './arcade-ui.css'")&&main.indexOf("import './style.css'")<main.indexOf("import './arcade-ui.css'")&&css.includes('prefers-reduced-motion')&&css.includes('focus-visible'));
+assert(html.includes('<body data-boot>')&&html.includes('<main id="menu" inert>')&&html.includes('id="bootProgress"')&&html.includes('src="./boot.mjs"')&&!html.includes('rel="stylesheet"'));
 console.log('PASS: hero portraits/selection, compact build, warning state, mutually exclusive pause/defeat/victory, original controls and reduced motion');

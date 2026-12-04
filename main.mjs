@@ -1,3 +1,5 @@
+import './style.css'
+import './arcade-ui.css'
 import audio from './audio.js?url&no-inline'
 import visuals from './visuals.js?url&no-inline'
 import bossSkills from './boss-skills.js?url&no-inline'
@@ -20,14 +22,23 @@ function loadClassic(src) {
     const script = document.createElement('script')
     script.async = false
     script.src = src
-    script.onload = resolve
-    script.onerror = () => reject(new Error(`游戏脚本加载失败 ${src}`))
+    let executionError
+    const onError=event=>{if(event.filename===new URL(src,document.baseURI).href)executionError=event.error||new Error(event.message)}
+    window.addEventListener('error',onError)
+    const cleanup=()=>window.removeEventListener('error',onError)
+    script.onload=()=>{cleanup();executionError?reject(executionError):resolve()}
+    script.onerror=()=>{cleanup();reject(new Error('游戏脚本加载失败 '+src))}
     document.head.append(script)
   })
 }
 
-try {
-  for (const src of [audio, visuals, bossSkills, game]) await loadClassic(src)
+export async function startGame(report) {
+  report(15,'游戏引擎模块已就绪')
+  for (const [src,percent,label] of [[audio,30,'音效模块已就绪'],[visuals,45,'视觉模块已就绪'],[bossSkills,55,'技能模块已就绪'],[game,70,'大厅与存档已就绪']]) {
+    await loadClassic(src)
+    report(percent,label)
+  }
+  if(typeof phase==='undefined'||phase!=='menu'||typeof syncLaunchReadiness!=='function'||typeof document.getElementById('endless').onclick!=='function')throw new Error('大厅初始化未完成')
   // Delegated feedback: one short animation per real activation, no timers/DOM overlays.
   // Never intercept input or trigger a second click; works for keyboard and touch.
   const uiAnimations=new WeakMap()
@@ -49,7 +60,12 @@ try {
     document.getElementById('previewStatus').textContent = '角色预览不可用 · 战斗不受影响'
     console.warn(error)
   }
-} catch (error) {
-  document.getElementById('previewStatus').textContent = '启动失败，请重新加载页面'
-  console.error(error)
+  report(80,'正在准备战斗资源…')
+  // Only the current portrait is awaited; other portraits and scenery keep their existing loading paths.
+  const portrait=document.getElementById('homeHeroPortrait')
+  const portraitReady=portrait?.decode ? Promise.race([portrait.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,3000))]) : Promise.resolve()
+  // Reuse the actual launch gate (including its existing 20-second Canvas fallback); never unlock before the real buttons can launch.
+  while(!syncLaunchReadiness()) await new Promise(resolve=>setTimeout(resolve,100))
+  await portraitReady
+  report(95,'战斗入口已就绪')
 }
