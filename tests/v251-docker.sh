@@ -61,6 +61,9 @@ sh -n "$dir/deploy.sh"
 fixture() {
   printf 'FROM infinite-rampage:ci\nLABEL org.frica.deploy-fixture="%s"\n' "$1" > "$dir/Dockerfile"
 }
+# BuildKit provenance can change the OCI index ID even for cached identical content.
+# Deterministic local fixture only; preserve the production build defaults.
+export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 deploy_fixture() { DEPLOY_CHECK_HTTPS=0 sh "$dir/deploy.sh"; }
 id() { docker image inspect -f '{{.Id}}' "$image"; }
 assert_active() {
@@ -78,13 +81,13 @@ deploy_fixture
 first=$(id)
 assert_active "$first"
 deploy_fixture
-test "$(id)" = "$first"
+test "$(id)" = "$first" || { echo "Identical fixture produced different image IDs: $first / $(id)" >&2; exit 1; }
 assert_active "$first"
 fixture b
 deploy_fixture
 second=$(id)
 test "$first" != "$second"
-if docker image inspect "$first" >/dev/null 2>&1; then echo 'Previous untagged image leaked' >&2; exit 1; fi
+if docker image inspect "$first" >/dev/null 2>&1; then echo 'Previous untagged image leaked' >&2; docker image inspect -f '{{.Id}} {{json .RepoTags}} {{json .RepoDigests}}' "$first"; exit 1; fi
 assert_active "$second"
 echo 'PASS: first deploy, same-image redeploy, exact previous image removed after health'
 
