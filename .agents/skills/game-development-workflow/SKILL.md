@@ -1,3 +1,6 @@
+## MEMORY REVOLUTION · 现行接手层次（2026-12-04）
+最新实际安装通用 Game Dev Studio 为跨项目规范源；本轮已读取4.5.0含4.4记忆迁移。先读根 AGENTS.md、CONTEXT.md、本文件，实时核对授权/main/候选/CI/累计风险；原开发文档、README、ASSETS、tests、历史档案按索引展开。下方旧流程“每轮读开发文档”改为按当前任务必要章节读取，不删除原档。实际游戏项目3.0分类/命令、批次FINAL集中CI等独有合同保持；V4.5短指令仅在已持久化可恢复时启用，精确验收/发布例外保留。架构补正：index.html→boot.mjs→main.mjs 动态加载并真实门禁，原四经典脚本顺序不变。历史“当前候选”均作历史，实际状态以CONTEXT+实时Git为准。游戏冻结、不自动部署；纯文档且无累计代码走原FAST，不能因迁移降低任何门禁。
+
 ---
 name: game-development-workflow
 description: 游戏项目的版本迭代、AI 接力、测试、GitHub 交付与安全部署标准；用于开发、修复、美术重构、上线候选和发布。
