@@ -29,3 +29,7 @@
 - 角色和场景模型通过 `battle-models.mjs` 接入。在资产清单中记录来源、许可证、原始名称、编辑情况，并用生产构建验证贴图和动作。
 
 [Blender glTF 导入和导出文档](https://docs.blender.org/manual/en/latest/addons/import_export/scene_gltf2.html)
+
+
+### THEME III 原创候选（2026-12-04）
+- theme-lab/spec.mjs 色板/ID、theme-models.mjs 程序化原创角色、theme-weapon.mjs 原创法器及battle-world.mjs/visuals.js国风屋檐/Canvas表现；无外部下载、无演员肖像/IP、无新纹理/依赖/音源。源即运行时生成输入，无单独GLB导出；精确Git blob/tree追溯，最终发布前实际资源/截图/体积与哈希检查。当前仅预览，不代表批准生产。

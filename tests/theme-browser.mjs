@@ -12,7 +12,7 @@ export async function themeEvidence(browser,port,out,engine){
   for(const key of themeModelKeys){
    const asset=createThemeAsset(key),bounds=new Box3().setFromObject(asset.frame),size=bounds.getSize(new Vector3());
    assert(Math.abs(size.y-1)<1e-5&&Math.abs(bounds.min.y)<1e-5&&Number.isFinite(asset.footprint)&&asset.footprint>0,key+' normalization');
-   if(key.startsWith('MaoshanHero'))assert(asset.frame.getObjectByName('Middle1L')&&asset.frame.getObjectByName('Middle1R'),key+' weapon anchors');
+   if(key.startsWith('MaoshanHero')||key.startsWith('MaoshanSupport'))assert(asset.frame.getObjectByName('Middle1L')&&asset.frame.getObjectByName('Middle1R'),key+' weapon anchors');
    const mixer=new AnimationMixer(asset.frame),clip=asset.animations.find(a=>a.name==='Walk');mixer.clipAction(clip).play();mixer.update(.25);assert(Math.abs(asset.frame.getObjectByName('ThemeLegL').rotation.x)>.05,key+' movement binding');mixer.stopAllAction();mixer.uncacheRoot(asset.frame);
    asset.frame.traverse(n=>{if(n.isMesh)n.geometry.dispose()});asset.frame.traverse(n=>{if(n.isMesh)n.material.dispose()});
   }
@@ -28,23 +28,24 @@ export async function themeEvidence(browser,port,out,engine){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:true,reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   try{
    await page.goto('http://127.0.0.1:'+port+'/?themeQA=1');await page.waitForFunction(e=>document.querySelector('#bootScreen')?.dataset.state==='ready'&&window.__battleRenderStats?.engine===e,engine,{timeout:65000});
-   const snap=()=>page.evaluate(()=>({mode:s.mode,role:s.role,hp:s.maxHp,damage:s.damage,rate:s.rate,weapon:s.weapon,team:s.team,coins:s.coins,enemy:s.enemies.map(e=>[e.kind,e.boss,e.lane,e.z,e.hp,e.max,e.shield]),theme:window.__battleRenderStats.theme,hero:window.__battleRenderStats.themeHero,models:window.__battleRenderStats.themeEnemyCount,engine:window.__battleRenderStats.engine}));
-   const stateOnly=({theme,hero,models,engine,...a})=>a;let baseline;
+   const snap=()=>page.evaluate(()=>({mode:s.mode,role:s.role,hp:s.maxHp,damage:s.damage,rate:s.rate,weapon:s.weapon,team:s.team,coins:s.coins,enemy:s.enemies.map(e=>[e.kind,e.boss,e.lane,e.z,e.hp,e.max,e.shield]),theme:window.__battleRenderStats.theme,hero:window.__battleRenderStats.themeHero,models:window.__battleRenderStats.themeEnemyCount,town:window.__battleRenderStats.themeTown,weaponArt:window.__battleRenderStats.themeWeapon,supportArt:window.__battleRenderStats.themeSupportCount,engine:window.__battleRenderStats.engine}));
+   const stateOnly=({theme,hero,models,town,weaponArt,supportArt,engine,...a})=>a;let baseline;
    for(const theme of ['classic','maoshan','classic']){
     await page.evaluate(()=>menu());await page.locator('#lobbyTab-settings').tap();
     const save=await page.evaluate(()=>localStorage.getItem('rampage-v01'));
     await page.locator('#themeSetting').selectOption(theme);
     assert.equal(await page.evaluate(()=>localStorage.getItem('rampage-v01')),save);
     await page.locator('#lobbyTab-battle').tap();await page.locator('#endless').tap();await page.waitForFunction(()=>phase==='play');
-    await page.evaluate(()=>{s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.enemies=[];s.bullets=[];s.gates=[];s.hostile=[];s.t=3;s.x=s.lane=0;const old=Math.random;Math.random=()=>.91;try{for(const [i,k] of [0,2,3,7,9,8].entries())enemy(k===8,k,[-1,0,1,2][i%4],.30+i*.075);for(const e of s.enemies)e.bossArt=null}finally{Math.random=old}phase='pause';draw(0)});
+    await page.evaluate(()=>{s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.enemies=[];s.bullets=[];s.gates=[];s.hostile=[];s.t=3;s.x=s.lane=0;const old=Math.random;Math.random=()=>.91;try{for(const [i,k] of [0,2,3,7,9,8,6,10].entries())enemy(k===8,k,[-1,0,1,2][i%4],.25+i*.062);for(const e of s.enemies)e.bossArt=null}finally{Math.random=old}s.world=0;s.army[1]=1;s.team=2;s.support=[{type:1,count:1,until:999}];phase='pause';draw(0)});
     await page.waitForFunction(()=>window.__battleRenderStats?.themeEnemyCount!==undefined);
-    const v=await snap();assert.equal(v.theme,theme);assert.equal(v.engine,engine);assert.equal(v.hero,theme==='maoshan');if(theme==='maoshan')assert(v.models>=5,'missing representative theme models '+JSON.stringify(v));else assert.equal(v.models,0);
+    const v=await snap();assert.equal(v.theme,theme);assert.equal(v.engine,engine);assert.equal(v.hero,theme==='maoshan');if(theme==='maoshan'){assert(v.models>=7,'missing representative theme models '+JSON.stringify(v));assert.equal(v.town,true);assert.equal(v.weaponArt,0);assert(v.supportArt>=1,'missing theme support '+JSON.stringify(v));}else{assert.equal(v.models,0);assert.equal(v.town,false);assert.equal(v.weaponArt,null);assert.equal(v.supportArt,0);}
     if(!baseline)baseline=stateOnly(v);else assert.deepEqual(stateOnly(v),baseline);
     // Changing the preference is not allowed to reskin the current run.
     await page.evaluate(()=>{const el=document.getElementById('themeSetting');el.value=el.value==='classic'?'maoshan':'classic';el.dispatchEvent(new Event('change'));draw(0)});
     assert.equal((await snap()).theme,theme);
     await captureDesktopWebGL(page,resolve(out,'theme-'+theme+'-'+width+'x'+height+'-'+results.length+'.png'),engine,width);
-    results.push({mode:'THEME II controlled A/B/A fixture, natural entry',width,height,...v});
+    results.push({mode:'THEME III controlled A/B/A fixture, natural entry',width,height,...v});
+    if(theme==='maoshan'){await page.evaluate(()=>{s.weapon=2;draw(0)});assert.equal((await snap()).weaponArt,2);await captureDesktopWebGL(page,resolve(out,'theme-III-bell-'+width+'x'+height+'.png'),engine,width);}
    }
    await page.evaluate(()=>{menu();const el=document.getElementById('themeSetting');el.value='maoshan';el.dispatchEvent(new Event('change'))});
    await page.reload();await page.waitForFunction(()=>document.querySelector('#bootScreen')?.dataset.state==='ready');assert.equal(await page.locator('#themeSetting').inputValue(),'maoshan');

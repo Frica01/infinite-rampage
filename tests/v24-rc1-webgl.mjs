@@ -54,6 +54,7 @@ async function foregroundEvidence(page,tag){
 }
 try{
  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:process.env.ALLOW_SOFTWARE_WEBGL==='1'?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]})
+ results.push(...await themeEvidence(browser,server.address().port,out,'three-webgl2'))
  for(const [width,height] of [[390,844],[1280,720]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:width===390?2:1}),errors=[]
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -294,6 +295,5 @@ try{
  results.push(...await dopamineCostumeEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await costumeFitEvidence(browser,server.address().port,out,'three-webgl2'))
  results.push(...await heroHallEvidence(browser,server.address().port,out,'three-webgl2'))
- results.push(...await themeEvidence(browser,server.address().port,out,'three-webgl2'))
  console.log('PASS: production WebGL, four hero roles, two viewports, stress telemetry; inspect screenshots and P95 before release; software results do not certify hardware')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

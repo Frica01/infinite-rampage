@@ -162,8 +162,9 @@ const battlePalette2d = [
  {sky:'#80cdd5',horizon:'#abe0cb',sun:'#fff4c7',far:'#8fbba8',near:'#4e9d85',ground:'#76aa90',road:'#3f6569',curb:'#b0c6bf',window:'#dcf9a5'},
 ];
 function scenePolygon2d(ctx,points,color){ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y)}ctx.closePath();ctx.fill()}
-function drawBattleBackdrop2d(ctx,w,h,world,index,time){
- const p=battlePalette2d[index]||battlePalette2d[0],twilight=(1-Math.cos(time*Math.PI/32))*.5;
+const maoshanTownPalette=Object.freeze({sky:'#253B4C',horizon:'#617C83',sun:'#E5D7B0',ground:'#536D67',far:'#627E80',near:'#3D5A60',window:'#D6BE82',curb:'#A4AE9D',road:'#52646A'});
+function drawBattleBackdrop2d(ctx,w,h,world,index,time,maoshan=false){
+ const p=maoshan?maoshanTownPalette:battlePalette2d[index]||battlePalette2d[0],twilight=(1-Math.cos(time*Math.PI/32))*.5;
  const sky=ctx.createLinearGradient(0,0,0,h*.55);
  sky.addColorStop(0,p.sky);sky.addColorStop(.79,p.horizon);sky.addColorStop(1,p.horizon);
  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
@@ -187,15 +188,16 @@ function drawBattleBackdrop2d(ctx,w,h,world,index,time){
  }
  ctx.fillStyle=`rgba(29,30,49,${twilight*.13})`;ctx.fillRect(0,0,w,h);
 }
-function drawBattleRoad2d(ctx,P,w,h,index,time){
- const p=battlePalette2d[index]||battlePalette2d[0],travel=roadDistance(time)/48,width=Math.min(w*.89,h*.85);
+function drawBattleRoad2d(ctx,P,w,h,index,time,maoshan=false){
+ const p=maoshan?maoshanTownPalette:battlePalette2d[index]||battlePalette2d[0],travel=roadDistance(time)/48,width=Math.min(w*.89,h*.85);
  // Roadside silhouettes sorted far to near; deterministic repeated layout.
  const shift=(travel%1)*12,first=Math.floor(shift);
  for(let n=11;n>=0;n--){
   const z=1-(11-n+shift-first)/12, i=(11-n-first+24)%12;
   for(const side of [-1,1]){
    const a=P(laneCenter+side*(laneCount/2+.65+(i%3)*.38),z),bw=(36+(i%3)*12)*a.k,bh=(53+(i*29)%105)*a.k;
-   if(index<2){
+   if(maoshan){const x=a.x-bw/2,y=a.y-bh*.48;ctx.fillStyle='#697D75';ctx.fillRect(x,y,bw,bh*.48);scenePolygon2d(ctx,[{x:x-bw*.16,y:y+2*a.k},{x:x+bw*.13,y:y-bh*.19},{x:x+bw*.87,y:y-bh*.19},{x:x+bw*1.16,y:y+2*a.k}],'#2F4D58');ctx.fillStyle='#465754';ctx.fillRect(x+bw*.20,y+bw*.13,bw*.10,bh*.36);ctx.fillRect(x+bw*.70,y+bw*.13,bw*.10,bh*.36);ctx.fillStyle='#D6BE8280';ctx.fillRect(x+bw*.39,y+bw*.18,bw*.22,bh*.13);}
+   else if(index<2){
     const x=a.x-bw/2,y=a.y-bh,depth=side*8*a.k;
     ctx.fillStyle=p.near;ctx.fillRect(x,y,bw,bh);
     scenePolygon2d(ctx,[{x,y},{x:x+depth,y:y-7*a.k},{x:x+bw+depth,y:y-7*a.k},{x:x+bw,y}],p.far);
@@ -319,8 +321,9 @@ function projectileDetail(index,total,quality,enemies=0){
 function projectileVisual(ctx,P,b,t,color,detail=true){if(b.dead)return;const profile=weaponVisualProfile(b.weapon,b.unit,b.visualQuality,b.visualLevel);let a=P(b.lane,b.z,.8),q=P(b.lane,Math.max(.03,b.z-profile.canvasLength),.8),k=Math.max(.2,a.k);ctx.save();let width=Math.max(1.5,profile.width*52*k);if(!detail){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke();ctx.fillStyle=profile.core;ctx.beginPath();ctx.arc(a.x,a.y,Math.max(1,width*.25),0,Math.PI*2);ctx.fill();ctx.restore();return}let gr=ctx.createLinearGradient(q.x,q.y,a.x,a.y===q.y?a.y+.01:a.y);gr.addColorStop(0,color+'00');gr.addColorStop(.65,color);gr.addColorStop(1,profile.core);ctx.lineCap='round';ctx.strokeStyle=gr;ctx.lineWidth=width*2;ctx.globalAlpha=.24;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=width;ctx.stroke();if(profile.quality){ctx.strokeStyle=profile.core;ctx.lineWidth=Math.max(1,width*.38);ctx.stroke()}ctx.fillStyle=profile.core;ctx.beginPath();ctx.arc(a.x,a.y,Math.max(1,width*.26),0,Math.PI*2);ctx.fill();if(b.element==='lightning'||b.weapon===7){ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,k*2);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo((a.x+q.x)/2+Math.sin(t*24+b.lane)*8*k,(a.y+q.y)/2);ctx.lineTo(a.x,a.y);ctx.stroke()}else if(b.element==='ice'||b.element==='fire'||b.weapon===6){for(let j=1;j<=3;j++){let f=j/4;ctx.fillStyle=color;ctx.globalAlpha=1-f;ctx.beginPath();ctx.arc(a.x+(q.x-a.x)*f+Math.sin(t*15+j)*width*.4,a.y+(q.y-a.y)*f,Math.max(1,width*(1-f)*.45),0,Math.PI*2);ctx.fill()}}if(b.weapon===1){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=Math.max(1,2*k);ctx.beginPath();ctx.moveTo(a.x-5*k,a.y+7*k);ctx.lineTo(a.x,a.y);ctx.lineTo(a.x+5*k,a.y+7*k);ctx.stroke()}if(b.weapon===2||b.weapon===6){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(a.x,a.y,Math.max(2,7*k),Math.max(2,4*k),t*4,0,Math.PI*2);ctx.stroke()}if(b.weapon===8||b.unit===5){ctx.strokeStyle='#d9fff6';ctx.globalAlpha=.8;ctx.lineWidth=Math.max(1,3*k);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke()}ctx.restore()}
 
 // Canvas held-weapon kit: nine silhouettes with fixed grip, muzzle and bounded ornaments.
-function drawMountedWeapon2d(ctx,index,q,level,k,flash,staff,color){
+function drawMountedWeapon2d(ctx,index,q,level,k,flash,staff,color,themeState=null){
  const tier=weaponPresentationTier(q,level),quality=tier.quality,rank=tier.rank,c=quality?weaponTierColors[quality]:color;
+ if(globalThis.rampageTheme?.paintWeapon(ctx,themeState,index,k,quality,rank,flash,staff,c)){if(globalThis.__battleRenderStats?.engine==='Canvas')globalThis.__battleRenderStats.themeWeapon=index;return;}
  ctx.save();ctx.scale(k,k);
  const rect=(x,y,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(x,y,w,h)};
  const line=(x,y,x2,y2,stroke,width)=>{ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke()};

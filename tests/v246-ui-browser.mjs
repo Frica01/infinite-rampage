@@ -186,6 +186,7 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--disable-webgl']})
  results.push(...await verifyBoot(browser,server.address().port,out,()=>bootAssetRequests))
  results.push(...await verifyFixedSkillDock(browser,server.address().port,out))
+ results.push(...await themeEvidence(browser,server.address().port,out,'Canvas'))
  for(const [width,height] of [[320,568],[390,844],[1280,720]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:width===390?2:1,reducedMotion:'reduce'}),errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -469,7 +470,6 @@ try{
  results.push(...await dopamineCostumeEvidence(browser,server.address().port,out,'Canvas'))
  results.push(...await costumeFitEvidence(browser,server.address().port,out,'Canvas'))
  results.push(...await heroHallEvidence(browser,server.address().port,out,'Canvas'))
- results.push(...await themeEvidence(browser,server.address().port,out,'Canvas'))
  console.log('PASS: RELEASE CHECK native Chromium WebAudio, volume synchronization/persistence and stage 8 defeat-upgrade-retry on both orientations');
  console.log('PASS: production browser, 3 full viewport checks plus landscape result/retry, six UI screens, real portraits, no page errors or horizontal overflow')
 }finally{await writeFile(resolve(out,'report.json'),JSON.stringify(results,null,2));await browser?.close();server.close()}

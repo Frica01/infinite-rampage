@@ -5,7 +5,7 @@ import {heroArt,enemyArt} from './theme-lab/spec.mjs'
 import {themeModelKeys} from './theme-runtime.mjs'
 export function createThemeAsset(key){
  if(!themeModelKeys.includes(key))return null;
- const hero=key.startsWith('MaoshanHero'),id=Number(key.match(/\d+$/)[0]),a=hero?heroArt(id):enemyArt(id),heavy=!hero&&[2,8,9].includes(id),flying=!hero&&id===3;
+ const support=key.startsWith('MaoshanSupport'),hero=key.startsWith('MaoshanHero')||support,id=Number(key.match(/\d+$/)[0]),a=support?{cloth:'#6B9F96',trim:'#324D57',accent:'#E4CCA0'}:hero?heroArt(id):enemyArt(id),heavy=!hero&&[2,8,9].includes(id),flying=!hero&&id===3;
  const ink='#20343F',paper='#FFE5A1',gold='#F5C04C',skin=hero?'#BE9577':a.skin,cloth=a.cloth,frame=new T.Group(),color=new T.Color(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,metalness:.04});
  const q=new T.Quaternion(),m=new T.Matrix4(),pos=new T.Vector3(),scale=new T.Vector3();
  const parts=[];const put=(geometry,c,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{
@@ -24,8 +24,9 @@ export function createThemeAsset(key){
  ball(skin,0,1.46,.01,.29,.29,.25);taper(ink,0,1.70,0,.23,.37,.17,.80);box(hero?gold:'#637692',0,1.63,.01,.63,.045,.49);
  if(hero){
   box(a.trim,0,1.05,-.27,.40,.34,.07);
-  if(id===0){put(new T.CylinderGeometry(.155,.155,.032,12),ink,0,1.08,-.32,1,1,1,Math.PI/2);gem(paper,0,1.08,-.36,.11,.13,.035);ball(gold,0,1.13,-.39,.035,.035,.018)}
-  if(id===1){box(gold,0,1.05,-.32,.09,.51,.05,0,.60);box(paper,0,1.05,-.33,.09,.51,.05,0,-.60)}
+  if(support){taper('#E4CCA0',0,1.75,0,.055,.39,.28,.86);box(paper,0,1.06,-.33,.16,.36,.05);}
+  else if(id===0){put(new T.CylinderGeometry(.155,.155,.032,12),ink,0,1.08,-.32,1,1,1,Math.PI/2);gem(paper,0,1.08,-.36,.11,.13,.035);ball(gold,0,1.13,-.39,.035,.035,.018)}
+  if(!support&&id===1){box(gold,0,1.05,-.32,.09,.51,.05,0,.60);box(paper,0,1.05,-.33,.09,.51,.05,0,-.60)}
   if(id===2){box('#9D7141',.03,1.03,-.34,.085,.92,.07,0,-.56);box(paper,.17,1.29,-.35,.20,.06,.08,0,-.56)}
   if(id===3){for(const s of [-1,1])gem(a.trim,s*.42,1.23,0,.22,.19,.29);gem(a.accent,0,1.06,-.34,.13,.21,.04)}
  }else{
@@ -34,6 +35,7 @@ export function createThemeAsset(key){
   if(heavy)for(const s of [-1,1])gem('#8E8A9F',s*.48,1.17,0,.23,.23,.33);
   if(id===8){for(const s of [-1,0,1])gem('#7768AA',s*.19,1.88,0,.10,s===0?.22:.15,.11);box(gold,0,1.10,.26,.21,.26,.06)}
   if(flying)for(const s of [-1,1])gem(cloth,s*.58,.99,-.08,.42,.40,.16);
+  if(id===6||id===10){box('#8E6B4A',.57,.87,.10,.09,1.30,.09);if(id===6){gem('#A88DDA',.57,1.63,.10,.19,.25,.18);box(paper,.57,1.63,.29,.11,.17,.03)}else{put(new T.TorusGeometry(.17,.043,6,12),'#79C6A4',.57,1.66,.10);gem(paper,.57,1.66,.10,.06,.06,.06)}}
   if(id===7){gem('#F25A49',0,.94,.27,.15,.27,.08);box(ink,0,.95,.35,.035,.25,.018,0,.42)}
   if(id===9){put(new T.CylinderGeometry(.34,.34,.10,6),'#456B86',.48,.91,.38,1,1,1,Math.PI/2);gem('#8DDBFF',.48,.91,.45,.17,.22,.04)}
  }

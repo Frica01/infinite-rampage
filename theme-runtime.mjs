@@ -1,10 +1,14 @@
 // Presentation-only theme; no mutation of simulation, save data or combat RNG.
 import {canonicalTheme,heroArt,enemyArt} from './theme-lab/spec.mjs'
 export const THEME_STORAGE='rampage-theme-v1'
-const kinds=new Set([0,2,3,7,9])
+const kinds=new Set([0,2,3,6,7,9,10])
 export const themeHeroKeys=Object.freeze([0,1,2,3].map(i=>'MaoshanHero'+i))
 export const themeEnemyKeys=Object.freeze([...kinds,8].map(i=>'MaoshanEnemy'+i))
-export const themeModelKeys=Object.freeze([...themeHeroKeys,...themeEnemyKeys])
+export const themeSupportKeys=Object.freeze(['MaoshanSupport1'])
+export const themeModelKeys=Object.freeze([...themeHeroKeys,...themeEnemyKeys,...themeSupportKeys])
+export const supportThemeKey=(state,type)=>runTheme(state)==='maoshan'&&type===1?themeSupportKeys[0]:null
+export const themeTown=state=>runTheme(state)==='maoshan'&&state.world===0
+export const themeWeaponId=(state,index)=>runTheme(state)==='maoshan'&&[0,2].includes(index)?index:null
 export function createThemePreference(storage){
  let chosen='classic';try{chosen=canonicalTheme(storage?.getItem(THEME_STORAGE))}catch{}
  const runs=new WeakMap()
@@ -60,8 +64,22 @@ export function paintThemeEnemy(c,state,e,feedback,warning,t){
  const cap=id===8?[[-.74,-2.28],[-.63,-2.96],[-.27,-2.63],[0,-3.09],[.27,-2.63],[.63,-2.96],[.74,-2.28]]:[[-.73,-2.28],[-.48,-2.68],[.48,-2.68],[.73,-2.28]];
  path(c,cap,'#364A63',ink);
  box(c,-.32,-2.13,.18,.10,ink);box(c,.14,-2.13,.18,.10,ink);box(c,-.12,-2.38,.24,.56,paper);box(c,-.04,-2.29,.08,.24,'#A74936');
+ if(id===6||id===10){const glow=id===6?'#A88DDA':'#79C6A4';box(c,.82,-2.20,.12,1.87,'#8E6B4A');ellipse(c,.88,-2.42,.32,.32,id===6?glow:ink,glow);if(id===10)ellipse(c,.88,-2.42,.19,.19,ink);else path(c,[[.88,-2.66],[1.07,-2.42],[.88,-2.18],[.69,-2.42]],paper);}
  if(id===7)path(c,[[0,-1.63],[-.22,-1.18],[.08,-1.24],[-.08,-.78],[.32,-1.28],[.10,-1.28],[.21,-1.64]],'#F25A49',ink);
  if(id===9)path(c,[[.31,-1.75],[.83,-1.88],[1.18,-1.48],[1.03,-.68],[.60,-.45],[.24,-.94]],'#456B86','#8DDBFF',.10);
  if(e.elite&&!e.boss)path(c,[[0,-2.95],[-.15,-2.70],[.15,-2.70]],gold,ink,.04);
  return true
+}
+
+export function paintThemeWeapon(c,state,index,k,quality,rank,flash,staff,qualityColor){
+ if(themeWeaponId(state,index)===null||!heroThemeKey(state))return false;
+ c.save();try{c.scale(k,k);const q=Number.isFinite(quality)?quality:0,edge=q?qualityColor:gold;
+ if(index===0){path(c,[[-4,0],[4,0],[4,16],[0,20],[-4,16]],paper,ink,1);box(c,-1,3,2,11,'#A74936');box(c,-3,5,6,1.8,'#A74936');box(c,-3,11,6,1.8,'#A74936');box(c,-5,0,10,2,edge)}
+ else{box(c,-2,-16,4,16,'#986D43');path(c,[[-5,-20],[5,-20],[6,-14],[8,-11],[-8,-11],[-6,-14]],gold,ink,1);ellipse(c,0,-11,7,2,edge,ink);ellipse(c,0,-8,2,2,paper,ink)}
+ for(let i=0;i<Math.min(5,rank||0);i++)box(c,-3,staff?-8+i*1.6:5+i*2.0,6,1,edge);
+ if(flash>0){c.globalAlpha=Math.min(.9,flash);path(c,[[0,staff?-29:-9],[4,staff?-22:-2],[0,staff?-15:5],[-4,staff?-22:-2]],paper,edge,1)}
+ return true;}finally{c.restore()}
+}
+export function paintThemeSupport(c,state,x,y,r){
+ if(!supportThemeKey(state,1))return false;c.save();try{c.translate(x,y);c.scale(r,r);path(c,[[-.75,-1.70],[.75,-1.70],[1,-.35],[0,-.25],[-1,-.35]],'#6B9F96');ellipse(c,0,-2.05,.55,.48,'#C8AD91',ink);path(c,[[-.85,-2.12],[0,-2.81],[.85,-2.12]],'#E4CCA0',ink);box(c,-.19,-1.39,.38,.70,paper);return true}finally{c.restore()}
 }

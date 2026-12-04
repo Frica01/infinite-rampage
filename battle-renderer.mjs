@@ -1,5 +1,6 @@
 import { heroWeaponYaw } from './weapon-evolution.mjs'
-import { runTheme, heroThemeKey, enemyThemeKey } from './theme-runtime.mjs'
+import { runTheme, heroThemeKey, enemyThemeKey, supportThemeKey, themeTown } from './theme-runtime.mjs'
+import {applyThemeWeapon} from './theme-weapon.mjs'
 import { updateHeroIdentity } from './hero-identity.mjs'
 import { updateFunCostume,fitCostumeClearance } from './fun-costumes.mjs'
 import * as T from 'three'
@@ -312,8 +313,8 @@ export function createBattleRenderer(canvas, adapters) {
       const tank = type === 4, vehicle = tank || type === 5
       const evolved = item.phase==='leaving' ? Boolean(actors.get(item.id)?.squadEvolved) : vehicle && state.army[type] >= 3
       const classicKey = tank && evolved ? 'Vehicle_Truck_Armored' : unitModels[type] ?? heroModels[state.role]
-      const baseKey=availableThemeKey(isHero&&!vehicle?heroThemeKey(state):null,classicKey)
-      const themedHero=baseKey.startsWith('MaoshanHero')
+      const baseKey=availableThemeKey(!vehicle?(isHero?heroThemeKey(state):supportThemeKey(state,type)):null,classicKey)
+      const themedHero=baseKey.startsWith('MaoshanHero'),themedSupport=baseKey.startsWith('MaoshanSupport')
       const actor = obtain(item.id, baseKey)
       if (!actor) continue
       actor.squadEvolved=evolved
@@ -363,7 +364,7 @@ export function createBattleRenderer(canvas, adapters) {
       actor.pose.position.y=T.MathUtils.damp(actor.pose.position.y,pose.bob*Math.abs(Math.sin(actor.squadPhase*Math.PI*2))+(pose.idleLift??0)+travelLift,16,timing.dt)
       actor.pose.scale.y=T.MathUtils.damp(actor.pose.scale.y,pose.idleScale??1,12,timing.dt)
       actor.root.scale.setScalar((isHero ? 1.68 : tank ? (evolved ? 1.60 : 1.25) : type === 5 ? (evolved ? 2.65 : 1.98) : 1.46) * (vehicle && isHero ? 1.12 : 1))
-      actor.color(themedHero?'#ffffff':(isHero&&state.heroEpic?['#25f1bd','#ffad40','#b67aff','#30caff'][state.role]:isHero&&(skinTints[state.skin]??heroIdentityTints[state.role])) || (evolved ? '#ffdc93' : squadTints[type]), isHero ? state.heroEpic?.23:.07 : 0)
+      actor.color(themedHero||themedSupport?'#ffffff':(isHero&&state.heroEpic?['#25f1bd','#ffad40','#b67aff','#30caff'][state.role]:isHero&&(skinTints[state.skin]??heroIdentityTints[state.role])) || (evolved ? '#ffdc93' : squadTints[type]), isHero ? state.heroEpic?.23:.07 : 0)
       // 每个兵种独立使用实际装备；不能被其他单位的旧弹道改变。
       if (!vehicle && (!actor.start || actor.weaponIndex == null) && actor.weaponIndex !== equipped) setWeapon(actor, equipped, 0, true)
       if (actor.start || timing.dt > 0) {
@@ -371,7 +372,7 @@ export function createBattleRenderer(canvas, adapters) {
           : pose.staff&&gait.marching?'armedWalk':gait.motion
         actor.animate(motion, timing.dt, traveling ? 1.2 : vehicle ? .96 : actor.squadRate*pose.rate, actor.start ? (i * .271) % 1 : 0)
       }
-      if (!vehicle) {setWeapon(actor, equipped, recoil, pose.left, pose);applyWeaponQuality(actor,isHero?state.quality:0,isHero&&state.heroEpic?state.role:-1,isHero?state.weaponLevel:0)}
+      if (!vehicle) {setWeapon(actor, equipped, recoil, pose.left, pose);applyWeaponQuality(actor,isHero?state.quality:0,isHero&&state.heroEpic?state.role:-1,isHero?state.weaponLevel:0);actor.themeWeapon=applyThemeWeapon(actor,state)}
       if(isHero&&!vehicle&&state.funCostume)actor.costumeFit=fitCostumeClearance(actor);
       else if(isHero)actor.costumeFit=null;
       actor.start = false
@@ -474,7 +475,7 @@ export function createBattleRenderer(canvas, adapters) {
     }
     const roadTime = state ? time - state.lockedTime : time
     const bossActive=Boolean(state?.enemies.some(e=>e.fixed&&!e.dead))
-    const atmosphere = world.update(state?.world ?? adapters.selectedWorld(), roadTime, quality, {time,active:state?.weatherActive,locked:!state||bossActive,boss:bossActive})
+    const atmosphere = world.update(state?.world ?? adapters.selectedWorld(), roadTime, quality, {time,active:state?.weatherActive,locked:!state||bossActive,boss:bossActive,maoshan:themeTown(state)})
     themeState=state;themeEnemyCount=0;
     buildBins(state)
     squadContacts.length=0
@@ -506,7 +507,7 @@ export function createBattleRenderer(canvas, adapters) {
     }finally{if(active)gpuTimer.end()}
     renderCost += (performance.now() - started - renderCost) * .05
     const equippedHero=state&&!state.heroRide?actors.get(slots[0]):null;
-    report = { theme:runTheme(state),themeHero:Boolean(equippedHero?.key.startsWith('MaoshanHero')),themeHeroKey:equippedHero?.key??null,themeEnemyCount,funCostume:equippedHero?.funCostumeId??0,funParts:equippedHero?.funParts??0,costumeFit:equippedHero?.costumeFit??null,heroIdentity:equippedHero?.heroIdentity?{role:state.role,parts:equippedHero.identityParts,tier:state.outfitTier??0}:null, heroEquipment:equippedHero?.weapon?{index:equippedHero.weaponIndex,quality:equippedHero.weaponQuality,rank:equippedHero.weaponRank,extent:equippedHero.weaponExtent,yaw:equippedHero.squadYaw,parts:equippedHero.weapon.getObjectByName('weapon-ornament')?.children.length??0}:null, engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,streetInstances:atmosphere.streetInstances,streetBatches:atmosphere.streetBatches,bossAtmosphere:atmosphere.bossMix,
+    report = { theme:runTheme(state),themeTown:themeTown(state),themeWeapon:equippedHero?.themeWeapon?equippedHero.weaponIndex:null,themeSupportCount:squadContacts.filter(a=>a.key.startsWith('MaoshanSupport')).length,themeHero:Boolean(equippedHero?.key.startsWith('MaoshanHero')),themeHeroKey:equippedHero?.key??null,themeEnemyCount,funCostume:equippedHero?.funCostumeId??0,funParts:equippedHero?.funParts??0,costumeFit:equippedHero?.costumeFit??null,heroIdentity:equippedHero?.heroIdentity?{role:state.role,parts:equippedHero.identityParts,tier:state.outfitTier??0}:null, heroEquipment:equippedHero?.weapon?{index:equippedHero.weaponIndex,quality:equippedHero.weaponQuality,rank:equippedHero.weaponRank,extent:equippedHero.weaponExtent,yaw:equippedHero.squadYaw,parts:equippedHero.weapon.getObjectByName('weapon-ornament')?.children.length??0}:null, engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,streetInstances:atmosphere.streetInstances,streetBatches:atmosphere.streetBatches,bossAtmosphere:atmosphere.bossMix,
       frame: generation, calls: gl.info.render.calls, triangles: gl.info.render.triangles,
       playerTrailCount:effects.playerTrailCount,hostileCoreCount:effects.hostileCoreCount,gateCount:effects.gateCount,warningCount:effects.warningCount,gateShardCount:effects.gateShardCount,deathFragmentCount:effects.deathFragmentCount,objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
       frameCpuMs: renderCost, ...gpuTimer.stats(), bufferResizes, selectedQuality, scale, pressure, bufferWidth:canvas.width,bufferHeight:canvas.height, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,

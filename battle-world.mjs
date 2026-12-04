@@ -308,10 +308,23 @@ export function createBattleWorld(scene, assets, roadDistance) {
     [['Rock_Large_1',3.65],['Tree_Lava_1',1.13],['Rock_Large_2',2.65],['TrafficBarrier_1',.9]],
     [['Tree_Floating_1',2.8],['Rock_Large_2',1.13],['GeodesicDome',1.8],['SolarPanel_Structure',1.45]],
   ]
-  let palette = -1, transitionAt=-Infinity, bossMix=0,lastVisualTime=null;
-  const previousFog=new T.Color(),previousSky=new T.Color();
+  let palette = -1, townActive=false,town=null, transitionAt=-Infinity, bossMix=0,lastVisualTime=null;
+  const previousFog=new T.Color(),previousSky=new T.Color(),townFog=new T.Color('#536D75'),townSky=new T.Color('#253B4C');
   const lightState = battleAtmosphere(0, 0)
-  function setWorld(index) {
+  function createTown(){
+    const group=new T.Group(),walls=[],eaves=[],posts=[];scene.add(group);
+    for(const side of [-1,1])for(let i=0;i<24;i++){
+      const z=8-i*repeat/12,x=side*(8.9+(i%3)*2.4),w=3.4+(i%3)*.65,h=2.0+(i%4)*.40,d=3.9;
+      walls.push([x,h/2,z,w,h,d]);eaves.push([x,h+.13,z,w+.70,.26,d+.68]);eaves.push([x,h+.50,z,w+.15,.48,d+.12]);eaves.push([x,h+.84,z,w*.48,.20,d*.80]);
+      for(const s of [-1,1])posts.push([x+s*w*.32,h*.46,z+side*.04,.13,h*.89,d+.04]);
+    }
+    const wall=batch(group,new T.MeshStandardMaterial({color:'#697D75',roughness:.91}),walls);
+    const roof=batch(group,new T.MeshStandardMaterial({color:'#2F4D58',roughness:.91}),eaves);
+    const timber=batch(group,new T.MeshStandardMaterial({color:'#465754',roughness:.90}),posts);
+    for(const m of [wall,roof,timber])m.frustumCulled=false;
+    return {group,count:walls.length+eaves.length+posts.length};
+  }
+  function setWorld(index,maoshan=false) {
     const [, ambient, key, paving, groundColor, facade, glow] = palettes[index]
     fill.color.set(ambient)
     sun.color.set(key)
@@ -321,7 +334,9 @@ export function createBattleWorld(scene, assets, roadDistance) {
     concrete.color.set(groundColor)
     structures.color.set(facade)
     signal.color.set(glow)
-    city.visible = cityLights.visible = index < 2
+    city.visible = cityLights.visible = !maoshan&&index < 2;
+    if(maoshan){roadMaterial.color.set('#68797A');concrete.color.set('#536D67');lines.color.set('#BCB99D');if(!town)town=createTown()}
+    if(town)town.group.visible=maoshan;
     lines.color.set(['#b4b8b2','#aaa6be','#c3ad97','#b0c6bf'][index])
     for (const item of props) item.model?.removeFromParent()
     props.length = 0
@@ -335,18 +350,20 @@ export function createBattleWorld(scene, assets, roadDistance) {
   function update(index, travelTime, quality, weather={}) {
     index=palettes[index]?index:0;
     const visualTime=weather.time??travelTime,delta=lastVisualTime===null?0:Math.max(0,Math.min(.1,visualTime-lastVisualTime));
-    if(index!==palette){if(palette>=0){previousFog.copy(lightState.fog);previousSky.copy(lightState.sky);transitionAt=visualTime;}palette=index;setWorld(index)}
+    const maoshan=Boolean(weather.maoshan&&index===0);
+    if(index!==palette||maoshan!==townActive){if(palette>=0){previousFog.copy(lightState.fog);previousSky.copy(lightState.sky);transitionAt=visualTime;}palette=index;townActive=maoshan;setWorld(index,maoshan)}
     else if(lastVisualTime!==null&&visualTime<lastVisualTime){transitionAt=-Infinity;bossMix=0;}
     lastVisualTime=visualTime;
     bossMix+=(Number(Boolean(weather.boss))-bossMix)*(1-Math.exp(-delta*5));
     const distance = roadDistance(travelTime)
     const lighting = battleAtmosphere(index, travelTime, lightState)
+    if(maoshan){lighting.fog.lerp(townFog,.66);lighting.sky.lerp(townSky,.72);town.group.position.z=distance%repeat;}
     const mix=Math.max(0,Math.min(1,(visualTime-transitionAt)/.75));
     if(mix<1){lighting.fog.lerp(previousFog,1-mix);lighting.sky.lerp(previousSky,1-mix)}
     const uniforms = sky.material.uniforms
     uniforms.horizon.value.copy(lighting.fog)
     uniforms.zenith.value.copy(lighting.sky)
-    uniforms.profile.value = lighting.profile
+    uniforms.profile.value = maoshan?2:lighting.profile
     uniforms.twilight.value = lighting.twilight
     uniforms.time.value = travelTime
     scene.background.copy(lighting.fog)
@@ -363,11 +380,12 @@ export function createBattleWorld(scene, assets, roadDistance) {
     posts.position.z = distance % postSpacing
     outskirts.position.z = distance % repeat
     let accentCount=0;
-    for(let i=0;i<accentSets.length;i++){const a=accentSets[i];a.group.visible=i===index;if(i!==index)continue;a.group.position.z=distance%repeat;
+    for(let i=0;i<accentSets.length;i++){const a=accentSets[i];a.group.visible=!maoshan&&i===index;if(i!==index||maoshan)continue;a.group.position.z=distance%repeat;
       a.base.count=quality==='low'?a.baseCount/2:a.baseCount;a.glow.count=quality==='low'?a.glowCount/2:a.glowCount;
       a.glow.material.color.set('#ffffff').multiplyScalar(worldAccentLight(index,visualTime,bossMix));accentCount=a.base.count+a.glow.count;}
     lighting.accentCount=accentCount;lighting.bossMix=bossMix;
-    for(let i=0;i<streets.length;i++){const a=streets[i];a.group.visible=i===index;if(i!==index)continue;a.group.position.z=streetShift(distance);a.boxes.count=quality==='low'?a.lowBox:a.boxCount;a.rounds.count=quality==='low'?a.lowRound:a.roundCount;lighting.streetInstances=a.boxes.count+a.rounds.count;lighting.streetBatches=2;}
+    for(let i=0;i<streets.length;i++){const a=streets[i];a.group.visible=!maoshan&&i===index;if(i!==index||maoshan)continue;a.group.position.z=streetShift(distance);a.boxes.count=quality==='low'?a.lowBox:a.boxCount;a.rounds.count=quality==='low'?a.lowRound:a.roundCount;lighting.streetInstances=a.boxes.count+a.rounds.count;lighting.streetBatches=2;}
+    if(maoshan){lighting.streetInstances=town.count;lighting.streetBatches=3;lighting.visibleProps=0;return lighting;}
     let visibleProps=0;
     for (const item of props) {
       // Decorative roadside assets only: keep a balanced subset on low quality.

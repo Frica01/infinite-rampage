@@ -427,7 +427,8 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 
 /* UX HOTFIX PATCH: readout FIRST, skills BELOW in narrow portrait.
    Player-requested follow-up: reduce the reserved readout height by one
-   52px button, retaining normal flow. Dense/expanded readouts may grow
+   52px button where space permits, with 140px for the verified small-screen
+   warning stack. Dense/expanded readouts may grow
    naturally instead of clipping warnings or covering keys. */
 #battleReadout{display:contents}
 #hud #skillDock{display:grid;grid-template-columns:max-content;grid-template-rows:repeat(2,52px);justify-items:end;align-items:start}
@@ -443,7 +444,7 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 }
 @media(max-height:460px) and (orientation:landscape){#hud #skillDock{grid-template-rows:repeat(2,48px)}}
 @media(max-width:639px) and (min-height:461px), (max-width:639px) and (orientation:portrait){
- #battleReadout{display:flex;flex-direction:column;align-items:stretch;min-height:max(108px,calc(max(140px,26dvh) + 46px - max(12px,env(safe-area-inset-top)) - 52px))}
+ #battleReadout{display:flex;flex-direction:column;align-items:stretch;min-height:max(140px,calc(max(140px,26dvh) + 46px - max(12px,env(safe-area-inset-top)) - 52px))}
  #hud #skillDock{order:0;align-self:flex-end}
  #hud .battleToast{position:relative;top:auto;bottom:auto;left:auto;transform:none;margin:5px auto 0}
  #hud #hudDetails{max-height:min(42dvh,max(84px,calc(26dvh - 64px)))}
