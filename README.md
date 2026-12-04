@@ -471,13 +471,14 @@
 - Windows 安装 Node.js 22.12 或更高的受支持版本。双击 `start.bat` 安装锁定依赖、构建并打开本地游戏。单独构建执行 `build.bat`。
 - 命令行运行 `npm ci`、`npm run build` 和 `npm run start`。开发时运行 `npm run dev`。本地端口为 8088，正式静态产物在 `dist`。桌面浏览器可用 WebGL 2 时自动启用 Three.js，否则使用 Canvas 回退。
 - 操作使用 A/D、左右方向键、屏幕按钮或左右滑动。按 F 切换阵型，按 Esc 暂停。旧进度由原有 localStorage 键读取，继续沿用先前网址和端口可访问原存档。
-- Docker 最简单部署：Windows 双击 `deploy.bat`（或命令行 `cmd /c deploy.bat`），Linux/macOS 执行 `sh deploy.sh`。脚本每次先删除旧容器 `infinite-rampage` 和旧镜像 `infinite-rampage:local`，再重新构建镜像并以固定名称启动，端口固定 `8088`，访问 http://localhost:8088。部署前先停掉占用 8088 的本地开发服务器。
-- Compose 方式：`docker compose down --rmi local` 会删除容器、网络和镜像，然后 `docker compose up -d --build` 重新构建并启动。`compose.yaml` 中容器名固定 `infinite-rampage`、镜像固定 `infinite-rampage:local`、端口 `8088:80`。
+- Docker：Windows 双击 `deploy.bat`（未改）；Linux/macOS 执行 `sh deploy.sh`（Docker Compose V2）。使用现有 `compose.yaml`，固定项目/容器 `infinite-rampage`、唯一镜像 Tag `infinite-rampage:local`、端口 `8088:80`。按用户确认的三步：`docker compose -f compose.yaml down --rmi all`、`build`、`up -d`。停止旧容器及清理本项目服务镜像后才构建；接受停服及构建失败后保持停服，不自动回滚。不加 `-v`、不全局 prune，不清理其他项目专用镜像或历史悬空镜像/构建缓存；此镜像必须本项目专用，若被其他项目共享须先核查，不保证删除共享镜像。`up -d` 仅表示启动命令完成，另行检查健康。
+- 首次迁移提示：历史 `deploy.sh` 通过 `docker run/create` 创建的同名容器不一定归 Compose 管理。先执行 `docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' infinite-rampage` 确认项目标签；若非本 Compose 项目，先核实该容器确属本游戏并检查挂载、网络、备份，再由用户手工停止及删除旧容器（不加 `-v`），然后执行新脚本。不要自动删除未知同名容器。已由本项目 Compose 管理则直接执行。不要并发部署。
 
 ## 腾讯云部署
 
-- 公网入口为 [无限暴走](http://www.xueshanshenjiu.com/infinite-rampage/)。Nginx 通过独立的 `/infinite-rampage/` 路由提供静态文件，`/road-fury-xi/` 继续服务《摩托车大战》。
-- 线上目录为 `/opt/services/infinite-rampage`。版本产物保存在 `releases` 下，Nginx 读取 `current` 指向的版本。构建沿用相对资源路径，访问无尾斜杠的入口会重定向到带尾斜杠的网址。更新时将新构建发布到独立版本目录，检查页面与资源后再切换 `current`。
+- 当前正式入口：[无限暴走 HTTPS](https://rampage.frica01.cn/)（用户已部署并报告 HTTPS 可用；本轮未连接服务器核实运行 SHA、证书、代理或目录）。原 HTTP 子路径、`/opt/services/infinite-rampage` releases/current 为历史部署记录，不能当作当前服务器实际配置。保留相对资源路径及端口 8088；代理和 TLS 由现有服务器管理，本轮不改代理。
+- 正式发布仍需固定干净 SHA 独立 FULL、原设备/权利/备份与用户批准；先保留上一可重建提交及必要备份。授权部署后手动执行 `curl -fsS http://127.0.0.1:8088/healthz` 和 `curl -fsS https://rampage.frica01.cn/healthz`，并打开首页；未通过时修正后重跑或切回先前已批准提交重建。现脚本不自动回滚或验证公网 TLS，原代理不变。
+- 域名/协议切换改变浏览器 origin，原 HTTP 域名 localStorage 不会自动迁移；需要时在旧站点导出游戏存档 JSON，在新域名导入。脚本不读写浏览器存档。
 
 ## 渲染与验证
 
