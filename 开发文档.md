@@ -1,3 +1,10 @@
+## BOOT REVOLUTION · 蓄势待发（2026-12-04，独立候选待验收）
+
+- 用户已验收上一轮闪身步音效，仅授权解冻启动体验。基线 main c004e159857037fc0f3ce22814e6a8363a6ae7f3，前序运行时 main 31af5dbab88a43afa485f82268dc5958e0ee1606 / SMART 47259530363 completed success。实际读取已安装通用 Game Dev Studio 4.3.0（release pluginrel_6b123716aad48191a751e836fecbb9c6，skills://plugins/game-dev-studio/game-development-workflow/skill.md）、索引、权限预检及 craft-ui / craft-performance / craft-assets、项目 Skill、AGENTS、README、开发文档、实际代码与 CI policy/workflow。保留横竖屏、原四轨、存档、音效及 V2.8.3。
+- 实现：index.html 内联极轻量全屏启动界面、安全区、原生 progress、阶段状态与失败重试，初始大厅 inert 且不可见；boot.mjs 动态导入 main.mjs，原 CSS 在 main 依序导入，不阻塞初始独立加载画面；四个经典脚本仍按原顺序执行，检查真实脚本加载/执行异常、大厅初始化，阶段 0/15/30/45/55/70/80/95/100 来自实际完成节点而非字节百分比或计时动画。当前立绘最多等待3秒，原非关键素材加载策略不扩大。复用 game.js 原 syncLaunchReadiness() 及三维关键模型就绪/失败/20秒 Canvas 兼容路径，只有原出战门禁可用才揭示大厅；热缓存无固定展示时长。65秒总启动看门狗、模块/经典脚本失败提供刷新重试，失败后迟到完成不揭示大厅。未改变音频手势解锁、原音源、游戏逻辑、渲染模型、存档、依赖、Nginx缓存或版本。
+- 新增原有 UI/WEBGL 入口内真实浏览器用例：同一上下文冷/热缓存真实 HTTP 请求数、首战 Canvas、横竖屏暂停关键脚本、延迟 CSS 时独立加载画面、入口及关键脚本失败、恢复后战役首战、原 WebGL 首次就绪与按钮可用；输出 boot-*.png、report.json，保留原测试。实际已做 V8 解析代理（移除 ESM import 声明、stub import.meta.glob；非 Vite 构建）、真实内联 guard 的隔离模拟：进度不倒退/99上限/就绪解锁、超时后迟到忽略/重试、模块错误均通过。原 audio.js、game.js、visuals.js、boss-skills.js、package.json、battle-models.mjs blob SHA 对比一致。当前容器 DNS 无法克隆，未本地执行真实生产构建、浏览器或实机；真实远端 CI/截图/加载耗时尚待验收，不宣称通过。
+- CI：真实 policy 明确 main.mjs 属于 full，新增 boot.mjs 未分类也保守 FULL；不改分类、workflow、依赖或发布门禁。由正常 PR 自动触发 FAST + FULL fallback（原逻辑/UI/平衡/WebGL/Docker），新增启动用例挂接原测试，无额外 CI 架构。仓库读取/目标分支写入实际可用，精确 Actions 结果待查；不申请额外权限。验收通过后合并 main，记录真实截图和冷/热数据、恢复冻结。无新增玩法、无自动部署；正式发布仍为固定干净 SHA 独立 FULL 及原设备/素材权利/回滚批准，不以 SMART fallback 替代。
+
 ## 疾风掠影 FINAL · 瞬息千里（2026-12-04，正式冻结）
 
 - 用户已验收前轮如来神掌武侠音效，本轮仅解冻闪身步音效。沿用已读取 Game Dev Studio V4.0 主Skill及 craft-audio/craft-feel/craft-playtest。用户上传闪身步MP3裁剪弱声、保音高加速1.55倍、频段处理并混入原风切，0.66秒24kHz单声道PCM16，原动画/冷却/操作不变；不宣称无损声源分离或已核验真人/商业授权。如来神掌原2.18秒配音逐字节保持不变；无新增请求、声部、依赖或游戏版本变化。
