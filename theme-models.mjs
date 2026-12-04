@@ -21,7 +21,7 @@ export function createThemeAsset(key){
  const body=new T.Group();body.name='ThemeBody';frame.add(body);
  const shoulder=heavy?.44:.32;
  taper(cloth,0,.88,0,shoulder,.42,.83,.68);taper(hero?a.trim:'#39485A',0,.67,0,.43,.45,.09,.70);
- ball(skin,0,1.46,.01,.29,.29,.25);taper(ink,0,1.70,0,.23,.37,.17,.80);box(hero?gold:'#637692',0,1.63,.01,.63,.045,.49);
+ ball(skin,0,1.46,.01,.29,.29,.25);taper(ink,0,1.70,0,.23,.37,.17,.80);box(hero?gold:a.skin,0,1.63,.01,hero?.63:.65,hero?.045:.085,hero?.49:.51);
  if(hero){
   box(a.trim,0,1.05,-.27,.40,.34,.07);
   if(support){taper('#E4CCA0',0,1.75,0,.055,.39,.28,.86);box(paper,0,1.06,-.33,.16,.36,.05);}
@@ -32,9 +32,11 @@ export function createThemeAsset(key){
  }else{
   for(const s of [-1,1])box(ink,s*.10,1.49,.248,.09,.045,.028);
   box(paper,0,1.51,.28,.11,.27,.035);box('#A94E3B',0,1.52,.302,.035,.12,.016);
-  if(heavy)for(const s of [-1,1])gem('#8E8A9F',s*.48,1.17,0,.23,.23,.33);
+  if(heavy)for(const s of [-1,1])gem(id===2?'#D7D0C5':'#B3A5CA',s*.50,1.17,0,.26,.24,.34);
+  if(id===2)box('#E0D8C7',0,1.10,.26,.43,.23,.08);
+  if(id===6||id===10)gem(id===6?'#E4CEFA':'#DBF3C9',0,1.09,.28,.19,.26,.07);
   if(id===8){for(const s of [-1,0,1])gem('#7768AA',s*.19,1.88,0,.10,s===0?.22:.15,.11);box(gold,0,1.10,.26,.21,.26,.06)}
-  if(flying)for(const s of [-1,1])gem(cloth,s*.58,.99,-.08,.42,.40,.16);
+  if(flying)for(const s of [-1,1]){gem(cloth,s*.64,.99,-.08,.48,.40,.16);gem('#D4C9F2',s*.76,1.08,-.06,.27,.21,.17);}
   if(id===6||id===10){box('#8E6B4A',.57,.87,.10,.09,1.30,.09);if(id===6){gem('#A88DDA',.57,1.63,.10,.19,.25,.18);box(paper,.57,1.63,.29,.11,.17,.03)}else{put(new T.TorusGeometry(.17,.043,6,12),'#79C6A4',.57,1.66,.10);gem(paper,.57,1.66,.10,.06,.06,.06)}}
   if(id===7){gem('#F25A49',0,.94,.27,.15,.27,.08);box(ink,0,.95,.35,.035,.25,.018,0,.42)}
   if(id===9){put(new T.CylinderGeometry(.34,.34,.10,6),'#456B86',.48,.91,.38,1,1,1,Math.PI/2);gem('#8DDBFF',.48,.91,.45,.17,.22,.04)}

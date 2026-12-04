@@ -63,6 +63,11 @@ export function paintThemeEnemy(c,state,e,feedback,warning,t){
  ellipse(c,0,-2.04,.52,.49,a.skin,ink);
  const cap=id===8?[[-.74,-2.28],[-.63,-2.96],[-.27,-2.63],[0,-3.09],[.27,-2.63],[.63,-2.96],[.74,-2.28]]:[[-.73,-2.28],[-.48,-2.68],[.48,-2.68],[.73,-2.28]];
  path(c,cap,'#364A63',ink);
+ // Broad, light value bands survive downsampling better than tiny forehead details.
+ path(c,[[-.62,-2.35],[-.48,-2.48],[.48,-2.48],[.62,-2.35]],id===8?gold:a.skin,null);
+ if(id===2)path(c,[[-.63,-1.63],[.63,-1.63],[.48,-1.29],[-.48,-1.29]],'#E0D8C7',ink,.06);
+ if(id===3)for(const side of [-1,1])path(c,[[side*.62,-1.58],[side*1.23,-1.45],[side*.94,-.72],[side*.64,-1.10]],'#D4C9F2',ink,.06);
+ if(id===6||id===10)path(c,[[-.37,-1.57],[.37,-1.57],[0,-.95]],id===6?'#E4CEFA':'#DBF3C9',ink,.06);
  box(c,-.32,-2.13,.18,.10,ink);box(c,.14,-2.13,.18,.10,ink);box(c,-.12,-2.38,.24,.56,paper);box(c,-.04,-2.29,.08,.24,'#A74936');
  if(id===6||id===10){const glow=id===6?'#A88DDA':'#79C6A4';box(c,.82,-2.20,.12,1.87,'#8E6B4A');ellipse(c,.88,-2.42,.32,.32,id===6?glow:ink,glow);if(id===10)ellipse(c,.88,-2.42,.19,.19,ink);else path(c,[[.88,-2.66],[1.07,-2.42],[.88,-2.18],[.69,-2.42]],paper);}
  if(id===7)path(c,[[0,-1.63],[-.22,-1.18],[.08,-1.24],[-.08,-.78],[.32,-1.28],[.10,-1.28],[.21,-1.64]],'#F25A49',ink);

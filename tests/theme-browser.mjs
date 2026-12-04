@@ -3,12 +3,16 @@ import {resolve} from 'node:path'
 import {captureDesktopWebGL} from './desktop-webgl-evidence.mjs'
 import {renderBattle} from '../theme-lab/art.mjs'
 import {themeModelKeys} from '../theme-runtime.mjs'
+import {enemyArt,PALETTE} from '../theme-lab/spec.mjs'
 import {createThemeAsset} from '../theme-models.mjs'
 import {Box3,Vector3,AnimationMixer} from 'three'
 export async function themeEvidence(browser,port,out,engine){
  const results=[];
  if(engine==='Canvas'){
   await import('../theme-lab/test.mjs');
+  // Palette-only luminance proxy: does not replace actual rendered grayscale review.
+  const lum=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+  for(const id of [0,2,3,6,7,8,9,10])assert((lum(enemyArt(id).cloth)+.05)/(lum(PALETTE.road)+.05)>=2.4,'theme cloth/road value contrast '+id);
   for(const key of themeModelKeys){
    const asset=createThemeAsset(key),bounds=new Box3().setFromObject(asset.frame),size=bounds.getSize(new Vector3());
    assert(Math.abs(size.y-1)<1e-5&&Math.abs(bounds.min.y)<1e-5&&Number.isFinite(asset.footprint)&&asset.footprint>0,key+' normalization');
