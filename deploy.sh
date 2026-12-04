@@ -1,52 +1,130 @@
 #!/bin/sh
-# Build before stopping service; preserve old container until HTTP verification.
+# One rolling image tag. Keep the old container until health/HTTP succeeds.
 set -eu
 cd "$(dirname "$0")"
-image=infinite-rampage:local
 name=infinite-rampage
-backup=infinite-rampage-rollback
+image=$name:local
+backup=$name-rollback
+port=8088
+publish="$port:80"
+public=https://rampage.frica01.cn
+check_https=${DEPLOY_CHECK_HTTPS:-0}
+case "$check_https" in 0|1) ;; *) echo 'DEPLOY_CHECK_HTTPS must be 0 or 1' >&2; exit 2;; esac
+command -v docker >/dev/null
+command -v curl >/dev/null
+docker info >/dev/null
+lock="${TMPDIR:-/tmp}/$name-deploy.lock"
+if ! mkdir "$lock"; then
+  echo "[deploy] lock exists: $lock; verify no deploy is active before removing it" >&2
+  exit 1
+fi
+old_id=
+old_image=
+prior_tag=
+new_image=
+new_id=
+renamed=0
+running=0
+committed=0
+finish() {
+  rc=$?
+  trap - EXIT HUP INT TERM
+  set +e
+  if [ "$rc" -ne 0 ] && [ "$committed" -eq 0 ]; then
+    failed=0
+    if [ -n "$new_id" ]; then docker rm -f "$new_id" || failed=1; fi
+    if [ "$renamed" -eq 1 ]; then
+      docker rename "$old_id" "$name" || failed=1
+      if [ "$running" -eq 1 ]; then docker start "$old_id" || failed=1; fi
+    fi
+    # Restore the previous stable tag even if a new image was already built.
+    if [ -n "$new_image" ]; then
+      restore=${prior_tag:-$old_image}
+      if [ -n "$restore" ]; then docker tag "$restore" "$image" || failed=1; fi
+    fi
+    if [ "$failed" -eq 0 ]; then
+      echo '[deploy] failed; previous service/tag restored where present' >&2
+    else
+      echo '[deploy] failed; rollback incomplete, inspect containers and image tag' >&2
+    fi
+  fi
+  rmdir "$lock" || true
+  exit "$rc"
+}
+trap finish EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 if docker container inspect "$backup" >/dev/null 2>&1; then
   echo "Existing rollback container: $backup. Inspect it before another deployment." >&2
   exit 1
 fi
-docker build -t "$image" .
-old=0
-running=0
-created=0
-rollback() {
-  rc=$?
-  trap - EXIT
-  if [ "$rc" -ne 0 ]; then
-    if [ "$created" -eq 1 ]; then docker rm -f "$name" || true; fi
-    if [ "$old" -eq 1 ]; then
-      docker rename "$backup" "$name" || true
-      if [ "$running" -eq 1 ]; then docker start "$name" || true; fi
-    fi
-    echo "[deploy] failed; inspect container and rollback status" >&2
-  fi
-  exit "$rc"
-}
-trap rollback EXIT
 if docker container inspect "$name" >/dev/null 2>&1; then
-  if [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ]; then running=1; fi
-  docker rename "$name" "$backup"
-  old=1
-  if [ "$running" -eq 1 ]; then docker stop "$backup"; fi
+  old_id=$(docker container inspect -f '{{.Id}}' "$name")
+  old_image=$(docker container inspect -f '{{.Image}}' "$old_id")
+  if [ "$(docker container inspect -f '{{.State.Running}}' "$old_id")" = true ]; then running=1; fi
+  # This script recreates the standard stateless container. Never silently drop
+  # custom mounts, compose networks or bind addresses.
+  mounts=$(docker container inspect -f '{{len .Mounts}}' "$old_id")
+  network=$(docker container inspect -f '{{.HostConfig.NetworkMode}}' "$old_id")
+  ports=$(docker container inspect -f '{{json .HostConfig.PortBindings}}' "$old_id")
+  if [ "$mounts" != 0 ] || { [ "$network" != default ] && [ "$network" != bridge ]; } ||
+     { [ "$ports" != "{\"80/tcp\":[{\"HostIp\":\"\",\"HostPort\":\"$port\"}]}" ] &&
+       [ "$ports" != "{\"80/tcp\":[{\"HostIp\":\"0.0.0.0\",\"HostPort\":\"$port\"}]}" ]; }; then
+    echo '[deploy] nonstandard container (mounts/network/port); preserve it and use its original deployment method' >&2
+    exit 1
+  fi
 fi
-docker create --name "$name" -p 8088:80 --restart unless-stopped "$image"
-created=1
-docker start "$name"
+prior_tag=$(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null || true)
+# Build failure leaves the running container untouched.
+docker build -t "$image" .
+new_image=$(docker image inspect -f '{{.Id}}' "$image")
+if [ -n "$old_id" ]; then
+  docker rename "$old_id" "$backup"
+  renamed=1
+  if [ "$running" -eq 1 ]; then docker stop "$old_id"; fi
+fi
+new_id=$(docker create --name "$name" -p "$publish" --restart unless-stopped "$image")
+docker start "$new_id"
+# Compare real host HTTP with the just-started container; optional HTTPS uses
+# normal certificate validation, never reaches production in default CI/local mode.
+healthy() {
+  [ "$(docker container inspect -f '{{.State.Health.Status}}' "$new_id")" = healthy ] || return 1
+  expected=$(docker exec "$new_id" wget -q -O - http://127.0.0.1/) || return 1
+  [ -n "$expected" ] || return 1
+  local_html=$(curl -fsS --max-time 5 "http://127.0.0.1:$port/") || return 1
+  [ "$local_html" = "$expected" ] || return 1
+  [ "$(curl -fsS --max-time 5 "http://127.0.0.1:$port/healthz")" = ok ] || return 1
+  if [ "$check_https" -eq 1 ]; then
+    [ "$(curl -fsS --max-time 5 "$public/healthz")" = ok ] || return 1
+    [ "$(curl -fsS --max-time 5 "$public/")" = "$expected" ] || return 1
+  fi
+}
 i=0
-until [ "$(docker inspect -f '{{.State.Health.Status}}' "$name")" = healthy ] && docker exec "$name" wget -q -O /dev/null http://127.0.0.1/; do
+until healthy; do
   i=$((i+1))
-  if [ "$i" -ge 30 ]; then docker logs --tail 40 "$name"; exit 1; fi
+  if [ "$i" -ge 30 ]; then docker logs --tail 40 "$new_id" || true; exit 1; fi
   sleep 1
 done
-# The previous image ID may become untagged. Record it before removing the stopped backup.
-if [ "$old" -eq 1 ]; then
-  previous_image=$(docker inspect -f '{{.Image}}' "$backup")
-  echo "[deploy] previous image ID: $previous_image (keep it for manual rollback)"
-  docker rm "$backup"
+# The replacement is committed. Cleanup is best-effort, never a reason to
+# take a verified healthy service offline. No force, no prune, no volume rm.
+committed=1
+if [ "$renamed" -eq 1 ]; then
+  if docker rm "$old_id"; then
+    if [ "$old_image" = "$new_image" ]; then
+      echo '[deploy] image unchanged; keeping current image'
+    elif refs=$(docker image inspect -f '{{len .RepoTags}} {{len .RepoDigests}}' "$old_image" 2>/dev/null) && [ "$refs" = '0 0' ]; then
+      if docker image rm --no-prune "$old_image"; then
+        echo "[deploy] removed previous untagged image: $old_image"
+      else
+        echo "[deploy] warning: previous image retained (in use or removal refused): $old_image" >&2
+      fi
+    else
+      echo "[deploy] previous image has tags/digests or cannot be inspected; retained: $old_image"
+    fi
+  else
+    echo "[deploy] warning: healthy replacement; rollback container retained: $backup" >&2
+  fi
 fi
-trap - EXIT
-echo "[deploy] healthy: http://localhost:8088"
+echo "[deploy] healthy: http://localhost:$port"
+if [ "$check_https" -eq 1 ]; then echo "[deploy] HTTPS verified: $public"; fi
