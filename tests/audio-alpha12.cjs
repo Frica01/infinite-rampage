@@ -39,3 +39,16 @@ assert(run('battleAudio.play("playerBlink")'));assert(run('battleAudio.play("air
 assert(run('battleAudio.stats().voices===24&&battleAudio.stats().skillTypes.length===2&&battleAudio.stats().ordinaryMix===.26'));
 advance(83);assert(run('battleAudio.stats().voices===0&&battleAudio.stats().ordinaryMix===1'));
 console.log('PASS: saturated real fallback graph reserves both skills and restores ordinary mix');
+
+// SOUND REVOLUTION: actual generator bytes, not browser mock or physical speaker certification.
+for(const type of ['playerBlink','airstrike']){
+ const b=run('martialSkillWave('+JSON.stringify(type)+')'),v=new DataView(b),rate=v.getUint32(24,true),samples=Array.from({length:(b.byteLength-44)/2},(_,i)=>v.getInt16(44+i*2,true)/32768);
+ assert.equal(rate,24000);assert.equal(v.getUint16(22,true),1);assert.equal(v.getUint16(34,true),16);assert.equal(samples.length/rate,type==='playerBlink'?.42:2.18);
+ assert(samples.every(Number.isFinite));const peak=samples.reduce((m,x)=>Math.max(m,Math.abs(x)),0);assert(peak>.8&&peak<.9);
+ const w=2*Math.PI*500/rate,c=Math.cos(w),alpha=Math.sin(w)/Math.sqrt(2),b0=(1+c)/2/(1+alpha),b1=-(1+c)/(1+alpha),a1=-2*c/(1+alpha),a2=(1-alpha)/(1+alpha);let x1=0,x2=0,y1=0,y2=0;
+ const mid=samples.map(x=>{const y=b0*x+b1*x1+b0*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=y;return y});
+ const rms=(start,end)=>{const a=mid.slice(Math.round(start*rate),Math.round(end*rate));return Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length)};
+ const blink=type==='playerBlink';assert(rms(0,.1)>0.25916920876121324,'weak initial cue '+type);assert(rms(blink?.1:.62,blink?.23:.92)>0.27976862309789047,'weak impact '+type);assert(rms(blink?.23:1,blink?.39:1.6)>0.09509142183866685,'weak arrival/aftershock '+type);
+ assert.deepEqual(Array.from(new Uint8Array(b)),Array.from(new Uint8Array(run('martialSkillWave('+JSON.stringify(type)+')'))),'deterministic original source');
+}
+console.log('PASS: martial cue format, headroom, 500Hz high-pass onset/impact/aftershock and deterministic PCM (speaker proxy only)');

@@ -12,23 +12,38 @@ function setMixGain(p,t,value,seconds){
  if(value===0){p.value=0;p.setValueAtTime(0,t);return}
  p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(value,t+seconds);
 }
-// Original cinematic martial-arts foley, not speech and not sampled TV audio.
-// Deterministic 24 kHz mono PCM: filtered cloth/air, slap, drum and metal resonance.
-// Build once on audio unlock; no external request, speech engine or combat RNG.
+// SOUND REVOLUTION: original nonverbal martial-arts foley, not speech or sampled media.
+// Deterministic mono 24 kHz, same skill durations and original visual impact timing.
+// Mid-band harmonics, immediate transients, separated gust/impact/resonance, bounded soft saturation.
 function martialSkillWave(type){
  const blink=type==='playerBlink';if(!blink&&type!=='airstrike')throw Error('unknown martial cue');
  const rate=24000,duration=blink?.42:2.18,n=Math.round(rate*duration),dry=new Float64Array(n);
  let seed=blink?18321:98417;
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2147483648-1);
- const add=(at,length,fn)=>{const start=Math.round(at*rate),frames=Math.min(n-start,Math.round(length*rate));for(let i=0;i<frames;i++){const t=i/rate;dry[start+i]+=fn(t,i/Math.max(1,frames-1))}};
- const air=(at,length,amp,fall=false)=>{let lo=0,hi=0;add(at,length,(t,u)=>{const x=random(),center=fall?1-u:u,fast=.09+.42*center,slow=.015+.04*center;hi+=(x-hi)*fast;lo+=(x-lo)*slow;return (hi-lo)*amp*Math.pow(Math.sin(Math.PI*u),1.1)*(.7+.3*center)})};
- const snap=(at,length,amp)=>{let l=0;add(at,length,(t,u)=>{const x=random();l+=(x-l)*.27;return (x*.32+l*.68)*amp*Math.min(1,t/.0015)*Math.exp(-t*43)*(1-u)})};
- const drum=(at,length,amp,f0,f1)=>{let p=0;add(at,length,(t,u)=>{p+=2*Math.PI*(f1+(f0-f1)*Math.exp(-t*13))/rate;return amp*Math.min(1,t/.005)*Math.exp(-t*6)*(1-u)*(.64*Math.sin(p)+.25*Math.sin(2*p)+.11*Math.sin(3*p))})};
- const gong=(at,length,amp)=>{add(at,length,(t,u)=>amp*Math.min(1,t/.008)*Math.exp(-t*2.8)*(1-u)*(.46*Math.sin(2*Math.PI*211*t)+.27*Math.sin(2*Math.PI*347*t)+.16*Math.sin(2*Math.PI*613*t)+.08*Math.sin(2*Math.PI*1019*t)))};
- if(blink){snap(.012,.07,.42);air(0,.22,1.25);snap(.104,.09,.88);drum(.105,.23,.53,148,62);air(.12,.19,.64,true);gong(.115,.23,.12)}
- else{gong(.025,.54,.24);air(.015,.60,.79);air(.26,.39,.90,true);snap(.62,.16,.94);drum(.62,.78,1.3,118,39);drum(.70,.64,.53,76,34);gong(.625,1.40,.48);air(.62,.32,1.06,true);snap(.765,.10,.28);drum(.91,.56,.27,66,31)}
- const mix=new Float64Array(n);let peak=0;const taps=blink?[[.037,.16],[.078,.085]]:[[.071,.19],[.139,.13],[.227,.08],[.347,.045]];
- for(let i=0;i<n;i++){let x=dry[i];for(const [delay,gain] of taps){const j=i-Math.round(delay*rate);if(j>=0)x+=dry[j]*gain}x*=Math.min(1,i/(rate*.003),(n-1-i)/(rate*.035));mix[i]=x;peak=Math.max(peak,Math.abs(x))}
+ const add=(at,length,fn)=>{const start=Math.round(at*rate),frames=Math.min(n-start,Math.round(length*rate));for(let i=0;i<frames;i++)dry[start+i]+=fn(i/rate,i/Math.max(1,frames-1))};
+ const rush=(at,length,amp,fall=false)=>{let fast=0,slow=0;add(at,length,(t,u)=>{const x=random(),v=fall?1-u:u;fast+=(x-fast)*(.20+.45*v);slow+=(x-slow)*(.025+.08*v);return (fast-slow)*amp*Math.min(1,t/.009)*Math.pow(1-u,.65)})};
+ const crack=(at,length,amp)=>{let lo=0;add(at,length,(t,u)=>{const x=random();lo+=(x-lo)*.13;return (x-lo)*amp*Math.min(1,t/.002)*Math.exp(-t*24)*(1-u)})};
+ const sweep=(at,length,amp,f0,f1,decay)=>{let phase=0;add(at,length,(t,u)=>{phase+=2*Math.PI*(f1+(f0-f1)*Math.exp(-t*12))/rate;return amp*Math.min(1,t/.006)*Math.exp(-t*decay)*(1-u)*(.48*Math.sin(phase)+.30*Math.sin(2*phase)+.14*Math.sin(3*phase)+.08*Math.sin(5*phase))})};
+ const ring=(at,length,amp,root,decay)=>{add(at,length,(t,u)=>amp*Math.min(1,t/.012)*Math.exp(-t*decay)*(1-u)*(.42*Math.sin(2*Math.PI*root*t)+.30*Math.sin(2*Math.PI*root*1.51*t)+.18*Math.sin(2*Math.PI*root*2.03*t)+.10*Math.sin(2*Math.PI*root*3.17*t)))};
+ if(blink){
+  // Immediate departure, fast descending wind cut, crisp arrival. No fake voice.
+  crack(.004,.065,.68);rush(.003,.19,1.10);sweep(.006,.16,.52,1450,460,5);
+  crack(.105,.075,.68);sweep(.106,.24,.72,620,215,5);rush(.11,.21,.90,true);
+  ring(.115,.265,.32,470,4);sweep(.225,.15,.22,380,245,4);
+ }else{
+  // Audible cast immediately; first palm lands at .62s; subsequent pulses echo the existing salvo.
+  crack(.006,.12,.52);sweep(.008,.26,.60,510,245,3);ring(.015,.58,.36,310,1.8);
+  rush(.035,.58,.95);sweep(.18,.44,.35,340,920,1.1);
+  crack(.62,.16,1.05);sweep(.62,.70,1.18,310,112,3);rush(.62,.44,.88,true);ring(.625,.96,.52,350,1.7);
+  for(const [at,amp] of [[.77,.50],[.91,.43],[1.10,.32],[1.31,.24]]){
+   crack(at,.11,amp*.70);sweep(at,.39,amp,260,138,3.7);ring(at,.57,amp*.56,420,2.5);
+  }
+  ring(.96,1.18,.29,270,1.4);rush(1.15,.78,.20,true);
+ }
+ const mix=new Float64Array(n);let peak=0;
+ const taps=blink?[[.031,.12],[.068,.07]]:[[.063,.14],[.127,.10],[.214,.065],[.316,.04]];
+ // Soft knee reduces crest factor without hard clipping; normalize peak to the prior .86 headroom.
+ for(let i=0;i<n;i++){let x=dry[i];for(const [delay,gain] of taps){const j=i-Math.round(delay*rate);if(j>=0)x+=dry[j]*gain}x=Math.tanh(x*2.3)*Math.min(1,i/(rate*.003),(n-1-i)/(rate*.035));mix[i]=x;peak=Math.max(peak,Math.abs(x))}
  const bytes=new ArrayBuffer(44+n*2),v=new DataView(bytes),str=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i))};
  str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);
  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.round(32767*.86*mix[i]/Math.max(.01,peak)),true);
@@ -103,7 +118,7 @@ const battleAudio=(()=>{
   hitLaser:[.12,1,[[980,190,.12,.07,'triangle'],[260,90,.11,.065,'triangle']]],
   boss:[.28,3,[[105,35,.46,.12,'triangle'],[720,90,.19,.07,'noise'],[392,523,.22,.045,'triangle',.12],[523,784,.26,.045,'sine',.25]]],
   bossIntro:[.4,3,[[48,36,.72,.12,'triangle'],[110,55,.56,.07,'sawtooth'],[220,165,.42,.06,'triangle',.06],[880,90,.22,.04,'noise']]],
-  airstrike:[2.30,3,[[1800,300,.24,.08,'noise',.14],[110,42,.56,.14,'sine',.49],[3200,180,.25,.13,'noise',.62],[78,28,.48,.13,'triangle',.91],[1800,100,.23,.075,'noise',.93],[65,25,.57,.10,'sine',1.31],[1200,85,.25,.065,'noise',1.34],[190,48,.35,.035,'triangle',1.62]]],
+  airstrike:[2.30,3,[[510,245,.40,.18,'triangle'],[310,112,.56,.14,'triangle',.62],[3200,180,.25,.13,'noise',.62],[78,28,.48,.13,'triangle',.91],[1800,100,.23,.075,'noise',.93],[65,25,.57,.10,'sine',1.31],[1200,85,.25,.065,'noise',1.34],[190,48,.35,.035,'triangle',1.62]]],
   fusionFeed:[.18,2,[[1100,220,.13,.065,'noise'],[180,64,.22,.09,'triangle',.08]]],
   bossRage:[.4,2,[[85,48,.32,.09,'triangle'],[155,100,.23,.05,'sawtooth',.07]]],
   bossPhase:[.4,2,[[147,220,.24,.06,'triangle'],[294,440,.22,.045,'sine',.10]]],
@@ -123,7 +138,7 @@ const battleAudio=(()=>{
   shieldBreak:[.14,1,[[1250,180,.24,.055,'triangle'],[1900,600,.11,.035,'noise']]],
   enemyDrone:[.12,0,[[760,310,.19,.032,'triangle']]],
   hunterBlink:[.18,1,[[240,1120,.14,.045,'triangle'],[880,330,.20,.025,'sine',.07]]],
-  playerBlink:[.18,2,[[3200,270,.19,.10,'noise'],[155,61,.18,.09,'triangle',.075]]],
+  playerBlink:[.18,2,[[2100,420,.19,.17,'noise'],[620,215,.24,.13,'triangle',.105]]],
   blinkReady:[.25,2,[[660,880,.10,.043,'sine'],[880,1320,.16,.032,'triangle',.085]]],
   enemyMage:[.16,0,[[360,680,.28,.035,'sine']]],
   enemyBoss:[.22,1,[[110,45,.29,.055,'sawtooth']]],
