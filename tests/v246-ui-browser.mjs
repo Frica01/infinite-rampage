@@ -46,10 +46,11 @@ async function verifyBoot(browser,port,out,assetRequests){
   const hotBefore=assetRequests();await page.goto(url+'?boot=hot');await ready(page)
   const hot=await snapshot(page),hotRequests=assetRequests()-hotBefore
   assert.equal(hot.progress,100);assert(hotRequests<coldRequests,'immutable asset cache not reused: '+hotRequests+'/'+coldRequests)
-  await page.locator('#endless').click();await page.waitForFunction(()=>phase==='play'&&s.t>.1)
+  await page.locator('#endless').click();await page.waitForFunction(()=>phase==='play'&&s.t>.1&&globalThis.__battleRenderStats?.engine==='Canvas')
+  const fallback=await page.evaluate(()=>globalThis.__battleRenderStats.fallbackReason);assert.equal(fallback,'webgl-unavailable')
   await page.screenshot({path:resolve(out,'boot-first-battle.png')})
   assert.deepEqual(errors,[])
-  report.push({case:'cold/warm and first battle (Canvas)',cold,hot,coldRequests,hotRequests})
+  report.push({case:'cold/warm and first battle (Canvas)',cold,hot,coldRequests,hotRequests,fallback})
  }finally{await context.close()}
  for(const viewport of [{width:390,height:844},{width:844,height:390}]){
   const page=await browser.newPage({viewport,reducedMotion:'reduce'})
