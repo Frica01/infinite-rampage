@@ -28,165 +28,80 @@ curl -fsSI "$base/$asset" | tr -d '\r' | grep -qi '^cache-control: public, max-a
 test "$(curl -s -o /dev/null -w '%{http_code}' "$base/assets/not-real.glb")" = 404
 echo 'PASS: Docker image, Nginx health, release HTML, immutable hashed assets and missing asset 404'
 
-# Exercise deploy.sh itself against the actual built image in an isolated namespace.
-# Refuse collisions; never call the production-name deploy script from CI.
+# Test the real simple deploy.sh with an isolated copy of the Compose project.
+# Only the fixture uses a small derivative image and a persistent test volume.
 dir=$(mktemp -d)
-instance=rampage-deploy-ci-$$
-port=18089
+instance=rampage-simple-ci-$$
 image=$instance:local
-shared=$instance-shared:keep
-foreign=$instance-foreign:keep
-holder=$instance-holder
-pin=$instance:rollback
-volume=$instance-volume
-# Existing service on 18089 will fail the new container start; it is never removed.
-cleanup_deploy_test() {
-  docker rm -f "$instance" "$instance-rollback" "$holder" >/dev/null 2>&1 || true
-  docker image rm "$image" "$shared" "$foreign" "$pin" "$instance-holder:keep" >/dev/null 2>&1 || true
+volume=${instance}_keep
+port=18089
+if docker container inspect "$instance" >/dev/null 2>&1 ||
+   docker image inspect "$image" >/dev/null 2>&1 ||
+   docker volume inspect "$volume" >/dev/null 2>&1 ||
+   docker network inspect "${instance}_default" >/dev/null 2>&1; then
+  echo 'Unexpected isolated fixture name collision' >&2; exit 1
+fi
+cleanup_simple() {
+  docker compose -p "$instance" -f "$dir/compose.yaml" down --rmi all >/dev/null 2>&1 || true
   docker volume rm "$volume" >/dev/null 2>&1 || true
   rm -rf "$dir"
   docker rm -f "$name" >/dev/null 2>&1 || true
 }
-for target in "$instance" "$instance-rollback" "$holder"; do
-  if docker container inspect "$target" >/dev/null 2>&1; then echo "Test collision: $target" >&2; exit 1; fi
-done
-for target in "$image" "$shared" "$foreign" "$pin" "$instance-holder:keep"; do
-  if docker image inspect "$target" >/dev/null 2>&1; then echo "Test image collision: $target" >&2; exit 1; fi
-done
-if docker volume inspect "$volume" >/dev/null 2>&1; then echo "Test volume collision: $volume" >&2; exit 1; fi
-trap cleanup_deploy_test EXIT
-# Only test the standard binding; public exposure is confined to the ephemeral runner.
-sed "s/^name=infinite-rampage$/name=$instance/;s/^port=8088$/port=$port/" deploy.sh > "$dir/deploy.sh"
+trap cleanup_simple EXIT
+cp deploy.sh "$dir/deploy.sh"
+# Keep the actual compose structure; replace project names/port only for isolation.
+sed "s/infinite-rampage/$instance/g;s/8088:80/127.0.0.1:$port:80/" compose.yaml > "$dir/compose.yaml"
+cat >> "$dir/compose.yaml" <<'YAML'
+    volumes:
+      - keep:/fixture
+volumes:
+  keep:
+YAML
 sh -n deploy.sh
-sh -n "$dir/deploy.sh"
+unset COMPOSE_PROJECT_NAME
+foreign_image=$(docker image inspect -f '{{.Id}}' infinite-rampage:ci)
 fixture() {
-  printf 'FROM infinite-rampage:ci\nLABEL org.frica.deploy-fixture="%s"\n' "$1" > "$dir/Dockerfile"
+  printf 'FROM infinite-rampage:ci\nLABEL org.frica.simple-fixture="%s"\n' "$1" > "$dir/Dockerfile"
 }
-# BuildKit provenance can change the OCI index ID even for cached identical content.
-# Deterministic local fixture only; preserve the production build defaults.
-export BUILDX_NO_DEFAULT_ATTESTATIONS=1
-deploy_fixture() { DEPLOY_CHECK_HTTPS=0 sh "$dir/deploy.sh"; }
-id() { docker image inspect -f '{{.Id}}' "$image"; }
-assert_active() {
-  test "$(docker container inspect -f '{{.Image}}' "$instance")" = "$1"
-  test "$(id)" = "$1"
-  test "$(docker container inspect -f '{{.State.Running}}' "$instance")" = true
-  attempt=0
-  until response=$(curl -fsS --max-time 3 "http://127.0.0.1:$port/healthz") && [ "$response" = ok ]; do
-    attempt=$((attempt+1)); [ "$attempt" -lt 20 ] || exit 1; sleep 1
+healthy() {
+  i=0
+  until [ "$(docker inspect -f '{{.State.Health.Status}}' "$instance")" = healthy ] &&
+    [ "$(curl -fsS --max-time 3 "http://127.0.0.1:$port/healthz")" = ok ]; do
+    i=$((i+1)); [ "$i" -lt 30 ] || { docker logs "$instance"; exit 1; }; sleep 1
   done
-  if docker container inspect "$instance-rollback" >/dev/null 2>&1; then echo 'Unexpected rollback container' >&2; exit 1; fi
+  curl -fsS "http://127.0.0.1:$port/" | grep -Fq "INFINITE RAMPAGE · V$version</div>"
+  test "$(docker inspect -f '{{.Image}}' "$instance")" = "$(docker image inspect -f '{{.Id}}' "$image")"
 }
-fixture a
-deploy_fixture
-first=$(id)
-assert_active "$first"
-deploy_fixture
-test "$(id)" = "$first" || { echo "Identical fixture produced different image IDs: $first / $(id)" >&2; exit 1; }
-assert_active "$first"
-fixture b
-deploy_fixture
-second=$(id)
+fixture first
+sh "$dir/deploy.sh"
+healthy
+first=$(docker image inspect -f '{{.Id}}' "$image")
+docker exec "$instance" sh -c 'printf preserved > /fixture/sentinel'
+fixture second
+sh "$dir/deploy.sh"
+healthy
+second=$(docker image inspect -f '{{.Id}}' "$image")
 test "$first" != "$second"
-if docker image inspect "$first" >/dev/null 2>&1; then echo 'Previous untagged image leaked' >&2; docker image inspect -f '{{.Id}} {{json .RepoTags}} {{json .RepoDigests}}' "$first"; exit 1; fi
-assert_active "$second"
-if docker image inspect "$pin" >/dev/null 2>&1; then echo 'Unexpected temporary tag after ordinary deploy' >&2; exit 1; fi
-echo 'PASS: first deploy, same-image redeploy, exact previous image removed after health'
+if docker image inspect "$first" >/dev/null 2>&1; then
+  echo "Previous dedicated Compose image remains: $first" >&2; exit 1
+fi
+test "$(docker exec "$instance" cat /fixture/sentinel)" = preserved
+test "$(docker image inspect -f '{{.Id}}' infinite-rampage:ci)" = "$foreign_image"
+test "$(docker inspect -f '{{.State.Running}}' "$name")" = true
+test "$(curl -fsS "$base/healthz")" = ok
+echo 'PASS: simple Compose first deploy/redeploy, old dedicated image removed, fixed tag, volume contents and unrelated service preserved'
 
-# Other tags and a stopped container reference must prevent removal.
-docker tag "$second" "$shared"
-docker tag infinite-rampage:ci "$foreign"
-docker volume create "$volume" >/dev/null
-fixture c
-deploy_fixture
-third=$(id)
-test "$(docker image inspect -f '{{.Id}}' "$shared")" = "$second"
-docker create --name "$holder" -v "$volume:/fixture" "$third" >/dev/null
-fixture d
-deploy_fixture
-fourth=$(id)
-test "$(docker image inspect -f '{{.Id}}' "$pin")" = "$third"
-test "$(docker container inspect -f '{{.Image}}' "$holder")" = "$third"
-docker start "$holder" >/dev/null
-n=0
-until docker exec "$holder" wget -q -O /dev/null http://127.0.0.1/; do
-  n=$((n+1)); [ "$n" -lt 15 ] || exit 1; sleep 1
-done
-docker stop "$holder" >/dev/null
-docker volume inspect "$volume" >/dev/null
-# A protected shared image must not silently overwrite the recovery tag on
-# the next deploy. Explicitly hand off the holder image to its owner tag.
-if deploy_fixture; then echo 'Expected existing recovery tag refusal' >&2; exit 1; fi
-assert_active "$fourth"
-docker tag "$pin" "$instance-holder:keep"
-docker image rm --no-prune "$pin"
-test "$(docker image inspect -f '{{.Id}}' "$instance-holder:keep")" = "$third"
-test "$(docker image inspect -f '{{.Id}}' "$foreign")" = "$(docker image inspect -f '{{.Id}}' infinite-rampage:ci)"
-assert_active "$fourth"
-echo 'PASS: tagged image, stopped-container reference, unrelated image and volume preserved'
-
-# Build failure must leave the exact running container and tag untouched.
-running_id=$(docker container inspect -f '{{.Id}}' "$instance")
+# The accepted simple flow intentionally stops before building and does not roll back.
 fixture bad-build
 printf 'RUN exit 17\n' >> "$dir/Dockerfile"
-if deploy_fixture; then echo 'Expected build failure' >&2; exit 1; fi
-assert_active "$fourth"
-test "$(docker container inspect -f '{{.Id}}' "$instance")" = "$running_id"
-echo 'PASS: failed build does not stop or replace current service'
-
-# A genuine unhealthy container must restore the old container and rolling tag.
-fixture bad-health
-printf 'HEALTHCHECK --interval=1s --timeout=1s --retries=1 CMD exit 1\n' >> "$dir/Dockerfile"
-if deploy_fixture; then echo 'Expected health failure' >&2; exit 1; fi
-assert_active "$fourth"
-test "$(docker container inspect -f '{{.Id}}' "$instance")" = "$running_id"
-docker image inspect "$fourth" >/dev/null
-if docker image inspect "$pin" >/dev/null 2>&1; then echo 'Unexpected pin after successful rollback' >&2; exit 1; fi
-echo 'PASS: unhealthy replacement rolls back exact container and stable tag'
-
-# Public checks are opt-in. Stub ONLY the external URL in this isolated test:
-# no request to the actual production domain. Real loopback curl still runs.
-real_curl=$(command -v curl)
-mkdir "$dir/bin"
-cat > "$dir/bin/curl" <<'CURL'
-#!/bin/sh
-for arg do
-  case "$arg" in
-    https://rampage.frica01.cn/healthz) printf 'ok\n'; exit 0;;
-    https://rampage.frica01.cn/)
-      if [ "${FIXTURE_HTTPS_FAIL:-0}" = 1 ]; then printf 'wrong HTML\n'; exit 0; fi
-      exec "$FIXTURE_REAL_CURL" -fsS "http://127.0.0.1:$FIXTURE_PORT/";;
-  esac
-done
-exec "$FIXTURE_REAL_CURL" "$@"
-CURL
-chmod +x "$dir/bin/curl"
-fixture bad-https
-if PATH="$dir/bin:$PATH" FIXTURE_REAL_CURL="$real_curl" FIXTURE_PORT="$port" FIXTURE_HTTPS_FAIL=1 DEPLOY_CHECK_HTTPS=1 sh "$dir/deploy.sh"; then
-  echo 'Expected public HTML mismatch' >&2; exit 1
+if sh "$dir/deploy.sh"; then echo 'Expected build failure' >&2; exit 1; fi
+if docker container inspect "$instance" >/dev/null 2>&1; then
+  echo 'Unexpected service after failed build' >&2; exit 1
 fi
-assert_active "$fourth"
-test "$(docker container inspect -f '{{.Id}}' "$instance")" = "$running_id"
-fixture good-https
-PATH="$dir/bin:$PATH" FIXTURE_REAL_CURL="$real_curl" FIXTURE_PORT="$port" DEPLOY_CHECK_HTTPS=1 sh "$dir/deploy.sh"
-fifth=$(id)
-assert_active "$fifth"
-test "$fifth" != "$fourth"
-if docker image inspect "$fourth" >/dev/null 2>&1; then echo 'Previous image retained after verified HTTPS fixture' >&2; exit 1; fi
 docker volume inspect "$volume" >/dev/null
-docker container inspect "$holder" >/dev/null
-if docker image inspect "$pin" >/dev/null 2>&1; then echo 'Unexpected pin after successful HTTPS fixture' >&2; exit 1; fi
-echo 'PASS: HTTPS response mismatch rolls back; matching fixture allows cleanup (no live TLS test)'
-
-# A nonstandard container must be preserved, not recreated without its volume.
-docker rm -f "$instance" >/dev/null
-docker run -d --name "$instance" -p "$port:80" -v "$volume:/fixture" "$fifth" >/dev/null
-mounted_id=$(docker container inspect -f '{{.Id}}' "$instance")
-fixture refused-custom
-if deploy_fixture; then echo 'Expected custom mount refusal' >&2; exit 1; fi
-test "$(docker container inspect -f '{{.Id}}' "$instance")" = "$mounted_id"
-test "$(docker container inspect -f '{{.State.Running}}' "$instance")" = true
-test "$(docker container inspect -f '{{len .Mounts}}' "$instance")" = 1
-test "$(id)" = "$fifth"
-docker volume inspect "$volume" >/dev/null
-echo 'PASS: existing custom mounted service and stable tag untouched'
+fixture recovered
+sh "$dir/deploy.sh"
+healthy
+test "$(docker exec "$instance" cat /fixture/sentinel)" = preserved
+test "$(curl -fsS "$base/healthz")" = ok
+echo 'PASS: failed build exits nonzero without start/rollback; corrected rerun restores service and retained volume'

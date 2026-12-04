@@ -471,13 +471,13 @@
 - Windows 安装 Node.js 22.12 或更高的受支持版本。双击 `start.bat` 安装锁定依赖、构建并打开本地游戏。单独构建执行 `build.bat`。
 - 命令行运行 `npm ci`、`npm run build` 和 `npm run start`。开发时运行 `npm run dev`。本地端口为 8088，正式静态产物在 `dist`。桌面浏览器可用 WebGL 2 时自动启用 Three.js，否则使用 Canvas 回退。
 - 操作使用 A/D、左右方向键、屏幕按钮或左右滑动。按 F 切换阵型，按 Esc 暂停。旧进度由原有 localStorage 键读取，继续沿用先前网址和端口可访问原存档。
-- Docker：Windows 双击 `deploy.bat`（本轮未改）；Linux/macOS 执行 `sh deploy.sh`（需 Docker、curl）。固定容器 `infinite-rampage`、唯一滚动 Tag `infinite-rampage:local`、端口 8088。先用固定临时 `infinite-rampage:rollback` 引用锁住精确旧镜像再构建切换，健康及实际 HTTP 校验通过后删除旧容器并释放临时 Tag，若仍有无引用悬空记录则按精确 ID 非强制 `--no-prune` 删除；正常完成只保留 `:local`。相同镜像、其他标签/容器引用、无法确认或清理失败则保留并报告。仅剩临时 Tag 且有其他容器引用时保留该 Tag，下次部署拒绝覆盖，须核实并为共享容器保留专属引用后再释放；失败恢复旧容器及固定 Tag，成功回滚释放临时 Tag，回滚不完整保留恢复引用；失败镜像可能保留供诊断；不做全局 prune、不删卷、不保证清除历史积累或构建缓存。健康通过后不再保留可立即回滚的旧镜像，正式发布前应另外保存上一干净提交/可重建产物和必要备份。自定义挂载、网络、端口的容器拒绝自动替换；同主机同项目勿并发部署，异常强杀后的锁目录须确认无运行任务后人工处理。
-- Compose 是独立部署方式（`docker compose up -d --build`），配置仍为固定容器/镜像及 `8088:80`；不要与 `deploy.sh` 混用，Compose 不继承本次脚本的事务回滚和精准清理。
+- Docker：Windows 双击 `deploy.bat`（未改）；Linux/macOS 执行 `sh deploy.sh`（Docker Compose V2）。使用现有 `compose.yaml`，固定项目/容器 `infinite-rampage`、唯一镜像 Tag `infinite-rampage:local`、端口 `8088:80`。按用户确认的三步：`docker compose -f compose.yaml down --rmi all`、`build`、`up -d`。停止旧容器及清理本项目服务镜像后才构建；接受停服及构建失败后保持停服，不自动回滚。不加 `-v`、不全局 prune，不清理其他项目专用镜像或历史悬空镜像/构建缓存；此镜像必须本项目专用，若被其他项目共享须先核查，不保证删除共享镜像。`up -d` 仅表示启动命令完成，另行检查健康。
+- 首次迁移提示：历史 `deploy.sh` 通过 `docker run/create` 创建的同名容器不一定归 Compose 管理。先执行 `docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' infinite-rampage` 确认项目标签；若非本 Compose 项目，先核实该容器确属本游戏并检查挂载、网络、备份，再由用户手工停止及删除旧容器（不加 `-v`），然后执行新脚本。不要自动删除未知同名容器。已由本项目 Compose 管理则直接执行。不要并发部署。
 
 ## 腾讯云部署
 
 - 当前正式入口：[无限暴走 HTTPS](https://rampage.frica01.cn/)（用户已部署并报告 HTTPS 可用；本轮未连接服务器核实运行 SHA、证书、代理或目录）。原 HTTP 子路径、`/opt/services/infinite-rampage` releases/current 为历史部署记录，不能当作当前服务器实际配置。保留相对资源路径及端口 8088；代理和 TLS 由现有服务器管理，本轮不改代理。
-- 正式发布仍需固定干净 SHA 独立 FULL、原设备/权利/备份回滚门禁与用户批准。授权部署标准容器时可用 `DEPLOY_CHECK_HTTPS=1 sh deploy.sh`（默认 0，仅本机 HTTP）；额外验证正式域名 `/healthz` 返回 ok、根 HTML 与当前新容器相同，正常 TLS 校验，失败则恢复旧容器及 Tag。若代理不能转发 `/healthz`，先核实配置，勿绕过检查。
+- 正式发布仍需固定干净 SHA 独立 FULL、原设备/权利/备份与用户批准；先保留上一可重建提交及必要备份。授权部署后手动执行 `curl -fsS http://127.0.0.1:8088/healthz` 和 `curl -fsS https://rampage.frica01.cn/healthz`，并打开首页；未通过时修正后重跑或切回先前已批准提交重建。现脚本不自动回滚或验证公网 TLS，原代理不变。
 - 域名/协议切换改变浏览器 origin，原 HTTP 域名 localStorage 不会自动迁移；需要时在旧站点导出游戏存档 JSON，在新域名导入。脚本不读写浏览器存档。
 
 ## 渲染与验证
