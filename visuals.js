@@ -565,7 +565,7 @@ function enemyLocomotion(e,time,quality='medium',out={}){
  if(lite){out.bank*=.5;out.stride*=.65}
  return out
 }
-function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
+function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1,themeState=null){
  const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#7950d3':e.themeColor||(e.feeds>=2?'#ff91e9':e.feeds===1?'#bd80ff':colors[0]),dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
  const shape=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,Math.PI*2);ctx.fill()};
  ctx.save();ctx.translate(p.x,p.y);ctx.scale(r*horizontal,r);shape(0,0,.95,.34,'#0005');
@@ -575,7 +575,8 @@ function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
  if(locomotion.mode==='roll'&&move>0){ctx.save();ctx.translate(0,-1.05);ctx.rotate(locomotion.turn);shape(0,0,.99,1.03,fill);for(let i=0;i<5;i++){const a=i*Math.PI*2/5;shape(Math.cos(a)*.58,Math.sin(a)*.58,.28,.22,dark)}shape(0,0,.36,.33,accent);ctx.restore();ctx.restore();return}
  if(e.nest){shape(0,-.68,.92,.68,dark);shape(0,-.83,.72,.43,accent);shape(0,-.55,.22,.22,fill);ctx.restore();return}
  const eyes=(y,w=.36)=>{const fierce=[0,1,2,7,8,9].includes(kind),blink=!warning&&((t+e.z*3+kind*.37)%4.3)<.10,openness=blink?.16:warning?1.18:1;for(const side of [-1,1]){shape(side*w,y,.20,(fierce?.16:.24)*openness,kind===6?'#4c4265':'#fff4db');shape(side*w,y+.015,.092,(fierce?.085:.13)*openness,kind===6?accent:'#26394c');if(!blink)shape(side*w-.025,y-.025,.032,.035,'#fff');if(fierce){ctx.save();ctx.translate(side*w,y-.15);ctx.rotate(side*.28);shape(0,0,.23,.05,dark);ctx.restore()}else if([4,5,10].includes(kind))shape(side*w*1.48,y+.19,.09,.04,'#f7a6af')}};
- if(e.boss&&e.bossArt){
+ if(globalThis.rampageTheme?.paintEnemy(ctx,themeState,e,feedback,warning,t)){if(globalThis.__battleRenderStats?.engine==='Canvas')globalThis.__battleRenderStats.themeEnemyCount=(globalThis.__battleRenderStats.themeEnemyCount??0)+1;}
+ else if(e.boss&&e.bossArt){
   const art=e.bossArt,glow=e.themeColor||'#8ae8ff',plate='#344b62';
   const block=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x-w/2,y-h/2,w,h)};
   const diamond=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x+w,y);ctx.lineTo(x,y+h);ctx.lineTo(x-w,y);ctx.closePath();ctx.fill()};

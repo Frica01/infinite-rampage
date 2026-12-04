@@ -9,6 +9,10 @@ import { startHeroPreview } from './preview-three.mjs'
 import { installSaveBackup } from './save-backup.mjs'
 import { paintStreet } from './dopamine-street.mjs'
 import { paintFunCostume, costumePortrait } from './fun-costumes.mjs'
+import { installThemeSelector, lockTheme, runTheme, paintThemeHero, paintThemeEnemy } from './theme-runtime.mjs'
+// Theme state is independent of save data; install before classic scripts.
+installThemeSelector(document.getElementById('themeSetting'))
+globalThis.rampageTheme=Object.freeze({lock:lockTheme,forRun:runTheme,paintHero:paintThemeHero,paintEnemy:paintThemeEnemy})
 globalThis.rampagePaintCostume=paintFunCostume;globalThis.rampageCostumePortrait=costumePortrait
 globalThis.rampagePaintStreet=paintStreet
 
