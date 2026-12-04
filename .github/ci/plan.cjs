@@ -124,4 +124,5 @@ function plan(){
  fs.appendFileSync(process.env.GITHUB_OUTPUT,'full='+full+'\ngroups='+JSON.stringify(selected)+'\nverify_scopes='+verifyScopes+'\n');
  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## CI plan\n- Base: '+(base||'unproven')+'\n- Head: '+head+'\n- '+why+'\n- '+(full?'FULL fallback':selected.length?'SMART: '+selected.join(', '):'No game tests selected')+'\n');
 }
-selftest();if(process.argv.includes('--plan'))plan();
+module.exports={classify,reusable,receiptMatches};
+if(require.main===module){selftest();if(process.argv.includes('--plan'))plan();}
