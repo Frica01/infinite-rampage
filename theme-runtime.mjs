@@ -111,7 +111,7 @@ export function paintThemeThunder(c,state,m,x,y,r,fade,reduce,low,height){
  const stage=reduce?'static':local<-.36?'seal':local<0?'charge':local<.33?'strike':'decay';
  const tail=stage==='decay'?clamp(1-(local-.65)/1.02):1;
  const alpha=a=>{c.globalAlpha=clamp(a*fade)};
- const oval=(rx,ry,color,a,w=0)=>{alpha(a);c.beginPath();c.ellipse(x,y,rx,ry,0,Math.PI*2);if(w){c.strokeStyle=color;c.lineWidth=w;c.stroke()}else{c.fillStyle=color;c.fill()}};
+ const oval=(rx,ry,color,a,w=0)=>{alpha(a);c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);if(w){c.strokeStyle=color;c.lineWidth=w;c.stroke()}else{c.fillStyle=color;c.fill()}};
  const line=(pts,color,w,a)=>{alpha(a);c.strokeStyle=color;c.lineWidth=w;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke()};
  const gold='#F5D58B',blue='#8DDBFF';
  c.save();try{

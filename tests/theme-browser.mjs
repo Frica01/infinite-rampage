@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
 import {captureDesktopWebGL} from './desktop-webgl-evidence.mjs'
 import {renderBattle} from '../theme-lab/art.mjs'
+import {themeDensityEvidence} from './theme-density-browser.mjs'
 import {paintThemeThunder,themeModelKeys,themeEnemyKeys,themeSupportKeys,themeHeroKeys,themeSupportTypes,themeWeaponId,enemyThemeKey,supportThemeKey,themeTown,installThemeSelector,lockTheme} from '../theme-runtime.mjs'
 import {themeWeaponShell} from '../theme-weapon.mjs'
 import {enemyArt,PALETTE,WORLD_ART} from '../theme-lab/spec.mjs'
@@ -16,7 +17,7 @@ export async function themeEvidence(browser,port,out,engine){
   for(const id of Array.from({length:15},(_,i)=>i))assert((lum(enemyArt(id).cloth)+.05)/(lum(PALETTE.road)+.05)>=2.4,'theme cloth/road value contrast '+id);
   assert.equal(themeHeroKeys.length,4);assert.equal(themeEnemyKeys.length,15);assert.equal(themeSupportKeys.length,10);assert.equal(new Set(themeModelKeys).size,29);
   const selector={value:'',addEventListener(name,fn){this.change=fn}};installThemeSelector(selector);selector.value='maoshan';selector.change();const fixture={army:[2,1,1,1,1,1,1,1],world:0};lockTheme(fixture);assert.equal(new Set(themeSupportTypes(fixture)).size,8);for(let i=0;i<15;i++)assert.equal(enemyThemeKey(fixture,{kind:i}),'MaoshanEnemy'+i);for(let i=0;i<8;i++)assert.equal(supportThemeKey(fixture,i),'MaoshanSupport'+i);assert.equal(supportThemeKey(fixture,4,true),'MaoshanSupport8');assert.equal(supportThemeKey(fixture,5,true),'MaoshanSupport9');for(let i=0;i<4;i++){fixture.world=i;assert(themeTown(fixture))}assert.equal(WORLD_ART.length,4);for(let i=0;i<9;i++){assert.equal(themeWeaponId(fixture,i),i);const shell=themeWeaponShell(i,new Vector3(.3,.4,.8),new Vector3(0,0,0),1);assert(shell?.children.length>1);const bounds=new Box3().setFromObject(shell);assert(!bounds.isEmpty());assert(bounds.getSize(new Vector3()).toArray().every(Number.isFinite))}
-  const trace=(state,local,reduce,low)=>{const calls=[];const ctx=new Proxy({}, {get:(o,k)=>(...a)=>calls.push([k,...a]),set:(o,k,v)=>{calls.push([k,v]);return true}});const stage=paintThemeThunder(ctx,state,{local,i:2},100,100,30,1,reduce,low,844);return {stage,calls}};
+  const trace=(state,local,reduce,low)=>{const calls=[];const ctx=new Proxy({}, {get:(o,k)=>(...a)=>{if(k==='ellipse')assert.equal(a.length,7,'native ellipse arity');if(k==='arc')assert(a.length>=5,'native arc arity');assert(a.every(v=>typeof v!=='number'||Number.isFinite(v)));calls.push([k,...a])},set:(o,k,v)=>{calls.push([k,v]);return true}});const stage=paintThemeThunder(ctx,state,{local,i:2},100,100,30,1,reduce,low,844);return {stage,calls}};
   for(const [local,stage] of [[-.50,'seal'],[-.12,'charge'],[.12,'strike'],[.80,'decay']]){const high=trace(fixture,local,false,false),low=trace(fixture,local,false,true);assert.equal(high.stage,stage);assert.deepEqual(high,trace(fixture,local,false,false));assert(low.calls.length<=high.calls.length);assert(high.calls.length<200);assert.equal(high.calls[0][0],'save');assert.equal(high.calls.at(-1)[0],'restore')}
   assert.deepEqual(trace(fixture,-.50,true,false),trace(fixture,.12,true,false));assert.equal(trace({},.12,false,false).stage,null);assert.equal(trace({},.12,false,false).calls.length,0);
   for(const key of themeModelKeys){
@@ -89,5 +90,6 @@ export async function themeEvidence(browser,port,out,engine){
    assert.deepEqual(errors,[]);
   }finally{await page.close()}
  }
+ results.push(...await themeDensityEvidence(browser,port,out,engine));
  return results
 }
