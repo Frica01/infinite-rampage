@@ -424,3 +424,16 @@ body{font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sa
 #hud .battleToast #notice[data-tone="manual"]{border-color:#f09f54;color:#ffdd9f}
 #hud .battleToast #notice[data-tone="fusion"]{border-color:#cc9aef;color:#f1d2ff;background:#302038ed}
 #hud .battleToast #notice[data-tone="extreme"]{border-color:#f47677;color:#ffd4ba;background:#382127ed}
+
+/* UX HOTFIX: active controls precede variable-height reminders on narrow screens.
+   Keep two fixed row slots even when a mode hides one skill. */
+#hud #skillDock{display:grid;grid-template-columns:max-content;grid-template-rows:repeat(2,52px);justify-items:end;align-items:start}
+#hud #skillDock:not(:has(button:not([hidden]))){display:none}
+#hud #skillDock #manualSurge{grid-column:1;grid-row:1}
+#hud #skillDock #airstrikeButton{grid-column:1;grid-row:2}
+@media(max-width:639px){#topBattleHUD #skillDock{order:-1}}
+@media(min-width:640px){#hud #skillDock{align-self:start}}
+@media(max-height:460px) and (orientation:landscape){
+ #topBattleHUD #skillDock{order:0}
+ #hud #skillDock{grid-template-rows:repeat(2,48px)}
+}
