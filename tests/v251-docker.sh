@@ -37,11 +37,12 @@ image=$instance:local
 shared=$instance-shared:keep
 foreign=$instance-foreign:keep
 holder=$instance-holder
+pin=$instance:rollback
 volume=$instance-volume
 # Existing service on 18089 will fail the new container start; it is never removed.
 cleanup_deploy_test() {
   docker rm -f "$instance" "$instance-rollback" "$holder" >/dev/null 2>&1 || true
-  docker image rm "$image" "$shared" "$foreign" >/dev/null 2>&1 || true
+  docker image rm "$image" "$shared" "$foreign" "$pin" "$instance-holder:keep" >/dev/null 2>&1 || true
   docker volume rm "$volume" >/dev/null 2>&1 || true
   rm -rf "$dir"
   docker rm -f "$name" >/dev/null 2>&1 || true
@@ -49,7 +50,7 @@ cleanup_deploy_test() {
 for target in "$instance" "$instance-rollback" "$holder"; do
   if docker container inspect "$target" >/dev/null 2>&1; then echo "Test collision: $target" >&2; exit 1; fi
 done
-for target in "$image" "$shared" "$foreign"; do
+for target in "$image" "$shared" "$foreign" "$pin" "$instance-holder:keep"; do
   if docker image inspect "$target" >/dev/null 2>&1; then echo "Test image collision: $target" >&2; exit 1; fi
 done
 if docker volume inspect "$volume" >/dev/null 2>&1; then echo "Test volume collision: $volume" >&2; exit 1; fi
@@ -89,6 +90,7 @@ second=$(id)
 test "$first" != "$second"
 if docker image inspect "$first" >/dev/null 2>&1; then echo 'Previous untagged image leaked' >&2; docker image inspect -f '{{.Id}} {{json .RepoTags}} {{json .RepoDigests}}' "$first"; exit 1; fi
 assert_active "$second"
+if docker image inspect "$pin" >/dev/null 2>&1; then echo 'Unexpected temporary tag after ordinary deploy' >&2; exit 1; fi
 echo 'PASS: first deploy, same-image redeploy, exact previous image removed after health'
 
 # Other tags and a stopped container reference must prevent removal.
@@ -103,9 +105,22 @@ docker create --name "$holder" -v "$volume:/fixture" "$third" >/dev/null
 fixture d
 deploy_fixture
 fourth=$(id)
-docker image inspect "$third" >/dev/null
-docker container inspect "$holder" >/dev/null
+test "$(docker image inspect -f '{{.Id}}' "$pin")" = "$third"
+test "$(docker container inspect -f '{{.Image}}' "$holder")" = "$third"
+docker start "$holder" >/dev/null
+n=0
+until docker exec "$holder" wget -q -O /dev/null http://127.0.0.1/; do
+  n=$((n+1)); [ "$n" -lt 15 ] || exit 1; sleep 1
+done
+docker stop "$holder" >/dev/null
 docker volume inspect "$volume" >/dev/null
+# A protected shared image must not silently overwrite the recovery tag on
+# the next deploy. Explicitly hand off the holder image to its owner tag.
+if deploy_fixture; then echo 'Expected existing recovery tag refusal' >&2; exit 1; fi
+assert_active "$fourth"
+docker tag "$pin" "$instance-holder:keep"
+docker image rm --no-prune "$pin"
+test "$(docker image inspect -f '{{.Id}}' "$instance-holder:keep")" = "$third"
 test "$(docker image inspect -f '{{.Id}}' "$foreign")" = "$(docker image inspect -f '{{.Id}}' infinite-rampage:ci)"
 assert_active "$fourth"
 echo 'PASS: tagged image, stopped-container reference, unrelated image and volume preserved'
@@ -126,6 +141,7 @@ if deploy_fixture; then echo 'Expected health failure' >&2; exit 1; fi
 assert_active "$fourth"
 test "$(docker container inspect -f '{{.Id}}' "$instance")" = "$running_id"
 docker image inspect "$fourth" >/dev/null
+if docker image inspect "$pin" >/dev/null 2>&1; then echo 'Unexpected pin after successful rollback' >&2; exit 1; fi
 echo 'PASS: unhealthy replacement rolls back exact container and stable tag'
 
 # Public checks are opt-in. Stub ONLY the external URL in this isolated test:
@@ -159,6 +175,7 @@ test "$fifth" != "$fourth"
 if docker image inspect "$fourth" >/dev/null 2>&1; then echo 'Previous image retained after verified HTTPS fixture' >&2; exit 1; fi
 docker volume inspect "$volume" >/dev/null
 docker container inspect "$holder" >/dev/null
+if docker image inspect "$pin" >/dev/null 2>&1; then echo 'Unexpected pin after successful HTTPS fixture' >&2; exit 1; fi
 echo 'PASS: HTTPS response mismatch rolls back; matching fixture allows cleanup (no live TLS test)'
 
 # A nonstandard container must be preserved, not recreated without its volume.

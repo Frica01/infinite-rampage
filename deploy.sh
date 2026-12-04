@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 name=infinite-rampage
 image=$name:local
 backup=$name-rollback
+pin=$name:rollback
 port=8088
 publish="$port:80"
 public=https://rampage.frica01.cn
@@ -21,6 +22,8 @@ fi
 old_id=
 old_image=
 prior_tag=
+protected_image=
+pinned=0
 new_image=
 built=0
 new_id=
@@ -39,9 +42,10 @@ finish() {
       if [ "$running" -eq 1 ]; then docker start "$old_id" || failed=1; fi
     fi
     # Restore the previous stable tag even if a new image was already built.
-    if [ "$built" -eq 1 ]; then
-      restore=${prior_tag:-$old_image}
-      if [ -n "$restore" ]; then docker tag "$restore" "$image" || failed=1; fi
+    if [ "$pinned" -eq 1 ]; then
+      if [ "$built" -eq 1 ]; then docker tag "$pin" "$image" || failed=1; fi
+      # Keep the pin if rollback failed; never discard the last recovery reference.
+      if [ "$failed" -eq 0 ]; then docker image rm --no-prune "$pin" || failed=1; fi
     fi
     if [ "$failed" -eq 0 ]; then
       echo '[deploy] failed; previous service/tag restored where present' >&2
@@ -77,6 +81,22 @@ if docker container inspect "$name" >/dev/null 2>&1; then
   fi
 fi
 prior_tag=$(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null || true)
+if docker image inspect "$pin" >/dev/null 2>&1; then
+  echo "[deploy] existing recovery tag $pin; inspect its references before another deployment" >&2
+  exit 1
+fi
+if [ -n "$old_image" ] && [ -n "$prior_tag" ] && [ "$old_image" != "$prior_tag" ]; then
+  echo '[deploy] running image and stable tag differ; reconcile before deployment' >&2
+  exit 1
+fi
+# Some image stores discard the old name/record on retagging even when a
+# container still references it. Pin the exact prior image BEFORE building.
+protected_image=${prior_tag:-$old_image}
+if [ -n "$protected_image" ]; then
+  docker tag "$protected_image" "$pin"
+  pinned=1
+  test "$(docker image inspect -f '{{.Id}}' "$pin")" = "$protected_image"
+fi
 # Build failure leaves the running container untouched.
 docker build -t "$image" .
 built=1
@@ -114,21 +134,44 @@ done
 # The replacement is committed. Cleanup is best-effort, never a reason to
 # take a verified healthy service offline. No force, no prune, no volume rm.
 committed=1
-if [ "$renamed" -eq 1 ]; then
-  if docker rm "$old_id"; then
-    if [ "$old_image" = "$new_image" ]; then
-      echo '[deploy] image unchanged; keeping current image'
-    elif refs=$(docker image inspect -f '{{len .RepoTags}} {{len .RepoDigests}}' "$old_image" 2>/dev/null) && [ "$refs" = '0 0' ]; then
-      if docker image rm --no-prune "$old_image"; then
-        echo "[deploy] removed previous untagged image: $old_image"
+cleanup_ready=1
+if [ "$renamed" -eq 1 ] && ! docker rm "$old_id"; then
+  cleanup_ready=0
+  echo "[deploy] warning: healthy replacement; rollback container and recovery tag retained: $backup" >&2
+fi
+if [ "$cleanup_ready" -eq 1 ] && [ "$pinned" -eq 1 ]; then
+  # Check the pin still points to the exact protected image. No global prune.
+  if pin_id=$(docker image inspect -f '{{.Id}}' "$pin") && [ "$pin_id" = "$protected_image" ] &&
+     tags=$(docker image inspect -f '{{len .RepoTags}}' "$pin") &&
+     users=$(docker container ls -aq --filter "ancestor=$protected_image"); then
+    if [ "$protected_image" = "$new_image" ] || [ "$tags" -gt 1 ]; then
+      # Removing only our temporary tag leaves the stable/foreign tag intact.
+      if docker image rm --no-prune "$pin"; then
+        echo "[deploy] released temporary tag; current or shared image retained: $protected_image"
       else
-        echo "[deploy] warning: previous image retained (in use or removal refused): $old_image" >&2
+        echo "[deploy] warning: recovery tag retained: $pin" >&2
+      fi
+    elif [ -n "$users" ]; then
+      # A stopped container is also a live reference. Keep an inspectable
+      # image even on engines that otherwise drop the untagged record.
+      echo "[deploy] shared container reference; recovery tag retained: $pin ($protected_image)" >&2
+    elif docker image rm --no-prune "$pin"; then
+      # Removing the last tag usually removes the image itself. If the
+      # daemon leaves a dangling record, only remove that exact unreferenced ID.
+      if refs=$(docker image inspect -f '{{len .RepoTags}} {{len .RepoDigests}}' "$protected_image" 2>/dev/null); then
+        if [ "$refs" = '0 0' ] && docker image rm --no-prune "$protected_image"; then
+          echo "[deploy] removed previous image: $protected_image"
+        else
+          echo "[deploy] previous image still referenced or removal refused: $protected_image" >&2
+        fi
+      else
+        echo "[deploy] removed previous image: $protected_image (last tag released; no inspectable record)"
       fi
     else
-      echo "[deploy] previous image has tags/digests or cannot be inspected; retained: $old_image"
+      echo "[deploy] warning: previous image/recovery tag retained: $pin" >&2
     fi
   else
-    echo "[deploy] warning: healthy replacement; rollback container retained: $backup" >&2
+    echo "[deploy] warning: cannot confirm previous image references; recovery tag retained: $pin" >&2
   fi
 fi
 echo "[deploy] healthy: http://localhost:$port"

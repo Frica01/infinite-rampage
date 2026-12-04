@@ -471,7 +471,7 @@
 - Windows 安装 Node.js 22.12 或更高的受支持版本。双击 `start.bat` 安装锁定依赖、构建并打开本地游戏。单独构建执行 `build.bat`。
 - 命令行运行 `npm ci`、`npm run build` 和 `npm run start`。开发时运行 `npm run dev`。本地端口为 8088，正式静态产物在 `dist`。桌面浏览器可用 WebGL 2 时自动启用 Three.js，否则使用 Canvas 回退。
 - 操作使用 A/D、左右方向键、屏幕按钮或左右滑动。按 F 切换阵型，按 Esc 暂停。旧进度由原有 localStorage 键读取，继续沿用先前网址和端口可访问原存档。
-- Docker：Windows 双击 `deploy.bat`（本轮未改）；Linux/macOS 执行 `sh deploy.sh`（需 Docker、curl）。固定容器 `infinite-rampage`、唯一滚动 Tag `infinite-rampage:local`、端口 8088。先构建再切换，健康及实际 HTTP 校验通过后删除旧容器和上一份无 Tag/digest 的未使用镜像（按精确 ID、非强制、`--no-prune`）；相同镜像、其他标签/容器引用、无法确认或清理失败则保留并报告。失败恢复旧容器及固定 Tag，失败镜像可能保留供诊断；不做全局 prune、不删卷、不保证清除历史积累或构建缓存。健康通过后不再保留可立即回滚的旧镜像，正式发布前应另外保存上一干净提交/可重建产物和必要备份。自定义挂载、网络、端口的容器拒绝自动替换；同主机同项目勿并发部署，异常强杀后的锁目录须确认无运行任务后人工处理。
+- Docker：Windows 双击 `deploy.bat`（本轮未改）；Linux/macOS 执行 `sh deploy.sh`（需 Docker、curl）。固定容器 `infinite-rampage`、唯一滚动 Tag `infinite-rampage:local`、端口 8088。先用固定临时 `infinite-rampage:rollback` 引用锁住精确旧镜像再构建切换，健康及实际 HTTP 校验通过后删除旧容器并释放临时 Tag，若仍有无引用悬空记录则按精确 ID 非强制 `--no-prune` 删除；正常完成只保留 `:local`。相同镜像、其他标签/容器引用、无法确认或清理失败则保留并报告。仅剩临时 Tag 且有其他容器引用时保留该 Tag，下次部署拒绝覆盖，须核实并为共享容器保留专属引用后再释放；失败恢复旧容器及固定 Tag，成功回滚释放临时 Tag，回滚不完整保留恢复引用；失败镜像可能保留供诊断；不做全局 prune、不删卷、不保证清除历史积累或构建缓存。健康通过后不再保留可立即回滚的旧镜像，正式发布前应另外保存上一干净提交/可重建产物和必要备份。自定义挂载、网络、端口的容器拒绝自动替换；同主机同项目勿并发部署，异常强杀后的锁目录须确认无运行任务后人工处理。
 - Compose 是独立部署方式（`docker compose up -d --build`），配置仍为固定容器/镜像及 `8088:80`；不要与 `deploy.sh` 混用，Compose 不继承本次脚本的事务回滚和精准清理。
 
 ## 腾讯云部署
