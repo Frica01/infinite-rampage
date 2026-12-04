@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
 import {captureDesktopWebGL} from './desktop-webgl-evidence.mjs'
 import {renderBattle} from '../theme-lab/art.mjs'
-import {themeModelKeys} from '../theme-runtime.mjs'
-import {enemyArt,PALETTE} from '../theme-lab/spec.mjs'
+import {themeModelKeys,themeEnemyKeys,themeSupportKeys,themeHeroKeys,themeSupportTypes,themeWeaponId,enemyThemeKey,supportThemeKey,themeTown,installThemeSelector,lockTheme} from '../theme-runtime.mjs'
+import {themeWeaponShell} from '../theme-weapon.mjs'
+import {enemyArt,PALETTE,WORLD_ART} from '../theme-lab/spec.mjs'
 import {createThemeAsset} from '../theme-models.mjs'
 import {Box3,Vector3,AnimationMixer} from 'three'
 export async function themeEvidence(browser,port,out,engine){
@@ -12,7 +13,9 @@ export async function themeEvidence(browser,port,out,engine){
   await import('../theme-lab/test.mjs');
   // Palette-only luminance proxy: does not replace actual rendered grayscale review.
   const lum=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
-  for(const id of [0,2,3,6,7,8,9,10])assert((lum(enemyArt(id).cloth)+.05)/(lum(PALETTE.road)+.05)>=2.4,'theme cloth/road value contrast '+id);
+  for(const id of Array.from({length:15},(_,i)=>i))assert((lum(enemyArt(id).cloth)+.05)/(lum(PALETTE.road)+.05)>=2.4,'theme cloth/road value contrast '+id);
+  assert.equal(themeHeroKeys.length,4);assert.equal(themeEnemyKeys.length,15);assert.equal(themeSupportKeys.length,10);assert.equal(new Set(themeModelKeys).size,29);
+  const selector={value:'',addEventListener(name,fn){this.change=fn}};installThemeSelector(selector);selector.value='maoshan';selector.change();const fixture={army:[2,1,1,1,1,1,1,1],world:0};lockTheme(fixture);assert.equal(new Set(themeSupportTypes(fixture)).size,8);for(let i=0;i<15;i++)assert.equal(enemyThemeKey(fixture,{kind:i}),'MaoshanEnemy'+i);for(let i=0;i<8;i++)assert.equal(supportThemeKey(fixture,i),'MaoshanSupport'+i);assert.equal(supportThemeKey(fixture,4,true),'MaoshanSupport8');assert.equal(supportThemeKey(fixture,5,true),'MaoshanSupport9');for(let i=0;i<4;i++){fixture.world=i;assert(themeTown(fixture))}assert.equal(WORLD_ART.length,4);for(let i=0;i<9;i++){assert.equal(themeWeaponId(fixture,i),i);const shell=themeWeaponShell(i,new Vector3(.3,.4,.8),new Vector3(0,0,0),1);assert(shell?.children.length>1);const bounds=new Box3().setFromObject(shell);assert(!bounds.isEmpty());assert(bounds.getSize(new Vector3()).toArray().every(Number.isFinite))}
   for(const key of themeModelKeys){
    const asset=createThemeAsset(key),bounds=new Box3().setFromObject(asset.frame),size=bounds.getSize(new Vector3());
    assert(Math.abs(size.y-1)<1e-5&&Math.abs(bounds.min.y)<1e-5&&Number.isFinite(asset.footprint)&&asset.footprint>0,key+' normalization');
@@ -49,7 +52,12 @@ export async function themeEvidence(browser,port,out,engine){
     assert.equal((await snap()).theme,theme);
     await captureDesktopWebGL(page,resolve(out,'theme-'+theme+'-'+width+'x'+height+'-'+results.length+'.png'),engine,width);
     results.push({mode:'THEME III controlled A/B/A fixture, natural entry',width,height,...v});
-    if(theme==='maoshan'){await page.evaluate(()=>{s.weapon=2;draw(0)});assert.equal((await snap()).weaponArt,2);await captureDesktopWebGL(page,resolve(out,'theme-III-bell-'+width+'x'+height+'.png'),engine,width);}
+    if(theme==='maoshan'){await page.evaluate(()=>{s.weapon=2;draw(0)});assert.equal((await snap()).weaponArt,2);await captureDesktopWebGL(page,resolve(out,'theme-III-bell-'+width+'x'+height+'.png'),engine,width);
+      await page.evaluate(()=>{s.enemies=[];const old=Math.random;Math.random=()=>.91;try{for(const [i,k] of [1,4,5,11,12,13,14].entries())enemy(false,k,[-1,0,1,2][i%4],.22+i*.067)}finally{Math.random=old}s.army=[2,1,1,1,1,1,1,1];s.team=9;s.support=[];s.world=1;draw(0)});
+      await page.waitForFunction(()=>{draw(0);return window.__battleRenderStats?.themeEnemyCount>=6&&window.__battleRenderStats?.themeSupportCount>=8});
+      const expanded=await snap();assert(expanded.town);results.push({mode:'THEME III expanded enemy and eight support fixture',width,height,...expanded});await captureDesktopWebGL(page,resolve(out,'theme-III-expanded-'+width+'x'+height+'.png'),engine,width);
+      for(let i=0;i<9;i++){await page.evaluate(i=>{s.weapon=i;s.world=i%4;draw(0)},i);await page.waitForFunction(i=>{draw(0);return window.__battleRenderStats?.themeWeapon===i&&window.__battleRenderStats?.themeTown===true},i);await captureDesktopWebGL(page,resolve(out,'theme-III-weapon-'+i+'-'+width+'x'+height+'.png'),engine,width)}
+    }
    }
    await page.evaluate(()=>{menu();const el=document.getElementById('themeSetting');el.value='maoshan';el.dispatchEvent(new Event('change'))});
    await page.reload();await page.waitForFunction(()=>document.querySelector('#bootScreen')?.dataset.state==='ready');assert.equal(await page.locator('#themeSetting').inputValue(),'maoshan');

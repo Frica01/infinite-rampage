@@ -33,3 +33,5 @@
 
 ### THEME III 原创候选（2026-12-04）
 - theme-lab/spec.mjs 色板/ID、theme-models.mjs 程序化原创角色、theme-weapon.mjs 原创法器及battle-world.mjs/visuals.js国风屋檐/Canvas表现；无外部下载、无演员肖像/IP、无新纹理/依赖/音源。源即运行时生成输入，无单独GLB导出；精确Git blob/tree追溯，最终发布前实际资源/截图/体积与哈希检查。当前仅预览，不代表批准生产。
+
+- THEME III 全面觉醒：新增程序化原创低多边形和Canvas路径（theme-models.mjs/theme-runtime.mjs/theme-weapon.mjs/theme-lab/spec.mjs/battle-world.mjs/visuals.js），无外部图片、模型、音频、字体或新依赖；沿用原资产作经典与武器挂载来源。具体提交及实际CI证据见CONTEXT.md；候选非正式发布。

@@ -3,6 +3,7 @@ import { chamferedFacade, facadeTint } from './cartoon-style.mjs'
 import { laneWidth, roadsideCenter, worldLaneCount, worldLaneCenter } from './battle-view.mjs'
 import { weatherProfiles, weatherCapacity, weatherBudget, sampleWeather } from './weather-visuals.mjs'
 import { streetLayout, streetShift } from './dopamine-street.mjs'
+import {worldArt} from './theme-lab/spec.mjs'
 
 const palettes = [
   // Cyan city / violet neon / coral lava / jade alien: keep road darker and less chromatic than props.
@@ -308,28 +309,31 @@ export function createBattleWorld(scene, assets, roadDistance) {
     [['Rock_Large_1',3.65],['Tree_Lava_1',1.13],['Rock_Large_2',2.65],['TrafficBarrier_1',.9]],
     [['Tree_Floating_1',2.8],['Rock_Large_2',1.13],['GeodesicDome',1.8],['SolarPanel_Structure',1.45]],
   ]
-  let palette = -1, townActive=false,town=null, transitionAt=-Infinity, bossMix=0,lastVisualTime=null;
+  let palette = -1, townActive=false,town=null,towns=[], transitionAt=-Infinity, bossMix=0,lastVisualTime=null;
   const previousFog=new T.Color(),previousSky=new T.Color(),townFog=new T.Color('#536D75'),townSky=new T.Color('#253B4C');
   const lightState = battleAtmosphere(0, 0)
-  function createTown(){
-    const group=new T.Group(),walls=[],eaves=[],posts=[];scene.add(group);
+  function createTown(index){
+    const art=worldArt(index),group=new T.Group(),walls=[],eaves=[],posts=[];scene.add(group);
     for(const side of [-1,1])for(let i=0;i<24;i++){
       const z=8-i*repeat/12,x=side*(8.9+(i%3)*2.4),w=3.4+(i%3)*.65,h=2.0+(i%4)*.40,d=3.9;
+      if(index===1){for(let j=0;j<3;j++){const xx=x+(j-1)*.73,hh=h*(1.7+j*.24);walls.push([xx,hh/2,z,.19,hh,.19]);for(let q=1;q<4;q++)posts.push([xx,hh*q/4,z,.24,.065,.24,0,new T.Color(art.near)]);eaves.push([xx+.34,hh*.78,z,.95,.48,.56,side*.40]);eaves.push([xx-.34,hh*.59,z,.85,.39,.48,-side*.40])}continue;}
+      if(index===3){for(const side2 of [-1,1])walls.push([x+side2*w*.37,h*.72,z,.60,h*1.44,d*.40]);eaves.push([x,h*1.49,z,w+.50,.36,d*.55]);posts.push([x,h*1.43,z-side*.90,.40,.40,.18,0,new T.Color(art.window)]);if(i%3===0)walls.push([x,h*.30,z-.85,w*.36,h*.60,.66]);continue;}
       walls.push([x,h/2,z,w,h,d]);
       const roofHeight=h*.48;
       eaves.push([x,h+roofHeight*.5-.035,z,w+.70,roofHeight,d+.68]);
-      const frontage=x-side*(w*.5+.035),dark=new T.Color('#465754'),amber=new T.Color('#B9A477');
+      const frontage=x-side*(w*.5+.035),dark=new T.Color(index===0?'#465754':art.near),amber=new T.Color(index===0?'#B9A477':art.window);
       for(const s of [-1,1])posts.push([frontage,h*.46,z+s*d*.34,.12,h*.89,.15,0,dark]);
       posts.push([frontage,h*.73,z,.10,.09,d*.78,0,dark]);
       posts.push([frontage,h*.49,z,.075,h*.27,d*.31,0,amber]);
       posts.push([frontage-side*.055,h*.49,z,.085,h*.27,.065,0,dark]);
+      if(index===2)for(const k of [-1,1]){posts.push([frontage-side*.12,h*.78,z+k*d*.30,.32,.48,.32,0,amber]);posts.push([frontage-side*.12,h*.52,z+k*d*.30,.07,.17,.07,0,dark])}
     }
-    const wall=batch(group,new T.MeshStandardMaterial({color:'#697D75',roughness:.91}),walls);
+    const wall=batch(group,new T.MeshStandardMaterial({color:art.wall,roughness:.91}),walls);
     // One shared extruded roof silhouette per house; three batches total as before.
     const profile=new T.Shape();
     profile.moveTo(-.5,-.20);profile.lineTo(-.38,-.30);profile.lineTo(-.22,-.02);profile.lineTo(0,.5);profile.lineTo(.22,-.02);profile.lineTo(.38,-.30);profile.lineTo(.5,-.20);profile.lineTo(.44,-.48);profile.lineTo(-.44,-.48);profile.closePath();
     const roofShape=new T.ExtrudeGeometry(profile,{depth:1,bevelEnabled:false,steps:1,curveSegments:1});roofShape.translate(0,0,-.5);
-    const roof=batch(group,new T.MeshStandardMaterial({color:'#2F4D58',roughness:.91}),eaves,false,roofShape);
+    const roof=batch(group,new T.MeshStandardMaterial({color:art.roof,roughness:.91}),eaves,false,index===3?geometry:roofShape);if(index===3)roofShape.dispose();
     const timber=batch(group,new T.MeshStandardMaterial({color:'#ffffff',roughness:.90}),posts);
     for(const m of [wall,roof,timber])m.frustumCulled=false;
     return {group,count:walls.length+eaves.length+posts.length};
@@ -345,8 +349,8 @@ export function createBattleWorld(scene, assets, roadDistance) {
     structures.color.set(facade)
     signal.color.set(glow)
     city.visible = cityLights.visible = !maoshan&&index < 2;
-    if(maoshan){roadMaterial.color.set('#68797A');concrete.color.set('#536D67');lines.color.set('#BCB99D');if(!town)town=createTown()}
-    if(town)town.group.visible=maoshan;
+    if(maoshan){const art=worldArt(index);roadMaterial.color.set(index===0?'#68797A':art.road);concrete.color.set(art.ground);if(!towns[index])towns[index]=createTown(index);town=towns[index]}
+    for(const item of towns)if(item)item.group.visible=maoshan&&item===town;
     lines.color.set(['#b4b8b2','#aaa6be','#c3ad97','#b0c6bf'][index])
     for (const item of props) item.model?.removeFromParent()
     props.length = 0
@@ -360,14 +364,14 @@ export function createBattleWorld(scene, assets, roadDistance) {
   function update(index, travelTime, quality, weather={}) {
     index=palettes[index]?index:0;
     const visualTime=weather.time??travelTime,delta=lastVisualTime===null?0:Math.max(0,Math.min(.1,visualTime-lastVisualTime));
-    const maoshan=Boolean(weather.maoshan&&index===0);
+    const maoshan=Boolean(weather.maoshan);
     if(index!==palette||maoshan!==townActive){if(palette>=0){previousFog.copy(lightState.fog);previousSky.copy(lightState.sky);transitionAt=visualTime;}palette=index;townActive=maoshan;setWorld(index,maoshan)}
     else if(lastVisualTime!==null&&visualTime<lastVisualTime){transitionAt=-Infinity;bossMix=0;}
     lastVisualTime=visualTime;
     bossMix+=(Number(Boolean(weather.boss))-bossMix)*(1-Math.exp(-delta*5));
     const distance = roadDistance(travelTime)
     const lighting = battleAtmosphere(index, travelTime, lightState)
-    if(maoshan){lighting.fog.lerp(townFog,.66);lighting.sky.lerp(townSky,.72);town.group.position.z=distance%repeat;}
+    if(maoshan){const art=worldArt(index);townFog.set(index===0?'#536D75':art.horizon);townSky.set(art.sky);lighting.fog.lerp(townFog,.66);lighting.sky.lerp(townSky,.72);town.group.position.z=distance%repeat;}
     const mix=Math.max(0,Math.min(1,(visualTime-transitionAt)/.75));
     if(mix<1){lighting.fog.lerp(previousFog,1-mix);lighting.sky.lerp(previousSky,1-mix)}
     const uniforms = sky.material.uniforms

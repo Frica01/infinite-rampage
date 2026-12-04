@@ -313,7 +313,7 @@ export function createBattleRenderer(canvas, adapters) {
       const tank = type === 4, vehicle = tank || type === 5
       const evolved = item.phase==='leaving' ? Boolean(actors.get(item.id)?.squadEvolved) : vehicle && state.army[type] >= 3
       const classicKey = tank && evolved ? 'Vehicle_Truck_Armored' : unitModels[type] ?? heroModels[state.role]
-      const baseKey=availableThemeKey(!vehicle?(isHero?heroThemeKey(state):supportThemeKey(state,type)):null,classicKey)
+      const baseKey=availableThemeKey(isHero?(vehicle?null:heroThemeKey(state)):supportThemeKey(state,type,evolved),classicKey)
       const themedHero=baseKey.startsWith('MaoshanHero'),themedSupport=baseKey.startsWith('MaoshanSupport')
       const actor = obtain(item.id, baseKey)
       if (!actor) continue
