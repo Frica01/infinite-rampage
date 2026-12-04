@@ -11,5 +11,6 @@ run('s.buildPoints=[3,0,0,0,0,0];refreshTacticalStrip(s)');assert(!els.heroEpicH
 run('s.heroEpic=true;refreshTacticalStrip(s)');assert(!els.heroEpicHUD.hidden&&els.heroEpicHUD.textContent.includes('命运编译者'));
 run('start("endless")');assert(els.heroEpicHUD.hidden);
 const sh=fs.readFileSync('deploy.sh','utf8'),bat=fs.readFileSync('deploy.bat','utf8'),nginx=fs.readFileSync('nginx.conf','utf8');
-assert(sh.indexOf('docker build')<sh.indexOf('docker stop'));assert(sh.includes('trap rollback EXIT'));assert(bat.indexOf('docker build')<bat.indexOf('docker stop'));assert(bat.includes(':rollback'));assert(nginx.includes('immutable')&&nginx.includes('no-cache')&&nginx.includes('=404'));
-console.log('PASS: pixel budget, progressive HUD, build-before-stop and cache/rollback configuration');
+const commands=sh.split('\n').map(x=>x.trim()).filter(x=>x.startsWith('docker compose '));
+assert.deepEqual(commands,['docker compose -f "$COMPOSE_FILE" down --rmi all','docker compose -f "$COMPOSE_FILE" build','docker compose -f "$COMPOSE_FILE" up -d']);assert(sh.includes('set -eu')&&sh.includes('COMPOSE_FILE="compose.yaml"'));assert(!/down[^\n]*\s-v(?:\s|$)|docker\s+(?:system|volume)\s+prune|trap rollback/.test(sh));assert(bat.indexOf('docker build')<bat.indexOf('docker stop'));assert(bat.includes(':rollback'));assert(nginx.includes('immutable')&&nginx.includes('no-cache')&&nginx.includes('=404'));
+console.log('PASS: pixel budget, progressive HUD, approved simple Compose order, Windows rollback and cache configuration');
