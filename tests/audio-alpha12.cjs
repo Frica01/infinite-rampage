@@ -41,17 +41,18 @@ advance(83);assert(run('battleAudio.stats().voices===0&&battleAudio.stats().ordi
 console.log('PASS: saturated real fallback graph reserves both skills and restores ordinary mix');
 
 // SOUND REVOLUTION: actual generator bytes, not browser mock or physical speaker certification.
-for(const [type,fn] of [['playerBlink','martialSkillWave'],['airstrike','martialFoleyWave'],['airstrike','martialSkillWave']]){
+for(const [type,fn] of [['playerBlink','martialFoleyWave'],['playerBlink','martialSkillWave'],['airstrike','martialFoleyWave'],['airstrike','martialSkillWave']]){
  const b=run(fn+'('+JSON.stringify(type)+')'),v=new DataView(b),rate=v.getUint32(24,true),samples=Array.from({length:(b.byteLength-44)/2},(_,i)=>v.getInt16(44+i*2,true)/32768);
  const tag=at=>String.fromCharCode(...new Uint8Array(b,at,4));assert.equal(tag(0),'RIFF');assert.equal(tag(8),'WAVE');assert.equal(tag(12),'fmt ');assert.equal(tag(36),'data');assert.equal(v.getUint32(4,true),b.byteLength-8);assert.equal(v.getUint32(40,true),b.byteLength-44);assert.equal(v.getUint16(20,true),1);
- assert.equal(rate,24000);assert.equal(v.getUint16(22,true),1);assert.equal(v.getUint16(34,true),16);assert.equal(samples.length/rate,type==='playerBlink'?.42:2.18);
+ assert.equal(rate,24000);assert.equal(v.getUint16(22,true),1);assert.equal(v.getUint16(34,true),16);assert.equal(samples.length/rate,type==='playerBlink'?(fn==='martialSkillWave'?.66:.42):2.18);
  assert(samples.every(Number.isFinite));const peak=samples.reduce((m,x)=>Math.max(m,Math.abs(x)),0);assert(peak>.8&&peak<.86);
  // 4x windowed-sinc interpolation is a conservative local intersample-peak proxy; browser decode gate remains unchanged.
  let interpolated=peak;for(const frac of [.25,.5,.75]){const taps=Array.from({length:16},(_,k)=>{const d=k-7-frac;return Math.sin(Math.PI*d)/(Math.PI*d)*(.5+.5*Math.cos(Math.PI*d/8))});const sum=taps.reduce((a,b)=>a+b,0);for(let i=0;i<samples.length;i++){let y=0;for(let k=0;k<16;k++)y+=(samples[i+k-7]||0)*taps[k]/sum;interpolated=Math.max(interpolated,Math.abs(y))}}assert(interpolated<.97,'intersample overshoot '+type+' '+interpolated);
  const w=2*Math.PI*500/rate,c=Math.cos(w),alpha=Math.sin(w)/Math.sqrt(2),b0=(1+c)/2/(1+alpha),b1=-(1+c)/(1+alpha),a1=-2*c/(1+alpha),a2=(1-alpha)/(1+alpha);let x1=0,x2=0,y1=0,y2=0;
  const mid=samples.map(x=>{const y=b0*x+b1*x1+b0*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=y;return y});
  const rms=(start,end)=>{const a=mid.slice(Math.round(start*rate),Math.round(end*rate));return Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length)};
- const blink=type==='playerBlink',voice=type==='airstrike'&&fn==='martialSkillWave';assert(rms(0,.1)>(voice?.05:blink?.24:.21),'weak initial cue '+type);assert(rms(blink?.1:.62,blink?.23:.92)>(blink?.26:.22),'weak impact '+type);assert(rms(blink?.23:1,blink?.39:1.6)>(voice?.11:blink?.08:.09),'weak arrival/aftershock '+type);
+ const blink=type==='playerBlink',voice=type==='airstrike'&&fn==='martialSkillWave',blinkVoice=blink&&fn==='martialSkillWave';assert(rms(0,.1)>(blinkVoice?.20:voice?.05:blink?.24:.21),'weak initial cue '+type);assert(rms(blink?.1:.62,blink?.23:.92)>(blinkVoice?.18:blink?.26:.22),'weak impact '+type);assert(rms(blink?.23:1,blink?.39:1.6)>(blinkVoice?.15:voice?.11:blink?.08:.09),'weak arrival/aftershock '+type);
+ if(blinkVoice){assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(b)).digest('hex'),'1b28c624c876c03775357ac630bf03a06cd030dcff89100a0d8880b9c865fb66');assert(rms(.02,.60)>.18,'weak sustained blink voice mix');assert(rms(.39,.60)>.18,'truncated blink voice tail');}
  if(voice){assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(b)).digest('hex'),'90661dc711467ed457a2506ae45da8013b340cf28ab8ac08a8a3a0e4aeaa8259');assert(rms(.2,1.8)>.14,'weak sustained voice mix');}
  assert.deepEqual(Array.from(new Uint8Array(b)),Array.from(new Uint8Array(run(fn+'('+JSON.stringify(type)+')'))),'deterministic original source');
 }

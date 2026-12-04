@@ -9,7 +9,7 @@ export async function dopamineAirstrikeEvidence(browser,port,out,engine){
   page.on('pageerror',e=>errors.push(e.message));
   try{
    await page.goto('http://127.0.0.1:'+port+'/?view=0');await page.mouse.click(3,3);await page.waitForFunction(()=>battleAudio.stats().calloutReady===2,undefined,{timeout:15000});await page.waitForFunction(e=>window.__battleRenderStats?.engine===e,engine,{timeout:60000});
-   const effects=await page.evaluate(()=>battleAudio.stats().skillEffects);assert.equal(effects.length,2);assert(effects.every(x=>Number.isFinite(x.rms)&&x.rms>.025&&x.peak>.25&&x.peak<=1&&x.sampleRate>=22050));assert(effects.some(x=>x.type==='playerBlink'&&Math.abs(x.duration-.42)<.01)&&effects.some(x=>x.type==='airstrike'&&Math.abs(x.duration-2.18)<.01));
+   const effects=await page.evaluate(()=>battleAudio.stats().skillEffects);assert.equal(effects.length,2);assert(effects.every(x=>Number.isFinite(x.rms)&&x.rms>.025&&x.peak>.25&&x.peak<=1&&x.sampleRate>=22050));assert(effects.some(x=>x.type==='playerBlink'&&Math.abs(x.duration-.66)<.01)&&effects.some(x=>x.type==='airstrike'&&Math.abs(x.duration-2.18)<.01));
    if(width===390){for(const type of ['playerBlink','airstrike']){const bytes=await page.evaluate(type=>Array.from(new Uint8Array(martialSkillWave(type))),type);await writeFile(resolve(out,'martial-'+type+'.wav'),Buffer.from(bytes))}}
    await page.evaluate(()=>{start('endless');s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=9;s.crit=0;
     for(let i=0;i<25;i++){enemy(false,0,0,.4);damage(s.enemies.at(-1),1e12)}s.enemies=[];s.defeated=[];
