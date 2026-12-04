@@ -70,6 +70,18 @@ async function verifyBoot(browser,port,out,assetRequests){
    report.push({case:'held critical script',viewport,pending,complete})
   }finally{release();await page.close()}
  }
+ // CSS is no longer a render-blocking dependency of the bootstrap HTML.
+ const cssPage=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
+ let releaseCss,seenCss;const cssHeld=new Promise(r=>releaseCss=r),cssSeen=new Promise(r=>seenCss=r)
+ try{
+  await cssPage.route(/\/assets\/[^/]+\.css(?:\?.*)?$/,async route=>{seenCss();await cssHeld;await route.continue()})
+  await cssPage.goto(url+'?boot=css',{waitUntil:'commit'})
+  await Promise.race([cssSeen,new Promise((_,reject)=>setTimeout(()=>reject(Error('stylesheet request not observed')),20000))])
+  await cssPage.waitForFunction(()=>document.querySelector('#bootScreen')&&!document.querySelector('#bootScreen').hidden)
+  const pending=await snapshot(cssPage);assert.equal(pending.progress,0);assert(pending.inert&&pending.menuVisibility==='hidden')
+  await cssPage.screenshot({path:resolve(out,'boot-before-styles.png')})
+  releaseCss();await ready(cssPage);report.push({case:'bootstrap visible before game CSS',pending,complete:await snapshot(cssPage)})
+ }finally{releaseCss();await cssPage.close()}
  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
  const gameAsset=/\/assets\/game-[^/]+\.js(?:\?.*)?$/
  try{
@@ -85,6 +97,15 @@ async function verifyBoot(browser,port,out,assetRequests){
   await page.locator('#campaign').click();await page.waitForFunction(()=>phase==='play'&&s.t>.1)
   report.push({case:'critical failure and reload recovery',failed,recovered})
  }finally{await page.close()}
+ const modulePage=await browser.newPage({viewport:{width:844,height:390},reducedMotion:'reduce'})
+ try{
+  await modulePage.route('**/*',route=>route.request().resourceType()==='script'?route.abort('failed'):route.continue())
+  await modulePage.goto(url+'?boot=entry-failed')
+  await modulePage.waitForFunction(()=>document.querySelector('#bootScreen')?.dataset.state==='failed',undefined,{timeout:20000})
+  const failed=await snapshot(modulePage);assert.equal(failed.progress,0);assert(failed.inert&&!failed.screenHidden);assert(await modulePage.locator('#bootRetry').isVisible())
+  await modulePage.screenshot({path:resolve(out,'boot-entry-failed.png')})
+  report.push({case:'entry module unavailable',failed})
+ }finally{await modulePage.close()}
  return report
 }
 
