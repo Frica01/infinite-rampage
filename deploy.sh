@@ -22,6 +22,7 @@ old_id=
 old_image=
 prior_tag=
 new_image=
+built=0
 new_id=
 renamed=0
 running=0
@@ -38,7 +39,7 @@ finish() {
       if [ "$running" -eq 1 ]; then docker start "$old_id" || failed=1; fi
     fi
     # Restore the previous stable tag even if a new image was already built.
-    if [ -n "$new_image" ]; then
+    if [ "$built" -eq 1 ]; then
       restore=${prior_tag:-$old_image}
       if [ -n "$restore" ]; then docker tag "$restore" "$image" || failed=1; fi
     fi
@@ -78,13 +79,14 @@ fi
 prior_tag=$(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null || true)
 # Build failure leaves the running container untouched.
 docker build -t "$image" .
+built=1
 new_image=$(docker image inspect -f '{{.Id}}' "$image")
 if [ -n "$old_id" ]; then
   docker rename "$old_id" "$backup"
   renamed=1
   if [ "$running" -eq 1 ]; then docker stop "$old_id"; fi
 fi
-new_id=$(docker create --name "$name" -p "$publish" --restart unless-stopped "$image")
+new_id=$(docker create --name "$name" -p "$publish" --restart unless-stopped "$new_image")
 docker start "$new_id"
 # Compare real host HTTP with the just-started container; optional HTTPS uses
 # normal certificate validation, never reaches production in default CI/local mode.
@@ -94,10 +96,13 @@ healthy() {
   [ -n "$expected" ] || return 1
   local_html=$(curl -fsS --max-time 5 "http://127.0.0.1:$port/") || return 1
   [ "$local_html" = "$expected" ] || return 1
-  [ "$(curl -fsS --max-time 5 "http://127.0.0.1:$port/healthz")" = ok ] || return 1
+  local_health=$(curl -fsS --max-time 5 "http://127.0.0.1:$port/healthz") || return 1
+  [ "$local_health" = ok ] || return 1
   if [ "$check_https" -eq 1 ]; then
-    [ "$(curl -fsS --max-time 5 "$public/healthz")" = ok ] || return 1
-    [ "$(curl -fsS --max-time 5 "$public/")" = "$expected" ] || return 1
+    public_health=$(curl -fsS --max-time 5 "$public/healthz") || return 1
+    [ "$public_health" = ok ] || return 1
+    public_html=$(curl -fsS --max-time 5 "$public/") || return 1
+    [ "$public_html" = "$expected" ] || return 1
   fi
 }
 i=0

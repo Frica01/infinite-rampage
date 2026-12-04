@@ -67,7 +67,10 @@ assert_active() {
   test "$(docker container inspect -f '{{.Image}}' "$instance")" = "$1"
   test "$(id)" = "$1"
   test "$(docker container inspect -f '{{.State.Running}}' "$instance")" = true
-  test "$(curl -fsS "http://127.0.0.1:$port/healthz")" = ok
+  attempt=0
+  until response=$(curl -fsS --max-time 3 "http://127.0.0.1:$port/healthz") && [ "$response" = ok ]; do
+    attempt=$((attempt+1)); [ "$attempt" -lt 20 ] || exit 1; sleep 1
+  done
   if docker container inspect "$instance-rollback" >/dev/null 2>&1; then echo 'Unexpected rollback container' >&2; exit 1; fi
 }
 fixture a
@@ -154,3 +157,16 @@ if docker image inspect "$fourth" >/dev/null 2>&1; then echo 'Previous image ret
 docker volume inspect "$volume" >/dev/null
 docker container inspect "$holder" >/dev/null
 echo 'PASS: HTTPS response mismatch rolls back; matching fixture allows cleanup (no live TLS test)'
+
+# A nonstandard container must be preserved, not recreated without its volume.
+docker rm -f "$instance" >/dev/null
+docker run -d --name "$instance" -p "$port:80" -v "$volume:/fixture" "$fifth" >/dev/null
+mounted_id=$(docker container inspect -f '{{.Id}}' "$instance")
+fixture refused-custom
+if deploy_fixture; then echo 'Expected custom mount refusal' >&2; exit 1; fi
+test "$(docker container inspect -f '{{.Id}}' "$instance")" = "$mounted_id"
+test "$(docker container inspect -f '{{.State.Running}}' "$instance")" = true
+test "$(docker container inspect -f '{{len .Mounts}}' "$instance")" = 1
+test "$(id)" = "$fifth"
+docker volume inspect "$volume" >/dev/null
+echo 'PASS: existing custom mounted service and stable tag untouched'
