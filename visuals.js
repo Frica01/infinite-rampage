@@ -180,9 +180,9 @@ function drawBattleBackdrop2d(ctx,w,h,world,index,time,maoshan=false){
   ctx.beginPath();ctx.moveTo(0,base);
   for(let i=0;i<=24;i++){
    const x=w*i/24,edge=Math.min(1,Math.abs(i-12)/5),seed=Math.abs(Math.sin(i*1.81+layer*3.2)*Math.cos(i*.61+layer));
-   const peak=(index<2?seed:index===2?Math.abs(Math.sin(i*.86+layer)*Math.cos(i*.37)):Math.pow(Math.abs(Math.sin(i*.73+layer)),3))*edge;
+   const peak=(maoshan?(.32+.68*Math.abs(Math.sin(i*.48+layer*1.1)))*Math.abs(Math.cos(i*.27+layer*.7)):index<2?seed:index===2?Math.abs(Math.sin(i*.86+layer)*Math.cos(i*.37)):Math.pow(Math.abs(Math.sin(i*.73+layer)),3))*edge;
    const y=base-amp*peak;
-   if(index<2&&i>0)ctx.lineTo(x-w/24,y);ctx.lineTo(x,y);
+   if(!maoshan&&index<2&&i>0)ctx.lineTo(x-w/24,y);ctx.lineTo(x,y);
   }
   ctx.lineTo(w,base);ctx.lineTo(0,base);ctx.closePath();ctx.fill();
  }
@@ -196,7 +196,7 @@ function drawBattleRoad2d(ctx,P,w,h,index,time,maoshan=false){
   const z=1-(11-n+shift-first)/12, i=(11-n-first+24)%12;
   for(const side of [-1,1]){
    const a=P(laneCenter+side*(laneCount/2+.65+(i%3)*.38),z),bw=(36+(i%3)*12)*a.k,bh=(53+(i*29)%105)*a.k;
-   if(maoshan){const x=a.x-bw/2,y=a.y-bh*.48;ctx.fillStyle='#697D75';ctx.fillRect(x,y,bw,bh*.48);scenePolygon2d(ctx,[{x:x-bw*.16,y:y+2*a.k},{x:x+bw*.13,y:y-bh*.19},{x:x+bw*.87,y:y-bh*.19},{x:x+bw*1.16,y:y+2*a.k}],'#2F4D58');ctx.fillStyle='#465754';ctx.fillRect(x+bw*.20,y+bw*.13,bw*.10,bh*.36);ctx.fillRect(x+bw*.70,y+bw*.13,bw*.10,bh*.36);ctx.fillStyle='#D6BE8280';ctx.fillRect(x+bw*.39,y+bw*.18,bw*.22,bh*.13);}
+   if(maoshan){const x=a.x-bw/2,y=a.y-bh*.48;ctx.fillStyle='#697D75';ctx.fillRect(x,y,bw,bh*.48);scenePolygon2d(ctx,[{x:x-bw*.18,y:y-bh*.05},{x:x+bw*.04,y:y+bh*.02},{x:x+bw*.28,y:y-bh*.23},{x:x+bw*.72,y:y-bh*.23},{x:x+bw*.96,y:y+bh*.02},{x:x+bw*1.18,y:y-bh*.05},{x:x+bw*1.08,y:y+bh*.07},{x:x-bw*.08,y:y+bh*.07}],'#2F4D58');ctx.fillStyle='#465754';ctx.fillRect(x+bw*.20,y+bw*.13,bw*.10,bh*.36);ctx.fillRect(x+bw*.70,y+bw*.13,bw*.10,bh*.36);ctx.fillStyle='#D6BE8280';ctx.fillRect(x+bw*.39,y+bw*.18,bw*.22,bh*.13);}
    else if(index<2){
     const x=a.x-bw/2,y=a.y-bh,depth=side*8*a.k;
     ctx.fillStyle=p.near;ctx.fillRect(x,y,bw,bh);

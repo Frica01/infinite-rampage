@@ -315,12 +315,22 @@ export function createBattleWorld(scene, assets, roadDistance) {
     const group=new T.Group(),walls=[],eaves=[],posts=[];scene.add(group);
     for(const side of [-1,1])for(let i=0;i<24;i++){
       const z=8-i*repeat/12,x=side*(8.9+(i%3)*2.4),w=3.4+(i%3)*.65,h=2.0+(i%4)*.40,d=3.9;
-      walls.push([x,h/2,z,w,h,d]);eaves.push([x,h+.13,z,w+.70,.26,d+.68]);eaves.push([x,h+.50,z,w+.15,.48,d+.12]);eaves.push([x,h+.84,z,w*.48,.20,d*.80]);
-      for(const s of [-1,1])posts.push([x+s*w*.32,h*.46,z+side*.04,.13,h*.89,d+.04]);
+      walls.push([x,h/2,z,w,h,d]);
+      const roofHeight=h*.48;
+      eaves.push([x,h+roofHeight*.5-.035,z,w+.70,roofHeight,d+.68]);
+      const frontage=x-side*(w*.5+.035),dark=new T.Color('#465754'),amber=new T.Color('#B9A477');
+      for(const s of [-1,1])posts.push([frontage,h*.46,z+s*d*.34,.12,h*.89,.15,0,dark]);
+      posts.push([frontage,h*.73,z,.10,.09,d*.78,0,dark]);
+      posts.push([frontage,h*.49,z,.075,h*.27,d*.31,0,amber]);
+      posts.push([frontage-side*.055,h*.49,z,.085,h*.27,.065,0,dark]);
     }
     const wall=batch(group,new T.MeshStandardMaterial({color:'#697D75',roughness:.91}),walls);
-    const roof=batch(group,new T.MeshStandardMaterial({color:'#2F4D58',roughness:.91}),eaves);
-    const timber=batch(group,new T.MeshStandardMaterial({color:'#465754',roughness:.90}),posts);
+    // One shared extruded roof silhouette per house; three batches total as before.
+    const profile=new T.Shape();
+    profile.moveTo(-.5,-.20);profile.lineTo(-.38,-.30);profile.lineTo(-.22,-.02);profile.lineTo(0,.5);profile.lineTo(.22,-.02);profile.lineTo(.38,-.30);profile.lineTo(.5,-.20);profile.lineTo(.44,-.48);profile.lineTo(-.44,-.48);profile.closePath();
+    const roofShape=new T.ExtrudeGeometry(profile,{depth:1,bevelEnabled:false,steps:1,curveSegments:1});roofShape.translate(0,0,-.5);
+    const roof=batch(group,new T.MeshStandardMaterial({color:'#2F4D58',roughness:.91}),eaves,false,roofShape);
+    const timber=batch(group,new T.MeshStandardMaterial({color:'#ffffff',roughness:.90}),posts);
     for(const m of [wall,roof,timber])m.frustumCulled=false;
     return {group,count:walls.length+eaves.length+posts.length};
   }
