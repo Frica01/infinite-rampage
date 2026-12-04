@@ -45,5 +45,8 @@ case "${1:-}" in
     npm run build
     sh tests/v251-docker.sh
     ;;
+  infra)
+    node .github/ci/infra-test.cjs
+    ;;
   *) echo 'Unknown SMART group' >&2; exit 2 ;;
 esac

@@ -127,3 +127,8 @@ description: 游戏项目的版本迭代、AI 接力、测试、GitHub 交付与
 日常生产更新：用户明确授权且项目完成新门禁迁移后，以干净固定SHA的最新成功main SMART及真实累计计划/作业为准，纯文档FAST须追溯有效前序证据，SMART按实际分类及并集；核心/依赖/未知/CI迁移须实际FULL（SMART FULL fallback或精确同tree完整PR证据），重大正式版本/签名/正式发布接力仍须独立FULL（重大版本显式--major）。失败、取消、缺证据/过期、SHA/tree/attempt不符一律阻断。
 
 Codex在本地Git干净checkout运行node .github/ci/release-gate.cjs（重大正式版本加--major），通过且获用户授权后对固定SHA执行git archive、记录包SHA256，SSH上传后核验，解压至目标服务全新临时目录，核实归属、配置、挂载及独立数据后完整替换源码目录（不覆盖混入已删文件、不覆盖独立配置/卷/存档、不误用其他游戏目录），执行sh deploy.sh并检查本机8088/healthz及正式HTTPS；服务器不需要Git/gh。失败保留必要诊断/备份并从上一已验SHA手工重建，不自动部署。
+
+
+## SMART INFRA · 精准工程验收（2026-12-04）
+SMART INFRA（用户2026-12-04明确授权）：发布门禁/已知独立CI分类与审计脚本/工程测试走FAST+infra；精确白名单见policy及plan.selection。infra真实执行Node门禁正反例、路由/入口审计、shell/JS语法、旧发布VM测试及实际运行时dispatcher/policy差分防护，无npm安装/构建/浏览器/GPU/音频。混合取并集，核心/依赖/未知、工作流变更或原运行时dispatcher/policy实质变化仍FULL及原必要迁移门禁；证据不可读/无基线保守FULL。混合FULL+infra在FAST执行infra独立测试，不删原FULL作业。已知失败不能用分类隐去；取消/未执行从最近有效祖先累计重验实际影响范围。用户授权提前合并PR #51不等于旧FULL通过、不成为以后豁免。
+仅替代旧文档对全部CI目录一律FULL的规定；重大正式版本/签名独立FULL、未知及高风险、用户授权和部署证据门禁不变。

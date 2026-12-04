@@ -40,6 +40,32 @@ function readReceipt(repo,run){
   return JSON.parse(cp.execFileSync('unzip',['-p',zip,'ci-plan.json'],{encoding:'utf8',maxBuffer:64*1024}));
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
+
+// Narrow, auditable engineering allowlist. Unknown CI and changes to runtime
+// dispatch/routing still require the original FULL + migration checks.
+const INFRA_PATHS=new Set(['.github/ci/release-gate.cjs','.github/ci/plan.cjs','.github/ci/policy.json','.github/ci/audit-scopes.cjs','.github/ci/smart.sh','.github/ci/infra-test.cjs','tests/v251-release.cjs']);
+const INFRA_RULES=[["^\\.github/ci/(?:release-gate\\.cjs|plan\\.cjs|policy\\.json|audit-scopes\\.cjs|smart\\.sh|infra-test\\.cjs)$",["infra"]],["^tests/v251-release\\.cjs$",["infra"]]];
+function runtimeShell(src){
+ const block=/^  infra\)\n[\s\S]*?^    ;;\n/gm;
+ const matches=[...src.matchAll(block)];
+ if(matches.length>1)throw Error('Duplicate infra case');
+ return src.replace(block,'');
+}
+function runtimePolicy(src){
+ const p=JSON.parse(src),rules=p.rules.filter(([,gs])=>gs.includes('infra'));
+ if(rules.length&&JSON.stringify(rules)!==JSON.stringify(INFRA_RULES))throw Error('Unexpected infra routing rules');
+ return JSON.stringify({repository:p.repository,fullJobs:p.fullJobs,groups:p.groups.filter(x=>x!=='infra'),rules:p.rules.filter(([,gs])=>!gs.includes('infra'))});
+}
+function selection(paths,hasBase,read){
+ const fallback=()=>({groups:['full'],migration:true});
+ if(!hasBase||paths.some(p=>(p.startsWith('.github/ci/')&&!INFRA_PATHS.has(p))||p==='.github/workflows/smart-ci.yml'||p==='tests/scoped-feedback-browser.mjs'))return fallback();
+ try{
+  for(const [p,project] of [['.github/ci/smart.sh',runtimeShell],['.github/ci/policy.json',runtimePolicy]])
+   if(paths.includes(p)&&project(read('base',p))!==project(read('head',p)))return fallback();
+ }catch{return fallback();}
+ return {groups:classify(paths,cfg.rules),migration:false};
+}
+
 function selftest(){
  assert.deepEqual(classify(['README.md','docs/DEPLOYMENT.md','.agents/skills/game-development-workflow/SKILL.md'],cfg.rules),[]);
  assert.deepEqual(classify(['unknown/new-core.ts'],cfg.rules),['full']);
@@ -75,6 +101,13 @@ function selftest(){
  const fullJobs=[ok('FAST CI'),...cfg.fullJobs.map(n=>ok('FULL fallback / '+n))];
  assert(!reusable(fullJobs,['full'],true));
  assert(reusable([...fullJobs,ok('Migration scope audio'),ok('Migration scope effects')],['full'],true));
+ assert.deepEqual(selection(['.github/ci/release-gate.cjs'],true),{groups:['infra'],migration:false});
+ assert.deepEqual(selection(['.github/ci/release-gate.cjs','audio.js'],true),{groups:['audio','infra'],migration:false});
+ assert.deepEqual(selection(['.github/ci/release-gate.cjs','game.js'],true),{groups:['full'],migration:false});
+ assert.deepEqual(selection(['.github/ci/unknown.cjs'],true),{groups:['full'],migration:true});
+ assert.deepEqual(selection(['.github/ci/release-gate.cjs'],false),{groups:['full'],migration:true});
+ assert(reusable([ok('FAST CI'),ok('SMART infra')],['infra']));
+ assert(!reusable([ok('FAST CI')],['infra']));
  console.log('PASS routing, cumulative mixed scope, unknown fallback, group inventory and exact-tree evidence coverage');
 }
 function checkFiles(paths){
@@ -97,15 +130,18 @@ function plan(){
   base=runs.find(r=>r.id!==Number(process.env.GITHUB_RUN_ID)&&r.head_sha!==head&&ancestor(r.head_sha,target))?.head_sha||null;
  }catch(e){console.warn('No proven previous baseline:',e.message)}
  why=base?(isPR?'PR plus cumulative main changes':'cumulative main changes since successful SMART CI'):'no proven baseline; fail closed to FULL';
- let paths=[],groups=['full'];
+ let paths=[];
  if(base){
   paths=cp.execFileSync('git',['diff','--name-only','--no-renames','-z',base,head],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean);
-  groups=classify(paths,cfg.rules);checkFiles(paths);
+  checkFiles(paths);
  }
- // Changing the dispatcher or its new entry point requires migration verification as well as original FULL.
- let verifyScopes=!base||paths.some(p=>/^(?:\.github\/ci\/|\.github\/workflows\/smart-ci\.yml$|tests\/scoped-feedback-browser\.mjs$)/.test(p));
- if(verifyScopes)groups=['full'];
- // Reuse complete successful PR evidence only on an identical tree; never a release receipt.
+ // Both the planner and the release gate use the same actual-diff selection.
+ const read=(side,p)=>git('show',(side==='base'?base:head)+':'+p);
+ const scope=selection(paths,!!base,read);
+ let groups=scope.groups,verifyScopes=scope.migration;
+ // Mixed FULL + engineering work must also exercise the independent engineering suite.
+ if(groups.includes('full')&&paths.some(p=>INFRA_PATHS.has(p)))cp.execFileSync('node',['.github/ci/infra-test.cjs'],{stdio:'inherit'});
+ // Reuse complete successful PR evidence only on an identical tree; never independent major FULL.
  if(groups.length&&process.env.GITHUB_EVENT_NAME==='push'){
   try{const tree=git('rev-parse','HEAD^{tree}'),runs=api('repos/'+repo+'/actions/workflows/smart-ci.yml/runs?event=pull_request&status=success&per_page=30').workflow_runs;
    for(const r of runs){
@@ -124,5 +160,5 @@ function plan(){
  fs.appendFileSync(process.env.GITHUB_OUTPUT,'full='+full+'\ngroups='+JSON.stringify(selected)+'\nverify_scopes='+verifyScopes+'\n');
  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## CI plan\n- Base: '+(base||'unproven')+'\n- Head: '+head+'\n- '+why+'\n- '+(full?'FULL fallback':selected.length?'SMART: '+selected.join(', '):'No game tests selected')+'\n');
 }
-module.exports={classify,reusable,receiptMatches};
+module.exports={classify,reusable,receiptMatches,selection};
 if(require.main===module){selftest();if(process.argv.includes('--plan'))plan();}

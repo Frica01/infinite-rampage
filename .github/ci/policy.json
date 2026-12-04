@@ -99,6 +99,18 @@
         "logic",
         "ui"
       ]
+    ],
+    [
+      "^\\.github/ci/(?:release-gate\\.cjs|plan\\.cjs|policy\\.json|audit-scopes\\.cjs|smart\\.sh|infra-test\\.cjs)$",
+      [
+        "infra"
+      ]
+    ],
+    [
+      "^tests/v251-release\\.cjs$",
+      [
+        "infra"
+      ]
     ]
   ],
   "examples": [
@@ -208,6 +220,54 @@
     [
       ".github/ci/audit-scopes.cjs",
       [
+        "infra"
+      ]
+    ],
+    [
+      ".github/ci/release-gate.cjs",
+      [
+        "infra"
+      ]
+    ],
+    [
+      ".github/ci/plan.cjs",
+      [
+        "infra"
+      ]
+    ],
+    [
+      ".github/ci/policy.json",
+      [
+        "infra"
+      ]
+    ],
+    [
+      ".github/ci/smart.sh",
+      [
+        "infra"
+      ]
+    ],
+    [
+      ".github/ci/infra-test.cjs",
+      [
+        "infra"
+      ]
+    ],
+    [
+      "tests/v251-release.cjs",
+      [
+        "infra"
+      ]
+    ],
+    [
+      ".github/ci/unknown.cjs",
+      [
+        "full"
+      ]
+    ],
+    [
+      ".github/workflows/smart-ci.yml",
+      [
         "full"
       ]
     ]
@@ -219,6 +279,7 @@
     "render",
     "balance",
     "docker",
-    "effects"
+    "effects",
+    "infra"
   ]
 }

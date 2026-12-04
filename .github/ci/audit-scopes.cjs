@@ -21,6 +21,7 @@ function expand(cmd,seen=new Set()){
 for(const body of Object.values(sections))for(const line of body.split('\n'))expand(line.trim().replace(/^ALLOW_SOFTWARE_WEBGL=1 /,''));
 for(const cmd of ['npm test','npm run build','npm run test:ui','npm run test:balance','npm run test:webgl','sh tests/v251-docker.sh']){assert(full.includes('run: '+cmd),'original FULL command absent '+cmd);expand(cmd)}
 exists('scripts/install-build-deps.sh');assert(read('scripts/install-build-deps.sh').includes('npm ci'),'locked install missing');
+assert(sections.infra.trim()==='node .github/ci/infra-test.cjs','Infra must run only independent engineering entry');
 assert(sections.ui.includes('node tests/v246-ui.cjs')&&sections.ui.includes('npm run test:ui'),'UI route must execute static UI + browser');
 assert(!/test:webgl|ALLOW_SOFTWARE_WEBGL|swiftshader/.test(sections.audio),'Audio must not launch full GPU suite');
 assert(sections.audio.includes('node tests/scoped-feedback-browser.mjs audio'),'Audio browser entry missing');

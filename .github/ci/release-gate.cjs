@@ -2,7 +2,7 @@
 // Run on pinned local Git checkout; SSH source snapshot needs no Git.
 const cp=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict');
 const cfg=JSON.parse(fs.readFileSync('.github/ci/policy.json','utf8'));
-const {classify,reusable,receiptMatches}=require('./plan.cjs');
+const {selection,reusable,receiptMatches}=require('./plan.cjs');
 const need=(v,msg)=>{if(!v)throw Error(msg)};
 const hex=x=>typeof x==='string'&&/^[0-9a-f]{40}$/.test(x);
 const green=x=>x&&x.status==='completed'&&x.conclusion==='success';
@@ -11,11 +11,9 @@ const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&JSON.stringify(a.slice().s
 const complete=js=>Array.isArray(js)&&js.length>0&&js.every(j=>j.status==='completed'&&['success','skipped'].includes(j.conclusion));
 const has=(js,n)=>js.some(j=>j.name===n&&green(j));
 function identity(p,r,t){return p&&p.schema===1&&p.repository===cfg.repository&&p.runId===r.id&&p.attempt===r.run_attempt&&p.tree===t&&hex(p.head)&&typeof p.full==='boolean'&&typeof p.verifyScopes==='boolean'&&Array.isArray(p.groups)&&new Set(p.groups).size===p.groups.length&&p.groups.every(g=>cfg.groups.includes(g))&&(!p.full||!p.groups.length)&&(!p.verifyScopes||p.full)}
-function required(p,actual){
- if(!p.base)return {groups:['full'],migration:true};
- need(same(p.paths,actual),'receipt diff mismatch');
- const migration=actual.some(x=>/^(?:\.github\/ci\/|\.github\/workflows\/smart-ci\.yml$|tests\/scoped-feedback-browser\.mjs$)/.test(x));
- return {groups:migration?['full']:classify(actual,cfg.rules),migration};
+function required(p,actual,read){
+ if(p.base)need(same(p.paths,actual),'receipt diff mismatch');
+ return selection(actual,!!p.base,read);
 }
 function covers(p,r,t,js,groups,migration){
  if(!identity(p,r,t)||!complete(js)||!has(js,'FAST CI'))return false;
@@ -38,7 +36,7 @@ function verify(sha,tree,major,io){
   const p=io.receipt(r),js=io.jobs(r);
   need(identity(p,r,t)&&p.head===h&&complete(js)&&has(js,'FAST CI'),'Invalid exact main plan/job receipt: '+h);
   need(p.base===null||hex(p.base)&&p.base!==h&&io.ancestor(p.base,h),'Unproven cumulative ancestor: '+h);
-  const req=required(p,p.base?io.diff(p.base,h):[]);
+  const req=required(p,p.base?io.diff(p.base,h):[],(side,name)=>io.read(side==='base'?p.base:h,name));
   let tested=p,run=r,jobs=js;
   const match=typeof p.why==='string'&&/; reused identical PR tree with all selected checks ([0-9]+)$/.exec(p.why);
   if(match){
@@ -67,7 +65,7 @@ function selftest(){
  for(const [paths,groups,isFull,migration] of [
   [['deploy.sh'],['docker'],false,false],[['README.md'],[],false,false],[['arcade-ui.css'],['ui'],false,false],
   [['audio.js','tests/v251-docker.sh'],['audio','docker'],false,false],[['game.js'],[],true,false],[['new/core.ts'],[],true,false],
-  [['.github/ci/release-gate.cjs'],[],true,true]
+  [['.github/ci/release-gate.cjs'],['infra'],false,false],[['.github/ci/unknown.cjs'],[],true,true]
  ]){
   const current=receipt(r,H,T,B,paths,groups,isFull,migration),jobs=isFull?fulljobs:[j('FAST CI'),...groups.map(g=>j('SMART '+g))];
   const io={mainRuns:h=>h===H?[r]:[b],fullRuns:()=>[],receipt:x=>x.id===30?current:full,jobs:x=>x.id===30?jobs:fulljobs,ancestor:(a,z)=>a===B&&z===H,diff:()=>paths,tree:()=>BT,prRun:()=>pr,isSmartRun:()=>true};
@@ -118,6 +116,7 @@ function cli(){
   ancestor:(a,b)=>{try{git('merge-base','--is-ancestor',a,b);return true}catch{return false}},
   diff:(a,b)=>cp.execFileSync('git',['diff','--name-only','--no-renames','-z',a,b],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean),
   tree:h=>git('rev-parse',h+'^{tree}'),
+  read:(h,name)=>git('show',h+':'+name),
   receipt:r=>{
    const name='ci-plan-'+r.run_attempt,artifacts=pages(root+'runs/'+r.id+'/artifacts','artifacts');
    const matching=artifacts.filter(a=>a.name===name&&!a.expired&&a.size_in_bytes>0&&a.size_in_bytes<1024*1024);

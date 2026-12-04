@@ -1,0 +1,31 @@
+'use strict';
+// Real independent engineering checks. No npm install, build, browser, GPU or network.
+const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
+const {selection}=require('./plan.cjs');
+const read=p=>fs.readFileSync(p,'utf8'),shell=read('.github/ci/smart.sh'),policy=read('.github/ci/policy.json');
+const run=(cmd,args)=>cp.execFileSync(cmd,args,{stdio:'inherit'});
+for(const p of ['plan.cjs','release-gate.cjs','audit-scopes.cjs','infra-test.cjs'])run('node',['--check','.github/ci/'+p]);
+run('bash',['-n','.github/ci/smart.sh']);run('sh',['-n','deploy.sh']);JSON.parse(policy);
+run('node',['.github/ci/release-gate.cjs','--self-test']);
+run('node',['.github/ci/plan.cjs']);
+run('node',['.github/ci/audit-scopes.cjs']);
+// The old release test uses a local JS VM; no rendering/browser is launched.
+run('node',['tests/v251-release.cjs']);
+const route=(paths,read)=>selection(paths,true,read);
+const infra={groups:['infra'],migration:false},full={groups:['full'],migration:true};
+const withoutInfra=shell.replace(/^  infra\)\n[\s\S]*?^    ;;\n/gm,'');
+assert.notEqual(withoutInfra,shell);
+assert.deepEqual(route(['.github/ci/smart.sh'],s=>s==='base'?withoutInfra:shell),infra);
+assert.deepEqual(route(['.github/ci/smart.sh'],s=>s==='base'?withoutInfra:shell.replace('npm run test:webgl','echo bypass')),full);
+const prior=JSON.parse(policy);prior.groups=prior.groups.filter(g=>g!=='infra');prior.rules=prior.rules.filter(([,g])=>!g.includes('infra'));
+assert.deepEqual(route(['.github/ci/policy.json'],s=>s==='base'?JSON.stringify(prior):policy),infra);
+const changed=JSON.parse(policy);changed.rules.find(([p])=>p.includes('game'))[1]=['infra'];
+assert.deepEqual(route(['.github/ci/policy.json'],s=>s==='base'?JSON.stringify(prior):JSON.stringify(changed)),full);
+assert.deepEqual(route(['.github/ci/policy.json'],()=>{throw Error('missing Git object')}),full);
+assert.deepEqual(route(['.github/ci/release-gate.cjs','deploy.sh']),{groups:['docker','infra'],migration:false});
+assert.deepEqual(route(['.github/ci/release-gate.cjs','render3d.js']),{groups:['infra','logic','render'],migration:false});
+assert.deepEqual(route(['.github/ci/release-gate.cjs','package.json']),{groups:['full'],migration:false});
+assert.deepEqual(route(['.github/workflows/ci.yml']),{groups:['full'],migration:false});
+assert.deepEqual(route(['.github/ci/new-unknown.cjs']),full);
+assert.deepEqual(selection(['.github/ci/release-gate.cjs'],false),full);
+console.log('PASS SMART infra: independent real Node/shell checks, release tests, runtime dispatcher/policy guards and mixed routes');
