@@ -1,3 +1,10 @@
+## 疾风掠影 FINAL · 瞬息千里（2026-12-04，正式冻结）
+
+- 用户已验收前轮如来神掌武侠音效，本轮仅解冻闪身步音效。沿用已读取 Game Dev Studio V4.0 主Skill及 craft-audio/craft-feel/craft-playtest。用户上传闪身步MP3裁剪弱声、保音高加速1.55倍、频段处理并混入原风切，0.66秒24kHz单声道PCM16，原动画/冷却/操作不变；不宣称无损声源分离或已核验真人/商业授权。如来神掌原2.18秒配音逐字节保持不变；无新增请求、声部、依赖或游戏版本变化。
+- PR #48 HEAD 731e9e6cdb92baffbf6be3dbf71464dff5659024 / CI 47257943791 attempt 1 FAST、SMART audio、SMART effects 全部通过。实际改动audio.js、tests/audio-alpha12.cjs、tests/dopamine-airstrike-browser.mjs和文档；共享浏览器时长断言按原分类取Audio+Effects并集；未改CI规则、未执行无关全量GPU压力及FULL。实际下载15805147616、15805743409、15805441492，共330 PNG、36测试JSON、6 WAV及计划凭证。三组实际导出与用户认可的blink-final.wav及前轮神掌原WAV逐字节一致；闪身步SHA256 1b28c624c876c03775357ac630bf03a06cd030dcff89100a0d8880b9c865fb66，如来神掌 90661dc711467ed457a2506ae45da8013b340cf28ab8ac08a8a3a0e4aeaa8259。44100Hz浏览器解码峰值.822653/.818570、RMS .260821/.162512。原采样格式、哈希、重采样余量及PCM断言通过。
+- 实际三组固定仿真连续实战均在34.5667秒同时释放双技能，普通混音26%；Audio Canvas、Effects Canvas、Effects three-webgl2依次新增14/14/16武器音源，实际技能总线采样峰RMS .392730/.397299/.283635，普通总线 .007862/.003746/.004094，15次采样内13/13/15次满足持续实际开火与技能混音。冷却、24声部上限、静音/音量、暂停/重入、备用声部及局部效果断言均通过；静音与部分生命周期是模拟音频/无头逻辑证据，不代表真机，未主动调整美术或额外进行截图目视验收。本轮没有确认失败项，不增加运行时代码变更。
+- #48 合并 main 31af5dbab88a43afa485f82268dc5958e0ee1606，实际树0755dc2d3aab377ad20fdd2ea40dfc3ea6687ed4与PR checkout完全相同。main CI 47259530363 completed success，计划15804229595复用47257943791全部必要专项（full=false, verifyScopes=false, groups=[]），无重复Audio/Effects/GPU。开发正式冻结，V2.8.3不变，不自动部署。纯文档归档[skip ci]不重复跑；归档SHA不是正式生产发布凭证。正式发布前保留固定干净SHA独立FULL、两份用户提供音源的游戏使用权确认、实体设备听感、回滚及用户批准。无未经授权的下一阶段。
+
 ## SOUND REVOLUTION · 疾风掠影（2026-12-04，闪身步配音补丁）
 
 - 用户已验收前序如来神掌；仅解冻闪身步音效。读取Game Dev Studio V4.0主Skill、索引及craft-audio、craft-feel、craft-playtest。基线main 5e770fd949a88768a7ea7208f42a40bf2a4540d0，PR #47及main 47256062103已通过。用户上传闪身步.mp3，24kHz双声道、1.56秒，声道相关度.99990858；素材含AIGC标记，不称真人录制，发布前确认游戏使用权。
