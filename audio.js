@@ -40,13 +40,15 @@ function martialSkillWave(type){
   }
   ring(.96,1.18,.29,270,1.4);rush(1.15,.78,.20,true);
  }
+ // Band-limit nonlinear transients before normalization to avoid decode intersample clipping.
+ const w=2*Math.PI*5000/rate,c=Math.cos(w),alpha=Math.sin(w)/Math.sqrt(2),b0=(1-c)/2/(1+alpha),b1=2*b0,a1=-2*c/(1+alpha),a2=(1-alpha)/(1+alpha);let x1=0,x2=0,y1=0,y2=0;
  const mix=new Float64Array(n);let peak=0;
  const taps=blink?[[.031,.12],[.068,.07]]:[[.063,.14],[.127,.10],[.214,.065],[.316,.04]];
- // Soft knee reduces crest factor without hard clipping; normalize peak to the prior .86 headroom.
- for(let i=0;i<n;i++){let x=dry[i];for(const [delay,gain] of taps){const j=i-Math.round(delay*rate);if(j>=0)x+=dry[j]*gain}x=Math.tanh(x*2.3)*Math.min(1,i/(rate*.003),(n-1-i)/(rate*.035));mix[i]=x;peak=Math.max(peak,Math.abs(x))}
+ // Soft knee reduces crest factor without hard clipping; normalize filtered peak below the prior .86 ceiling.
+ for(let i=0;i<n;i++){let x=dry[i];for(const [delay,gain] of taps){const j=i-Math.round(delay*rate);if(j>=0)x+=dry[j]*gain}x=Math.tanh(x*2.3)*Math.min(1,i/(rate*.003),(n-1-i)/(rate*.035));const y=b0*x+b1*x1+b0*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=y;mix[i]=y;peak=Math.max(peak,Math.abs(y))}
  const bytes=new ArrayBuffer(44+n*2),v=new DataView(bytes),str=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i))};
  str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);
- for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.round(32767*.86*mix[i]/Math.max(.01,peak)),true);
+ for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.round(32767*.82*mix[i]/Math.max(.01,peak)),true);
  return bytes;
 }
 
