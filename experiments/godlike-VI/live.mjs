@@ -10,11 +10,14 @@ if(!original)throw Error('original WebGL renderer unavailable');
 const native=original.render.bind(original),source=document.getElementById('scene3d'),foreground=document.getElementById('game');
 let adapter=null,canvas=null,view=null,previous=null,last=null,report=null,mode='original',error=null,sequence=0,closed=[];
 let busy=false;
-const controls=document.createElement('div');controls.id='godlike-controls';controls.style.cssText='position:fixed;bottom:8px;left:8px;z-index:10000;background:#0d2236ed;color:white;padding:6px;border-radius:8px;display:flex;gap:5px;align-items:center;font:12px system-ui';
+const controls=document.createElement('div');controls.id='godlike-controls';
+const controlBase='background:#0d2236ed;color:white;padding:6px;border-radius:8px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;font:12px system-ui;box-sizing:border-box';
+const menuStyle=controlBase+';position:fixed;bottom:8px;left:8px;z-index:10000',pauseStyle=controlBase+';position:static;width:100%;margin:8px 0 0;justify-content:center';
+const overlay=document.getElementById('overlay'),roundActions=overlay.querySelector('.roundActions');controls.style.cssText=menuStyle;
 const status=document.createElement('span');status.textContent='实验视图';controls.append(status);
 const buttons=[];
 for(const [name,label] of [['original','原版'],['three','Three'],['babylon','Babylon']]){
- const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='min-height:44px;padding:4px 9px;border:1px solid #65879d;border-radius:6px;background:#15364a;color:white';b.onclick=()=>{enable(name).catch(e=>{error=String(e);status.textContent='已回退原版'})};buttons.push(b);controls.append(b);
+ const b=document.createElement('button');b.type='button';b.dataset.engine=name;b.textContent=label;b.style.cssText='min-height:44px;padding:4px 9px;border:1px solid #65879d;border-radius:6px;background:#15364a;color:white';b.onclick=()=>{enable(name).catch(e=>{error=String(e);status.textContent='已回退原版'})};buttons.push(b);controls.append(b);
 }
 document.body.append(controls);
 function close(){
@@ -44,7 +47,14 @@ function render(state,time,active){
 original.render=render;
 const observer=new MutationObserver(()=>{if(canvas&&(source.style.visibility==='hidden'||original.lost))canvas.style.visibility='hidden'});
 observer.observe(source,{attributes:true,attributeFilter:['style']});
-function controlsUpdate(){controls.style.display=phase==='play'?'none':'flex';for(const b of buttons)b.disabled=busy}
+function controlsUpdate(){
+ // Pause controls belong to the dialog's scrollable normal flow, never a viewport-fixed overlay.
+ const inPause=phase==='pause'&&!overlay.hidden;
+ if(inPause&&controls.parentNode!==overlay){roundActions.before(controls);controls.style.cssText=pauseStyle}
+ else if(!inPause&&controls.parentNode!==document.body){document.body.append(controls);controls.style.cssText=menuStyle}
+ controls.style.display=phase==='menu'||inPause?'flex':'none';
+ for(const b of buttons)b.disabled=busy;
+}
 const controlTimer=setInterval(controlsUpdate,150);
 async function enable(name){
  if(busy)throw Error('switch in progress');busy=true;controlsUpdate();

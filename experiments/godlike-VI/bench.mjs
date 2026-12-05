@@ -15,7 +15,7 @@ try{
   page.on('pageerror',e=>errors.push(String(e)));
   const photo=async name=>{const file=width+'x'+height+'-'+name+'.png',bytes=await page.screenshot({path:resolve(out,file)});shots.push({file,sha256:sha(bytes)})};
   const ready=async engine=>page.waitForFunction(e=>{const x=godlikeLive.read();return x.mode===e&&x.report?.calls>0&&x.report.triangles===x.report.expectedTriangles},engine,{timeout:60000});
-  const switcher=async engine=>{await page.evaluate(e=>godlikeLive.enable(e),engine);if(engine!=='original'){await page.waitForFunction(()=>godlikeLive.read().report!==null,undefined,{timeout:30000});for(let j=0;j<4;j++){await page.evaluate(()=>godlikeLive.draw());await page.waitForTimeout(100)}await ready(engine)}};
+  const switcher=async (engine,touch=false)=>{if(touch)await page.locator('#godlike-controls button[data-engine="'+engine+'"]').tap();else await page.evaluate(e=>godlikeLive.enable(e),engine);if(engine!=='original'){await page.waitForFunction(e=>godlikeLive.read().mode===e&&godlikeLive.read().report!==null,engine,{timeout:30000});for(let j=0;j<4;j++){await page.evaluate(()=>godlikeLive.draw());await page.waitForTimeout(100)}await ready(engine)}};
   try{
    await page.goto(url);await page.waitForFunction(()=>window.godlikeLive&&document.querySelector('#bootScreen')?.dataset.state==='ready'&&!document.getElementById('endless').disabled,undefined,{timeout:90000});
    await switcher('three');await page.locator('#endless').tap();
@@ -29,8 +29,11 @@ try{
    await page.locator('#pause').tap();await page.waitForFunction(()=>phase==='pause');
    const state=()=>page.evaluate(()=>({t:s.t,lane:s.lane,x:s.x,hp:s.hp,defense:s.defense,kills:s.kills,coins:s.coins,enemies:s.enemies.map(e=>[e.lane,e.z,e.hp]),bullets:s.bullets.length,weapon:s.weapon,storage:Object.entries(localStorage).sort()}));
    const frozen=await state();await page.evaluate(()=>godlikeLive.draw());const frameA=await page.evaluate(()=>godlikeLive.frame());
-   await switcher('babylon');const frameB=await page.evaluate(()=>godlikeLive.frame());assert.deepEqual(frameA,frameB,'same frozen real frame differs');assert.deepEqual(await state(),frozen,'renderer switch mutated real battle/save');
+   await page.waitForFunction(()=>document.getElementById('godlike-controls').parentNode===document.getElementById('overlay'));await switcher('babylon',true);const frameB=await page.evaluate(()=>godlikeLive.frame());assert.deepEqual(frameA,frameB,'same frozen real frame differs');assert.deepEqual(await state(),frozen,'renderer switch mutated real battle/save');
    await photo('babylon-frozen-parity');
+   await page.locator('#resume').scrollIntoViewIfNeeded();
+   const pauseHit=await page.evaluate(()=>{const bar=document.getElementById('godlike-controls'),br=bar.getBoundingClientRect();const buttons=['resume','home'].map(id=>{const el=document.getElementById(id),r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {id,hit:!!hit&&el.contains(hit),overlap:br.left<r.right&&r.left<br.right&&br.top<r.bottom&&r.top<br.bottom}});return {inFlow:bar.parentNode===document.getElementById('overlay')&&getComputedStyle(bar).position==='static',buttons}});
+   assert(pauseHit.inFlow&&pauseHit.buttons.every(b=>b.hit&&!b.overlap),'pause action hit/overlap '+JSON.stringify(pauseHit));await photo('pause-actions-hit');
    await page.locator('#resume').tap();await page.waitForFunction(t=>phase==='play'&&s.t>t+.6,frozen.t,{timeout:30000});
    const b0=await page.evaluate(()=>s.lane);await page.touchscreen.tap(width*.125,height*.78);await page.waitForFunction(l=>s.lane!==l,b0,{timeout:15000});
    await photo('babylon-natural-touch');await page.locator('#pause').tap();await page.waitForFunction(()=>phase==='pause');
@@ -53,7 +56,7 @@ try{
    await page.waitForFunction(()=>phase==='menu');await switcher('three');await page.locator('#endless').tap();await page.waitForFunction(()=>phase==='play'&&s.t>.3,undefined,{timeout:30000});assert.equal(await page.evaluate(()=>s.kills),0);
    await photo('three-restart');await switcher('original');assert.equal(await page.locator('#godlike-preview').count(),0);
    assert.deepEqual(errors,[]);
-   results.push({width,height,before,moved,parity:{equal:true,frameSHA256:sha(JSON.stringify(frameA)),stateUnchanged:true},fixtures,disposal:await page.evaluate(()=>godlikeLive.read().closed),shots,errors});
+   results.push({width,height,before,moved,pauseHit,parity:{equal:true,frameSHA256:sha(JSON.stringify(frameA)),stateUnchanged:true},fixtures,disposal:await page.evaluate(()=>godlikeLive.read().closed),shots,errors});
   }catch(e){failures.push({width,height,error:String(e.stack??e),errors});await photo('failure').catch(()=>{});throw e}finally{await context.close();await write()}
  }
  console.log('PASS live real-game source, touch, frozen parity, five-world controlled skill and lifecycle');
