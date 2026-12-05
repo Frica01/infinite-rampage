@@ -15,3 +15,6 @@
 
 ## 2026-12-06 测试计数语义修正（不改运行时）
 实际正常构建的预览facade worldEffects:false，game.js drawGateLabels(P,worldEffects?'veil':false) 走完整gateVisual(...labelOnly=false)，foregroundGateCount只在labelOnly==='veil'且drawGateVeil成功时增加；预览该计数应为0。原四分片A1断言误取薄光幕计数，实际图有门/字。门禁不取消：测试包装原gateVisual，原方法完整透传，统计四个真实门逐帧fillRect/stroke/fillText/strokeText，每臂120次实际完整绘制四门、其中一个真实负面ID9、原veil计数必须0；仍保留跨臂门数/前景指纹/投影/三角/存档/独占/生命周期和性能门禁。测试原始RAF/CPU/尺寸/门绘制及3种PNG在断言前持久化，失败亦保留。未修改生产渲染、默认画质或原规则。
+
+## 2026-12-06 跨臂画布隔离补验
+真实A1与AA前景RGBA不等且同视口两引擎各自指纹完全一致，原实验同页面跨臂累积Canvas截图/读回历史，无法排除画布后端/状态干扰。每臂同浏览器重新创建独立context/page，真实相同boot与字体就绪、同设置及fixture，质量审计另页；保留原严格前景PNG指纹、投影、危险门、完整性能与资源门禁，不将RGBA容差代替精确比对。诊断额外记录Canvas属性和投影、前后读回是否一致，跨臂断言前保存已实际释放记录。具体像素差因果仍待真实A/B/A，不降低标准、不改生产代码。
