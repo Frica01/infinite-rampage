@@ -1,0 +1,65 @@
+name: POSSIBILITY III isolated GLB engine lab
+on:
+  push:
+    branches: ['experiment/possibility-iii']
+    paths: ['experiments/possibility-iii/**', '.github/workflows/possibility-iii.yml']
+permissions:
+  contents: read
+jobs:
+  dual-engine-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - name: Isolated locked engine and fixture tooling
+        run: |
+          sh scripts/install-build-deps.sh
+          python -m pip install numpy==2.3.5 scipy==1.17.0 scikit-image==0.26.0 trimesh==4.11.1 Pillow==12.3.0
+          npx playwright-core install --with-deps chromium
+          mkdir -p experiments/possibility-iii/evidence experiments/possibility-iii/vendor
+          # Official matching UMD loader, isolated fixture only; no runtime or lock changes.
+          cd experiments/possibility-iii/vendor
+          npm view babylonjs-loaders@8.0.0 dist.integrity --json > ../evidence/loader-integrity.json
+          npm pack babylonjs-loaders@8.0.0 --ignore-scripts --json > ../evidence/loader-pack.json
+          node -e 'const p=require("../evidence/loader-pack.json")[0],i=require("../evidence/loader-integrity.json");if(p.integrity!==i||p.version!=="8.0.0")throw Error("loader integrity/version mismatch")'
+          tar -xzf babylonjs-loaders-8.0.0.tgz package/babylonjs.loaders.min.js package/package.json
+          cp package/babylonjs.loaders.min.js .
+          node -e 'const p=require("./package/package.json");if(p.name!=="babylonjs-loaders"||p.version!=="8.0.0")throw Error("wrong loader")'
+          sha256sum babylonjs.loaders.min.js > ../evidence/loader-file.sha256
+          cd ../../..
+          git diff --exit-code -- package.json package-lock.json
+      - name: Rebuild exact old and repaired GLB; fail closed on hash mismatch
+        working-directory: experiments/possibility-iii
+        run: |
+          cp -a ../possibility-ii parent
+          python parent/build_hero.py
+          python repair.py
+          sha256sum parent/taoist-rig-*.glb taoist-rig-*.glb | tee evidence/asset-hashes.txt
+          sha256sum -c expected-assets.sha256
+          python clip_retest.py
+          node tactics.cjs
+          node --check engine-test.mjs
+      - name: Actual WebGL2 and native animation A/B/A
+        run: node experiments/possibility-iii/engine-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: possibility-III-engine-${{ github.run_attempt }}
+          path: |
+            experiments/possibility-iii/evidence/
+            experiments/possibility-iii/rigged-hero-report.json
+            experiments/possibility-iii/seam-diagnosis.json
+            experiments/possibility-iii/clipping-*.json
+            experiments/possibility-iii/tactics-report.json
+            experiments/possibility-iii/taoist-rig-*.glb
+            experiments/possibility-iii/*-0.png
+            experiments/possibility-iii/*-90.png
+            experiments/possibility-iii/*-180.png
