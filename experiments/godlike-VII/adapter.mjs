@@ -17,7 +17,7 @@ function observe(gl){
    const bytes=typeof data==='number'?data:data?.byteLength!==undefined?(length>0?length*(data.BYTES_PER_ELEMENT??1):Math.max(0,data.byteLength-offset*(data.BYTES_PER_ELEMENT??1))):0;
    draws[key+'Calls']++;draws.bufferBytes+=bytes;return orig(...a)};
  }
- return {draws,counts:()=>Object.fromEntries(Object.entries(handles).map(([k,v])=>[k,v.size])),reset(){for(const k of Object.keys(draws))draws[k]=0}};
+ return {draws,hasBuffer:v=>handles.Buffer.has(v),counts:()=>Object.fromEntries(Object.entries(handles).map(([k,v])=>[k,v.size])),reset(){for(const k of Object.keys(draws))draws[k]=0}};
 }
 let babylonPromise;
 function loadBabylon(){
@@ -34,6 +34,7 @@ export async function createAdapter(name,canvas){
  const observed=observe(gl),debug=gl.getExtension('WEBGL_debug_renderer_info'),gpu=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):null;
  const batches=new Map(),orders=new WeakMap();let engine,scene,material,camera;
  let disposed=false,frameCount=0,width=0,height=0,rebuilds=0;
+ const matrixRelease={streams:0,extraReferences:0,deleted:0,examples:[]};
  if(!B){
   engine=new T.WebGLRenderer({canvas,context:gl,antialias:false});engine.setPixelRatio(1);engine.outputColorSpace=T.LinearSRGBColorSpace;engine.toneMapping=T.NoToneMapping;
   scene=new T.Scene();material=new T.RawShaderMaterial({side:T.DoubleSide,vertexShader:VS,fragmentShader:FS});
@@ -46,13 +47,36 @@ export async function createAdapter(name,canvas){
   B.Effect.ShadersStore.godlikeLiveFragmentShader=FS;
   material=new B.ShaderMaterial('godlike-live',scene,{vertex:'godlikeLive',fragment:'godlikeLive'},{attributes:['position','color'],uniforms:['world','viewProjection']});material.backFaceCulling=false;
  }
+ // Babylon 8.0.0 creates four non-owning VertexBuffer views of one Buffer.
+ // Geometry.setVerticesBuffer registers each view, but VertexBuffer.dispose only
+ // releases an owned Buffer. With four registered views the underlying refcount
+ // is four, and thinInstanceSetBuffer(null) releases only one of them.
+ // This adapter exclusively owns each mesh and its streams. Detach those exact
+ // views, balance only their three additional references, then release the
+ // stream's original reference using the public thin-instance API.
+ function releaseStream(mesh,kind,prefix,required){
+  const keys=Array.from({length:4},(_,i)=>prefix+i);
+  const views=keys.map(k=>mesh.getVertexBuffer(k));
+  if(views.every(v=>!v)&&!required){mesh.thinInstanceSetBuffer(kind,null);return}
+  if(views.some(v=>!v))throw Error('incomplete owned matrix views '+kind);
+  const wrapper=views[0].getWrapperBuffer(),native=wrapper.getBuffer();
+  if(!native||views.some(v=>v.getWrapperBuffer()!==wrapper)||native.references!==4)throw Error('unexpected matrix ownership '+kind+' refs '+native?.references);
+  const resource=native.underlyingResource;
+  if(!observed.hasBuffer(resource))throw Error('matrix buffer not tracked '+kind);
+  for(const k of keys)mesh.removeVerticesData(k);
+  if(native.references!==4||wrapper.getBuffer()!==native)throw Error('matrix views unexpectedly own references '+kind);
+  for(let i=0;i<3;i++)wrapper.dispose();
+  if(native.references!==1||wrapper.getBuffer()!==native)throw Error('matrix reference balance '+kind);
+  mesh.thinInstanceSetBuffer(kind,null);
+  if(wrapper.getBuffer()!==null||observed.hasBuffer(resource)||native.references!==0)throw Error('owned matrix buffer not deleted '+kind);
+  matrixRelease.streams++;matrixRelease.extraReferences+=3;matrixRelease.deleted++;
+  if(matrixRelease.examples.length<8)matrixRelease.examples.push({kind,views:4,initialReferences:4,afterDetach:4,afterBalance:1,finalReferences:native.references,actualDelete:true});
+ }
  function release(key,b){
   if(B){
-   // Babylon 8.0.0's thin-instance dispose hook frees the current matrix buffer,
-   // but not previousMatrixBuffer. Release both owned streams through public APIs.
    b.mesh.setEnabled(false);
-   b.mesh.thinInstanceSetBuffer('previousMatrix',null);
-   b.mesh.thinInstanceSetBuffer('matrix',null);
+   releaseStream(b.mesh,'previousMatrix','previousWorld',false);
+   releaseStream(b.mesh,'matrix','world',true);
    b.mesh.dispose(false,false);
   }else{scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.dispose()}
   batches.delete(key);
@@ -89,5 +113,5 @@ export async function createAdapter(name,canvas){
   frameCount++;
   return {name,gpu,software:gpu?/swiftshader|llvmpipe|software|lavapipe/i.test(gpu):null,expectedTriangles:expected,instances,uploads,skippedUploads,...observed.draws,frameCount,rebuilds,batches:batches.size,capacity:[...batches.values()].reduce((n,b)=>n+b.capacity,0),handles:observed.counts()};
  }
- return {draw,clear,inspect:()=>({handles:observed.counts(),batches:batches.size,capacity:[...batches.values()].reduce((n,b)=>n+b.capacity,0),contextLost:gl.isContextLost(),frameCount,rebuilds}),pixels(){const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,p);return {width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,data:p}},dispose(){if(disposed)return null;disposed=true;const before=observed.counts();clear();material.dispose();if(B)scene.dispose();engine.dispose();const after=observed.counts();gl.getExtension('WEBGL_lose_context')?.loseContext();return {name,before,after,contextLost:gl.isContextLost(),frames:frameCount,rebuilds}}};
+ return {draw,clear,inspect:()=>({handles:observed.counts(),batches:batches.size,capacity:[...batches.values()].reduce((n,b)=>n+b.capacity,0),contextLost:gl.isContextLost(),frameCount,rebuilds,matrixRelease:{...matrixRelease,examples:matrixRelease.examples.slice()}}),pixels(){const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,p);return {width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,data:p}},dispose(){if(disposed)return null;disposed=true;const before=observed.counts();clear();material.dispose();if(B)scene.dispose();engine.dispose();const after=observed.counts();gl.getExtension('WEBGL_lose_context')?.loseContext();return {name,before,after,contextLost:gl.isContextLost(),frames:frameCount,rebuilds,matrixRelease:{...matrixRelease,examples:matrixRelease.examples.slice()}}}};
 }
