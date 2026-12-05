@@ -1,12 +1,12 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import json
+import json,sys
 root=Path(__file__).resolve().parent
 html=(root/'index.html').read_text()
 results=[]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-    for width,height,builds in [(667,375,['blast','pierce'])]:
+    for width,height,builds in [(int(sys.argv[1]),390 if int(sys.argv[1])==844 else 375,['pierce','blast'])]:
         page=browser.new_page(viewport={'width':width,'height':height},has_touch=True,device_scale_factor=1)
         errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.clock.install();page.set_content(html);page.clock.pause_at(page.evaluate('Date.now()')+100)
@@ -20,7 +20,7 @@ with sync_playwright() as pw:
             global held
             x=box['x']+target['x']/1000*box['width'];y=box['y']+target['y']/560*box['height']
             cdp.send('Input.dispatchTouchEvent',{'type':'touchMove' if held else 'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]});held=True
-        def state():return page.evaluate('''()=>({status:g.status,wave:g.wave,hp:g.hp,kills:g.kills,escaped:g.escaped,multi:g.multi,choices:g.choices,build:g.build,peak:g.peak,held:g.held,target:g.enemies.length?position(g.enemies.reduce((a,b)=>a.s>b.s?a:b).s):null})''')
+        def state():return page.evaluate('''()=>({status:g.status,wave:g.wave,hp:g.hp,kills:g.kills,escaped:g.escaped,multi:g.multi,choices:g.choices,build:g.build,peak:g.peak,held:g.held,active:g.enemies.length,effect:g.shots.some(s=>s.build===g.build&&s.count>1&&s.life>.08),target:g.enemies.length?enemyPos(g.enemies.reduce((a,b)=>a.s>b.s?a:b)):null})''')
         for i in range(800):
             a=state()
             if a['status'] in ('win','lose'):break
@@ -33,18 +33,19 @@ with sync_playwright() as pw:
                 page.locator('[data-build='+builds[choices]+']').tap();choices+=1
             elif a['target']:
                 move(a['target'])
-                if a['multi']>0 and a['build'] not in captured and a['build']!='rapid':
+                if a['effect'] and a['build'] not in captured and a['build']!='rapid':
                     page.screenshot(path=str(root/f'{a["build"]}-{width}.png'));captured.add(a['build'])
             else:release()
-            page.clock.run_for(250)
-        release();page.clock.run_for(34);win=state();assert win['status']=='win',win;assert win['kills']+win['escaped']==86 and win['choices']==2 and win['multi']>0,win
-        assert page.locator('#title').inner_text()=='万夫莫开';page.screenshot(path=str(root/f'win-{width}.png'))
+            if a['active']>=24 and not (root/f'density-{width}.png').exists():page.screenshot(path=str(root/f'density-{width}.png'))
+            page.clock.run_for(200)
+        release();page.clock.run_for(34);win=state();assert win['status']=='win',win;assert win['kills']+win['escaped']==138 and win['choices']==2 and win['multi']>0,win
+        assert page.locator('#title').inner_text()=='兵临城下';page.screenshot(path=str(root/f'win-{width}.png'))
         page.locator('#start').tap();page.clock.run_for(35);assert state()['hp']==100 and state()['choices']==0 and state()['build']=='rapid'
         page.locator('#pause').tap();frozen=state();page.clock.run_for(1000);assert state()==frozen;page.locator('#start').tap()
         for i in range(35):
             page.clock.run_for(1000)
             if state()['status']=='lose':break
         lose=state();assert lose['status']=='lose' and lose['hp']==0,lose;page.screenshot(path=str(root/f'lose-{width}.png'));page.locator('#start').tap();page.clock.run_for(20);assert state()['hp']==100 and state()['choices']==0
-        assert not errors,errors;results.append({'viewport':[width,height],'builds':builds,'win':win,'lose':lose,'errors':errors,'input':'CDP touch, virtual clock, read-only target tracking'});page.close()
+        assert captured=={'pierce','blast'},captured;assert not errors,errors;results.append({'viewport':[width,height],'builds':builds,'win':win,'lose':lose,'errors':errors,'input':'CDP touch, virtual clock, read-only target tracking'});page.close()
     browser.close()
-(root/'browser-report.json').write_text(json.dumps(results,ensure_ascii=False,indent=2));print(json.dumps(results,ensure_ascii=False,indent=2))
+(root/f'browser-report-{sys.argv[1]}.json').write_text(json.dumps(results,ensure_ascii=False,indent=2));print(json.dumps(results,ensure_ascii=False,indent=2))
