@@ -1,0 +1,43 @@
+name: GODLIKE IV isolated effects lab
+on:
+  push:
+    branches: ['experiment/godlike-01']
+    paths: ['experiments/godlike-IV/**', '.github/workflows/godlike-effects.yml']
+permissions:
+  contents: read
+jobs:
+  effects-webgl2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: experiments/godlike-IV
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact archived Stage I lock
+        run: npm ci --ignore-scripts
+      - name: Prepare original immutable comparison geometry and validate new assets
+        run: |
+          node ../godlike-I/prepare.mjs ../../assets/art shared-assets.json
+          node test.mjs
+      - name: Install browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Real software WebGL2 effects and query diagnostics
+        env:
+          GODLIKE_SOFTWARE: '1'
+        run: node bench.mjs
+      - name: Preserve actual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godlike-IV-effects-${{ github.run_attempt }}
+          path: |
+            experiments/godlike-IV/evidence/
+            experiments/godlike-IV/asset-report.json
+            experiments/godlike-IV/package-lock.json
+          if-no-files-found: warn
