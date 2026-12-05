@@ -28,6 +28,21 @@ const dimensions=()=>page.evaluate(()=>{const c=document.getElementById('nextSce
 const gate=(a,b,c)=>({within:b.raf.p95<=Math.max(a.raf.p95,c.raf.p95)*1.05+1&&b.raf.p99<=Math.max(a.raf.p99,c.raf.p99)*1.05+1&&b.raf.over100<=Math.max(a.raf.over100,c.raf.over100)+1&&b.cpu.p95<=Math.max(a.cpu.p95,c.cpu.p95)*1.05+1,aaAvailable:b.dimensions.antialias&&b.dimensions.samples>0&&b.dimensions.sampleBuffers>0,decision:'visual review and all shards required; never auto-activate'});
 try{
  await page.goto('http://127.0.0.1:'+server.address().port+'/');await page.waitForFunction(()=>window.rampageRendererChoice&&document.querySelector('#bootScreen')?.dataset.state==='ready'&&!document.getElementById('endless').disabled,undefined,{timeout:90000});
+ // Observe the actual complete Canvas gateVisual path, not the classic veil-only counter.
+ // Test-only instrumentation forwards every original draw call and restores all methods.
+ await page.evaluate(()=>{
+  const original=gateVisual;window.__uhdGateEvidence=[];
+  gateVisual=function(...args){
+   const [context,,g,i,,, ,bad,,labelOnly]=args;
+   const methods=['fillRect','stroke','fillText','strokeText'],saved=methods.map(k=>({k,own:Object.hasOwn(context,k),fn:context[k]}));
+   const entry={id:g.ids[i],lane:i-1,bad:!!bad,labelOnly,fillRect:0,stroke:0,fillText:0,strokeText:0};
+   for(const {k,fn} of saved)context[k]=function(...v){entry[k]++;return fn.apply(this,v)};
+   try{return original.apply(this,args)}finally{
+    for(const {k,own,fn} of saved){if(own)context[k]=fn;else delete context[k]}
+    window.__uhdGateEvidence.push(entry);
+   }
+  };
+ });
  await settings();await choose(engine);
  for(const q of ['low','medium','high']){await page.locator('#qualitySetting').selectOption(q);await page.waitForFunction(q=>rampageRendererChoice.read().report?.quality===q,q);const d=await dimensions();const expected=Math.min(dpr,{low:.75,medium:1.5,high:2}[q],Math.sqrt({low:2073600,medium:3110400,high:4147200}[q]/(width*height)));assert.equal(d.scale,expected);assert.deepEqual(d.gl,[Math.floor(width*expected),Math.floor(height*expected)]);assert.deepEqual(d.gl,d.foreground);assert.equal(d.antialias,false);report.qualityAudit.push({quality:q,...d});await photo('quality-'+q)}
  await choose('original');await page.locator('#qualitySetting').selectOption('medium');await write();
@@ -41,7 +56,7 @@ try{
    await page.locator('#themeSetting').selectOption(count===140?'maoshan':'classic');await choose(engine);
    await page.evaluate(count=>{
     const random=Math.random;let seed=12345;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-    try{start('endless');phase='pause';s.t=9;s.world=count===24?1:0;s.role=0;s.weapon=3;s.quality=2;s.enemies=[];s.defeated=[];s.bullets=[];s.hostile=[];s.loot=[];s.gates=[{z:.45,ids:[0,1,2,3],born:8,reveal:1}];s.banner=null;s.army=[1,0,0,0,0,0,0,0];s.team=1;s.support=[];s.supportIncoming=[];
+    try{start('endless');phase='pause';s.t=9;s.world=count===24?1:0;s.role=0;s.weapon=3;s.quality=2;s.enemies=[];s.defeated=[];s.bullets=[];s.hostile=[];s.loot=[];s.gates=[{z:.45,ids:[0,1,2,9],born:8,reveal:1}];s.banner=null;s.army=[1,0,0,0,0,0,0,0];s.team=1;s.support=[];s.supportIncoming=[];
      const kinds=[0,1,2,3,4,5,6,7,9,10,11,12,13,14];for(let i=0;i<count;i++){const z=.18+(i%28)*.027;enemy(false,kinds[i%kinds.length],i%4-1,z,false,false,false,false,true);const e=s.enemies.at(-1);e.elite=false;e.hp=e.max=1000;e.shot=100;e.hit=0}
      if(s.enemies.length!==count)throw Error('fixture crowd cap');s.x=.5;s.lane=0;document.getElementById('overlay').hidden=true;document.getElementById('sortieGuide').hidden=true;draw(0);drawBanner();
     }finally{Math.random=random}
@@ -49,15 +64,18 @@ try{
    await page.waitForTimeout(350);const frozen=await snapshot(),d=await dimensions(),run={arm,requestedAA:aa,requestedScale:scale,dimensions:d,stateHash:sha(JSON.stringify(frozen))};scenario.runs.push(run);await write();
    const expected=Math.min(dpr,scale,Math.sqrt(3110400/(width*height)));assert.equal(d.scale,expected);assert.deepEqual(d.gl,[Math.floor(width*expected),Math.floor(height*expected)]);assert.deepEqual(d.gl,d.canvas);assert.deepEqual(d.gl,d.foreground);if(!aa){assert.equal(d.antialias,false);assert.equal(d.samples,0)}
    // Read state only. Global game RAF remains in pause and does not advance simulation.
-   const v=await page.evaluate(async()=>{const raw=[],cpu=[],triangles=[],calls=[],native=[],gateCounts=[],sizes=[];let last;
-    for(let i=0;i<16+120+1;i++){const now=await new Promise(requestAnimationFrame);if(i>=17)raw.push(now-last);const a=performance.now();draw(0);drawBanner();const r=rampageRendererChoice.read();if(i>=17){cpu.push(performance.now()-a);triangles.push(r.report?.triangles);calls.push(r.report?.calls);native.push(r.nativeDelta);gateCounts.push(foregroundGateCount);sizes.push([r.report?.bufferWidth,r.report?.bufferHeight])}last=now}
-    return {raw,cpu,triangles,calls,native,gateCounts,sizes,read:rampageRendererChoice.read(),foreground:document.getElementById('game').toDataURL('image/png')}
+   const v=await page.evaluate(async()=>{const raw=[],cpu=[],triangles=[],calls=[],native=[],gateCounts=[],veilCounts=[],gateDraws=[],sizes=[];let last;
+    for(let i=0;i<16+120+1;i++){const now=await new Promise(requestAnimationFrame);if(i>=17)raw.push(now-last);window.__uhdGateEvidence=[];const a=performance.now();draw(0);drawBanner();const r=rampageRendererChoice.read();if(i>=17){cpu.push(performance.now()-a);triangles.push(r.report?.triangles);calls.push(r.report?.calls);native.push(r.nativeDelta);const observed=window.__uhdGateEvidence;gateCounts.push(observed.filter(g=>g.labelOnly===false&&g.fillRect>0&&g.stroke>0&&g.fillText>0&&g.strokeText>0).length);veilCounts.push(foregroundGateCount);gateDraws.push(observed);sizes.push([r.report?.bufferWidth,r.report?.bufferHeight])}last=now}
+    return {raw,cpu,triangles,calls,native,gateCounts,veilCounts,gateDraws,sizes,read:rampageRendererChoice.read(),foreground:document.getElementById('game').toDataURL('image/png')}
    });
-   assert.equal(v.raw.length,120);assert(v.raw.every(x=>x>0&&Number.isFinite(x)));assert.equal(v.read.mode,engine);assert(v.native.every(n=>n===0));assert(v.triangles.every(n=>n===v.read.report.expectedTriangles));assert(v.sizes.every(x=>x[0]===d.gl[0]&&x[1]===d.gl[1]));assert(v.gateCounts.every(n=>n>0&&n===v.gateCounts[0]));assert.deepEqual(await snapshot(),frozen);
-   const name=count+'-'+arm;run.raw=v.raw;run.cpuRaw=v.cpu;run.raf=stats(v.raw);run.cpu=stats(v.cpu);run.triangles=v.triangles;run.calls=v.calls;run.native=v.native;run.gates=v.gateCounts;run.actual=v.read.report;run.foregroundHash=sha(Buffer.from(v.foreground.split(',')[1],'base64'));
+   // Persist measurements before any validation can throw.
+   const name=count+'-'+arm;run.raw=v.raw;run.cpuRaw=v.cpu;run.raf=v.raw.length&&v.raw.every(x=>Number.isFinite(x)&&x>=0)?stats(v.raw):null;run.cpu=v.cpu.length&&v.cpu.every(x=>Number.isFinite(x)&&x>=0)?stats(v.cpu):null;run.triangles=v.triangles;run.calls=v.calls;run.native=v.native;run.gates=v.gateCounts;run.veilCounts=v.veilCounts;run.gateDraws=v.gateDraws;run.sizes=v.sizes;run.actual=v.read.report;run.foregroundHash=sha(Buffer.from(v.foreground.split(',')[1],'base64'));
    // Exclude storage settings and fixture-initialization side effects from cross-arm gameplay identity; per-arm snapshot above includes storage.
    const {storage,...logical}=frozen;run.logicalHash=sha(JSON.stringify(logical));
-   await photo(name);run.glImage=await raw(name+'-gl','nextScene3d');run.foregroundImage=await raw(name+'-foreground','game');assert.deepEqual([run.glImage.width,run.glImage.height],d.gl);assert.deepEqual([run.foregroundImage.width,run.foregroundImage.height],d.foreground);
+   await photo(name);run.glImage=await raw(name+'-gl','nextScene3d');run.foregroundImage=await raw(name+'-foreground','game');await write();
+   assert.equal(v.raw.length,120);assert(v.raw.every(x=>x>0&&Number.isFinite(x)));assert.equal(v.cpu.length,120);assert(v.cpu.every(x=>x>=0&&Number.isFinite(x)));assert.equal(v.read.mode,engine);assert(v.native.every(n=>n===0));assert(v.triangles.every(n=>n===v.read.report.expectedTriangles));assert(v.sizes.every(x=>x[0]===d.gl[0]&&x[1]===d.gl[1]));
+   assert(v.gateCounts.every(n=>n===4),'actual four complete Canvas gates must draw');assert(v.veilCounts.every(n=>n===0),'preview must use full Canvas path, not classic veil');assert(v.gateDraws.every(row=>row.length===4&&JSON.stringify(row.map(g=>g.id))==='[0,1,2,9]'&&row.filter(g=>g.bad).length===1),'mandatory negative gate and all four identities');assert.deepEqual(await snapshot(),frozen);
+   assert.deepEqual([run.glImage.width,run.glImage.height],d.gl);assert.deepEqual([run.foregroundImage.width,run.foregroundImage.height],d.foreground);
    if(!baseline)baseline=run;else{assert.equal(run.logicalHash,baseline.logicalHash);assert.equal(run.actual.expectedTriangles,baseline.actual.expectedTriangles);assert.deepEqual(run.actual.summary,baseline.actual.summary);assert.equal(run.gates[0],baseline.gates[0]);if(scale===1.5){assert.deepEqual(run.dimensions.gl,baseline.dimensions.gl);assert.equal(run.foregroundHash,baseline.foregroundHash,'foreground changed at same resolution')}}
    if(arm==='A2'||arm==='A3')run.restoredRawPNG=run.glImage.sha256===baseline.glImage.sha256; // Independently inspect pixel restoration; no fabricated image hash equality.
    await page.evaluate(()=>menu());await settings();await choose('original');const closed=(await read()).closed.at(-1);assert(closed?.contextLost);assert.equal(closed.after.Buffer,0);run.disposed=closed;await write();

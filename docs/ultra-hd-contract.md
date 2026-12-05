@@ -12,3 +12,6 @@
 - 资源：每臂从真实大厅选择、回经典销毁预览，旧上下文丢失且Buffer清零，保留VIII和VII累计生命周期门禁；不会将4纹理/3帧缓冲的Three已知pre-loss计数冒充全无泄漏。测试拦截仅存在Playwright init script，修改graphicsPresets仅在独立浏览器夹具，正常build/部署不注入任何测试控制或默认行为变更。
 ## 交付
 先提交测试与合同、运行精确候选CI，实际下载PNG/原始报告并复算后决定采用/否决。保留原FULL与VIII证据；本轮仅新增独立测试/workflow/文档，原运行时闭包不变，无必要重跑原FULL。若后续采纳运行时改动，须真实执行原FULL与VIII累计回归以及高清专项。真机仍开放。
+
+## 2026-12-06 测试计数语义修正（不改运行时）
+实际正常构建的预览facade worldEffects:false，game.js drawGateLabels(P,worldEffects?'veil':false) 走完整gateVisual(...labelOnly=false)，foregroundGateCount只在labelOnly==='veil'且drawGateVeil成功时增加；预览该计数应为0。原四分片A1断言误取薄光幕计数，实际图有门/字。门禁不取消：测试包装原gateVisual，原方法完整透传，统计四个真实门逐帧fillRect/stroke/fillText/strokeText，每臂120次实际完整绘制四门、其中一个真实负面ID9、原veil计数必须0；仍保留跨臂门数/前景指纹/投影/三角/存档/独占/生命周期和性能门禁。测试原始RAF/CPU/尺寸/门绘制及3种PNG在断言前持久化，失败亦保留。未修改生产渲染、默认画质或原规则。
