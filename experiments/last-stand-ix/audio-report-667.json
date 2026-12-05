@@ -1,0 +1,230 @@
+{
+  "viewport": [
+    667,
+    375
+  ],
+  "blocked": {
+    "context": "running",
+    "live": true,
+    "muted": false,
+    "voices": 0,
+    "ambient": true,
+    "master": 0.6800000071525574,
+    "stats": {
+      "casts": 0,
+      "hits": 0,
+      "dropped": 0,
+      "peak": 0,
+      "by": {
+        "rapid": 0,
+        "pierce": 0,
+        "blast": 0
+      }
+    },
+    "volleys": 0,
+    "mode": "B",
+    "range": 740,
+    "hp": 100,
+    "status": "play",
+    "choices": 0
+  },
+  "rapid": {
+    "context": "running",
+    "live": true,
+    "muted": false,
+    "voices": 0,
+    "ambient": true,
+    "master": 0.6800000071525574,
+    "stats": {
+      "casts": 3,
+      "hits": 3,
+      "dropped": 0,
+      "peak": 4,
+      "by": {
+        "rapid": 3,
+        "pierce": 0,
+        "blast": 0
+      }
+    },
+    "volleys": 3,
+    "mode": "B",
+    "range": 740,
+    "hp": 100,
+    "status": "play",
+    "choices": 0
+  },
+  "rapidRms": 0.0030185013084992776,
+  "fixture": [
+    {
+      "kind": "pierce",
+      "state": {
+        "context": "running",
+        "live": true,
+        "muted": false,
+        "voices": 2,
+        "ambient": true,
+        "master": 0.6800000071525574,
+        "stats": {
+          "casts": 5,
+          "hits": 5,
+          "dropped": 0,
+          "peak": 4,
+          "by": {
+            "rapid": 3,
+            "pierce": 2,
+            "blast": 0
+          }
+        },
+        "volleys": 5,
+        "mode": "B",
+        "range": 740,
+        "hp": 100,
+        "status": "play",
+        "choices": 0
+      },
+      "rms": 0.13603285604088633
+    },
+    {
+      "kind": "blast",
+      "state": {
+        "context": "running",
+        "live": true,
+        "muted": false,
+        "voices": 3,
+        "ambient": true,
+        "master": 0.6800000071525574,
+        "stats": {
+          "casts": 7,
+          "hits": 7,
+          "dropped": 0,
+          "peak": 5,
+          "by": {
+            "rapid": 3,
+            "pierce": 2,
+            "blast": 2
+          }
+        },
+        "volleys": 7,
+        "mode": "B",
+        "range": 740,
+        "hp": 100,
+        "status": "play",
+        "choices": 0
+      },
+      "rms": 0.19780107341062286
+    }
+  ],
+  "mutedRms": 0,
+  "pausedRms": 0,
+  "stress": {
+    "voices": 11,
+    "ambient": true,
+    "stats": {
+      "casts": 13,
+      "hits": 12,
+      "dropped": 49,
+      "peak": 12,
+      "by": {
+        "rapid": 13,
+        "pierce": 12,
+        "blast": 12
+      }
+    }
+  },
+  "lost": {
+    "context": "running",
+    "live": false,
+    "muted": false,
+    "voices": 0,
+    "ambient": false,
+    "master": 0,
+    "stats": {
+      "casts": 13,
+      "hits": 12,
+      "dropped": 49,
+      "peak": 12,
+      "by": {
+        "rapid": 13,
+        "pierce": 12,
+        "blast": 12
+      }
+    },
+    "volleys": 39,
+    "mode": "B",
+    "range": 740,
+    "hp": 0,
+    "status": "lose",
+    "choices": 0
+  },
+  "retry": {
+    "context": "running",
+    "live": true,
+    "muted": false,
+    "voices": 0,
+    "ambient": true,
+    "master": 0.6800000071525574,
+    "stats": {
+      "casts": 13,
+      "hits": 12,
+      "dropped": 49,
+      "peak": 12,
+      "by": {
+        "rapid": 13,
+        "pierce": 12,
+        "blast": 12
+      }
+    },
+    "volleys": 0,
+    "mode": "A",
+    "range": 650,
+    "hp": 100,
+    "status": "play",
+    "choices": 0
+  },
+  "pcm": {
+    "rapid": {
+      "frames": 3840,
+      "peak": 0.5142673254013062,
+      "rms": 0.09374173255064032,
+      "finite": true
+    },
+    "pierce": {
+      "frames": 6720,
+      "peak": 0.6568728685379028,
+      "rms": 0.11419063468196197,
+      "finite": true
+    },
+    "blast": {
+      "frames": 10080,
+      "peak": 0.6460683941841125,
+      "rms": 0.1240214089110138,
+      "finite": true
+    },
+    "hit": {
+      "frames": 2400,
+      "peak": 0.4810705780982971,
+      "rms": 0.09005388354989788,
+      "finite": true
+    },
+    "clash": {
+      "frames": 4320,
+      "peak": 0.3438607454299927,
+      "rms": 0.07613840374822946,
+      "finite": true
+    },
+    "ambience": {
+      "frames": 48000,
+      "peak": 0.37819012999534607,
+      "rms": 0.09851922632828301,
+      "finite": true
+    },
+    "mix": {
+      "frames": 120000,
+      "peak": 0.6736417412757874,
+      "rms": 0.12458752571937282,
+      "finite": true
+    }
+  },
+  "errors": [],
+  "scope": "natural rapid/blocked; explicit other-build/stress/loss fixtures; real AudioContext wall clock; offline rendered PCM"
+}
