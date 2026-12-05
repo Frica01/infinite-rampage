@@ -12,7 +12,7 @@ const server=await startServer(),url='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-precise-memory-info']});
 const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,hasTouch:true,isMobile:true}),page=await ctx.newPage(),errors=[],shots=[],scenarios=[];
 page.on('pageerror',e=>errors.push(String(e)));
-const report={commit:process.env.GITHUB_SHA??null,engine,width,height,browser:browser.version(),note:'Frozen controlled real game state, one 3D submit per frame, original context resident. Forced software ANGLE; no GPU timer or hardware FPS claim. Raw rAF includes scheduling and preceding frame; CPU submit not GPU time.',scenarios,shots,errors,failures:[]};
+const report={commit:process.env.GITHUB_SHA??null,engine,width,height,browser:browser.version(),note:'Frozen controlled real game state, one 3D submit per frame, original context resident. Forced software ANGLE; no GPU timer or hardware FPS claim. Raw rAF includes scheduling and preceding frame; CPU submit not GPU time.',scenarios,shots,errors,failures:[],partial:null};
 const write=()=>writeFile(resolve(out,'performance.json'),JSON.stringify(report,null,2));
 const photo=async name=>{const file=name+'.png',b=await page.screenshot({path:resolve(out,file)});shots.push({file,sha256:hash(b)})};
 const state=()=>page.evaluate(()=>({t:s.t,lane:s.lane,x:s.x,hp:s.hp,defense:s.defense,kills:s.kills,coins:s.coins,weapon:s.weapon,enemies:s.enemies.map(e=>[e.kind,e.lane,e.z,e.hp,e.dead,e.shield,e.elite]),marks:s.airstrikeFX?.marks,storage:Object.entries(localStorage).sort()}));
@@ -45,26 +45,26 @@ try{
    phase='pause';s.t=s.airstrikeFX.at+.68;draw(0);
   },count);
   await page.waitForTimeout(650);
-  const frozen=await state(),runs=[];
-  const run=async(p,name)=>{const v=await page.evaluate(p=>godlikeVII.sample(p,16,120),p);assert.equal(v.raw.length,120);assert(v.raw.every(x=>x>0&&Number.isFinite(x)));assert(v.triangles.every(x=>x===v.report.expectedTriangles));assert(v.report.exclusive.selected&&!v.report.exclusive.nativeDelta&&!v.report.exclusive.glDelta);assert.deepEqual(await state(),frozen);runs.push({...v,name});return v};
+  const frozen=await state(),runs=[];report.partial={count,frozenHash:hash(JSON.stringify(frozen)),runs,pixels:{},life:null,handleSpan:null};await write();
+  const run=async(p,name)=>{const v=await page.evaluate(p=>godlikeVII.sample(p,16,120),p);assert.equal(v.raw.length,120);assert(v.raw.every(x=>x>0&&Number.isFinite(x)));assert(v.triangles.every(x=>x===v.report.expectedTriangles));assert(v.report.exclusive.selected&&!v.report.exclusive.nativeDelta&&!v.report.exclusive.glDelta);assert.deepEqual(await state(),frozen);runs.push({...v,name});await write();return v};
   const a=await run('A','upload-A1');const baseFrame=await page.evaluate(()=>godlikeVII.frame());await page.evaluate(()=>godlikeVII.pixelBaseline());await photo(count+'-A1');
-  const u=await run('U','upload-B');assert.deepEqual(await page.evaluate(()=>godlikeVII.frame()),baseFrame);const exact=await page.evaluate(()=>godlikeVII.pixelCompare());assert.equal(exact.changed,0,'upload reuse changed image');await photo(count+'-U');
-  const a2=await run('A','upload-A2');assert.deepEqual(await page.evaluate(()=>godlikeVII.frame()),baseFrame);assert.equal((await page.evaluate(()=>godlikeVII.pixelCompare())).changed,0);await photo(count+'-A2');
+  const u=await run('U','upload-B');assert.deepEqual(await page.evaluate(()=>godlikeVII.frame()),baseFrame);const exact=await page.evaluate(()=>godlikeVII.pixelCompare());report.partial.pixels.upload=exact;await write();assert.equal(exact.changed,0,'upload reuse changed image '+JSON.stringify(exact));await photo(count+'-U');
+  const a2=await run('A','upload-A2');assert.deepEqual(await page.evaluate(()=>godlikeVII.frame()),baseFrame);const restoreUpload=await page.evaluate(()=>godlikeVII.pixelCompare());report.partial.pixels.restoreUpload=restoreUpload;await write();assert.equal(restoreUpload.changed,0,'upload A2 pixel restore '+JSON.stringify(restoreUpload));await photo(count+'-A2');
   const decisions={upload:verdict(a,u,a2,exact)};
   if(count===180){
    const u1=await run('U','lod-A1');await page.evaluate(()=>godlikeVII.pixelBaseline());await photo(count+'-LOD-A1');
-   const l=await run('L','lod-B');parity(baseFrame,await page.evaluate(()=>godlikeVII.frame()));const diff=await page.evaluate(()=>godlikeVII.pixelCompare());
+   const l=await run('L','lod-B');parity(baseFrame,await page.evaluate(()=>godlikeVII.frame()));const diff=await page.evaluate(()=>godlikeVII.pixelCompare());report.partial.pixels.lod=diff;await write();
    assert(diff.nearChanged===0&&diff.meanAbs<=1.5&&diff.largeFraction<=.01,'LOD visual guard '+JSON.stringify(diff));await photo(count+'-LOD-B');
-   const u2=await run('U','lod-A2');assert.deepEqual(await page.evaluate(()=>godlikeVII.frame()),baseFrame);assert.equal((await page.evaluate(()=>godlikeVII.pixelCompare())).changed,0);await photo(count+'-LOD-A2');
+   const u2=await run('U','lod-A2');assert.deepEqual(await page.evaluate(()=>godlikeVII.frame()),baseFrame);const restoreLOD=await page.evaluate(()=>godlikeVII.pixelCompare());report.partial.pixels.restoreLOD=restoreLOD;await write();assert.equal(restoreLOD.changed,0,'LOD A2 pixel restore '+JSON.stringify(restoreLOD));await photo(count+'-LOD-A2');
    decisions.lod={...verdict(u1,l,u2,diff),changedTriangles:u1.report.triangles-l.report.triangles};
    if(decisions.lod.changedTriangles<=0)decisions.lod.decision='no eligible LOD benefit; retain reference';
   }
-  const life=await page.evaluate(()=>godlikeVII.lifecycle(12));assert(life.sameContext&&!life.final.contextLost&&life.final.batches===0&&life.final.capacity===0);
+  const life=await page.evaluate(()=>godlikeVII.lifecycle(12));report.partial.life=life;await write();assert(life.sameContext&&!life.final.contextLost&&life.final.batches===0&&life.final.capacity===0);
   const stable=life.rows.slice(3).map(x=>x.cleared.handles).concat(life.final.handles);
   const span=Object.fromEntries(Object.keys(stable[0]).map(k=>[k,Math.max(...stable.map(x=>x[k]))-Math.min(...stable.map(x=>x[k]))]));
-  assert(Object.values(span).every(x=>x<=2),'same-context resource plateau '+JSON.stringify(span));
+  report.partial.handleSpan=span;await write();assert(Object.values(span).every(x=>x<=2),'same-context resource plateau '+JSON.stringify(span));
   assert(life.rows.every(x=>x.triangles===a.report.triangles));assert.deepEqual(await state(),frozen);
-  scenarios.push({count,frozenHash:hash(JSON.stringify(frozen)),runs,decisions,life,handleSpan:span});await write();
+  scenarios.push({count,frozenHash:hash(JSON.stringify(frozen)),runs,decisions,life,handleSpan:span,pixels:report.partial.pixels});report.partial=null;await write();
  }
  await page.evaluate(()=>godlikeVII.enable('original'));const closed=await page.evaluate(()=>godlikeVII.read().closed);assert(closed.length&&closed.every(x=>x.contextLost));report.closed=closed;
  assert.equal(await page.locator('#godlike-preview').count(),0);assert.notEqual(await page.locator('#scene3d').evaluate(e=>e.style.display),'none');assert.deepEqual(errors,[]);

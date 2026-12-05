@@ -32,7 +32,7 @@ export async function createAdapter(name,canvas){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,stencil:false,preserveDrawingBuffer:true});
  if(!gl)throw Error('WebGL2 unavailable');
  const observed=observe(gl),debug=gl.getExtension('WEBGL_debug_renderer_info'),gpu=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):null;
- const batches=new Map();let engine,scene,material,camera;
+ const batches=new Map(),orders=new WeakMap();let engine,scene,material,camera;
  let disposed=false,frameCount=0,width=0,height=0,rebuilds=0;
  if(!B){
   engine=new T.WebGLRenderer({canvas,context:gl,antialias:false});engine.setPixelRatio(1);engine.outputColorSpace=T.LinearSRGBColorSpace;engine.toneMapping=T.NoToneMapping;
@@ -46,7 +46,17 @@ export async function createAdapter(name,canvas){
   B.Effect.ShadersStore.godlikeLiveFragmentShader=FS;
   material=new B.ShaderMaterial('godlike-live',scene,{vertex:'godlikeLive',fragment:'godlikeLive'},{attributes:['position','color'],uniforms:['world','viewProjection']});material.backFaceCulling=false;
  }
- function release(key,b){if(B)b.mesh.dispose(false,false);else{scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.dispose()}batches.delete(key)}
+ function release(key,b){
+  if(B){
+   // Babylon 8.0.0's thin-instance dispose hook frees the current matrix buffer,
+   // but not previousMatrixBuffer. Release both owned streams through public APIs.
+   b.mesh.setEnabled(false);
+   b.mesh.thinInstanceSetBuffer('previousMatrix',null);
+   b.mesh.thinInstanceSetBuffer('matrix',null);
+   b.mesh.dispose(false,false);
+  }else{scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.dispose()}
+  batches.delete(key);
+ }
  function obtain(key,asset,n){
   let b=batches.get(key);if(b&&b.asset===asset&&b.capacity>=n)return b;
   if(b)release(key,b);const capacity=cap(n);let mesh,buffer;
@@ -66,11 +76,12 @@ export async function createAdapter(name,canvas){
   if(width!==w||height!==h){width=w;height=h;if(B)engine.setSize(w,h);else engine.setSize(w,h,false)}
   for(const [key,b] of batches){if(B)b.mesh.setEnabled(false);else b.mesh.visible=false}
   let expected=0,instances=0;
+  let order=orders.get(assets);if(!order){order=new Map(Object.keys(assets).sort().map((key,i)=>[key,i]));orders.set(assets,order)}
   for(const [key,arr] of Object.entries(frame.groups)){const n=arr.length/16;if(!n)continue;const asset=assets[key];if(!asset)throw Error('unknown asset '+key);const b=obtain(key,asset,n);
    let changed=!reuse||b.lastN!==n;if(!changed)for(let i=0;i<arr.length;i++)if(b.buffer[i]!==arr[i]){changed=true;break}
    if(changed){b.buffer.set(arr);uploads++}else skippedUploads++;
    b.lastN=n;expected+=n*asset.triangles;instances+=n;
-   if(B){b.mesh.setEnabled(true);b.mesh.thinInstanceCount=n;if(changed)b.mesh.thinInstanceBufferUpdated('matrix')}else{b.mesh.visible=true;b.mesh.count=n;if(changed)b.mesh.instanceMatrix.needsUpdate=true}
+   if(B){b.mesh.setEnabled(true);b.mesh.thinInstanceCount=n;if(changed)b.mesh.thinInstanceBufferUpdated('matrix')}else{b.mesh.visible=true;b.mesh.count=n;b.mesh.renderOrder=order.get(key);if(changed)b.mesh.instanceMatrix.needsUpdate=true}
   }
   const src=view.camera;
   if(B){scene.clearColor=new B.Color4(...frame.background,1);camera.position.set(src.position.x,src.position.y,src.position.z);const d=src.getWorldDirection(new T.Vector3());camera.setTarget(new B.Vector3(src.position.x+d.x,src.position.y+d.y,src.position.z+d.z));camera.fov=src.fov*Math.PI/180;camera.minZ=src.near;camera.maxZ=src.far;scene.render()}
