@@ -1,0 +1,77 @@
+[
+  {
+    "viewport": [
+      844,
+      390
+    ],
+    "mode": "C",
+    "builds": [
+      "pierce",
+      "blast"
+    ],
+    "win": {
+      "mode": "C",
+      "range": 740,
+      "volleys": 273,
+      "blocked": 92,
+      "zoneShots": [
+        56,
+        137,
+        66,
+        14
+      ],
+      "firstShot": 1.8240000000000014,
+      "status": "win",
+      "wave": 2,
+      "hp": 100,
+      "kills": 138,
+      "escaped": 0,
+      "multi": 126,
+      "choices": 2,
+      "build": "blast",
+      "peak": 43,
+      "held": false,
+      "active": 0,
+      "urgent": 0,
+      "effect": false,
+      "far": null,
+      "target": null
+    },
+    "lose": {
+      "mode": "A",
+      "range": 650,
+      "volleys": 0,
+      "blocked": 0,
+      "zoneShots": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "firstShot": null,
+      "status": "lose",
+      "wave": 0,
+      "hp": 0,
+      "kills": 0,
+      "escaped": 7,
+      "multi": 0,
+      "choices": 0,
+      "build": "rapid",
+      "peak": 24,
+      "held": false,
+      "active": 17,
+      "urgent": 6,
+      "effect": false,
+      "far": {
+        "x": 909.3683891985188,
+        "y": 455.7285949527415
+      },
+      "target": {
+        "x": 909.3683891985188,
+        "y": 455.7285949527415
+      }
+    },
+    "errors": [],
+    "input": "CDP touch, virtual clock, read-only target tracking"
+  }
+]
