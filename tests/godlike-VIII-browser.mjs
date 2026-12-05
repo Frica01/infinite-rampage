@@ -14,7 +14,7 @@ const report={commit:process.env.GITHUB_SHA??null,browser:browser.version(),view
 const write=()=>writeFile(resolve(out,'report.json'),JSON.stringify(report,null,2));
 try{
  for(const [width,height] of [[844,390],[667,375]]){
-  const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true}),page=await ctx.newPage(),errors=[],requests=[],shots=[],cases=[];
+  const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true}),page=await ctx.newPage(),errors=[],requests=[],shots=[],cases=[],art=[];
   page.on('pageerror',e=>errors.push(String(e)));page.on('request',r=>requests.push(r.url()));
   const shot=async name=>{const file=width+'x'+height+'-'+name+'.png',b=await page.screenshot({path:resolve(out,file)});shots.push({file,sha256:sha(b)})};
   const read=()=>page.evaluate(()=>rampageRendererChoice.read());
@@ -45,9 +45,16 @@ try{
    await page.evaluate(()=>{s.funCostume=1});await page.waitForFunction(()=>rampageRendererChoice.read().mode==='original');assert.match((await read()).reason,/战装/);await page.waitForFunction(()=>phase==='play'&&window.__battleRenderStats?.engine&&!window.__battleRenderStats.engine.startsWith('godlike-'));assert.equal(await page.locator('#nextScene3d').count(),0);await shot('costume-fallback');
    await page.locator('#pause').tap();await page.locator('#home').tap();await page.waitForFunction(()=>phase==='menu');
    await choose('babylon');await choose('original');assert.equal(await page.locator('#nextScene3d').count(),0);
-   await page.reload();await ready();assert.equal((await read()).mode,'original');assert.deepEqual(errors,[]);
-   report.viewports.push({width,height,cases,shots,requests:requests.filter(u=>/babylon/i.test(u)),errors});
-  }catch(e){report.failures.push({width,height,error:String(e.stack??e),shots,errors,cases});await shot('failure').catch(()=>{});throw e}finally{await ctx.close();await write()}
+   // Controlled real-state art fixtures: not natural gameplay or GPU ranking.
+   for(const engine of ['three','babylon'])for(let world=0;world<5;world++){
+    await choose(engine);await page.locator('#themeSetting').selectOption(world===4?'maoshan':'classic');await page.locator('#lobbyTab-battle').tap();await page.locator('#world').selectOption(String(world%4));await page.locator('#endless').tap();
+    await page.waitForFunction(()=>phase==='play');
+    const evidence=await page.evaluate(({world})=>{phase='pause';s.role=world%4;s.weapon=world===4?7:world*2;s.quality=world%5;s.t=.2;s.enemies=[];s.defeated=[];s.gates=[];s.bullets=[];s.hostile=[];s.loot=[];const ids=[0,1,2,3,4,5,6,7,9,10,11,12,13,14];for(let i=0;i<ids.length;i++)enemy(false,ids[i],i%4-1,.23+Math.floor(i/4)*.11,false,false,false,false,true);const snapshot=()=>JSON.stringify({t:s.t,hp:s.hp,kills:s.kills,enemies:s.enemies.map(e=>[e.kind,e.lane,e.z,e.hp]),storage:Object.entries(localStorage).sort()});const before=snapshot();draw(0);const first=rampageRendererChoice.read();const after=snapshot();s.t=.57;draw(0);return {before,after,first,second:rampageRendererChoice.read()};},{world});
+    assert.equal(evidence.before,evidence.after);assert.equal(evidence.first.mode,engine);assert.equal(evidence.second.mode,engine);assert.equal(evidence.first.nativeDelta,0);assert.equal(evidence.first.report.summary.enemies,14);assert.equal(Object.keys(evidence.first.report.summary.enemyKinds).length,14);assert.notEqual(evidence.first.report.summary.pose,evidence.second.report.summary.pose);assert.equal(evidence.second.report.triangles,evidence.second.report.expectedTriangles);await shot(engine+'-world-'+world);art.push({engine,world,first:evidence.first.report,second:evidence.second.report});await page.evaluate(()=>menu());
+   }
+   await choose('original');await page.reload();await ready();assert.equal((await read()).mode,'original');assert.deepEqual(errors,[]);
+   report.viewports.push({width,height,cases,art,shots,requests:requests.filter(u=>/babylon/i.test(u)),errors});
+  }catch(e){report.failures.push({width,height,error:String(e.stack??e),shots,errors,cases,art});await shot('failure').catch(()=>{});throw e}finally{await ctx.close();await write()}
  }
  console.log('PASS built entry opt-in dual renderer, touch/pause, explicit fallback and reload');
 }finally{await write();await browser.close();await new Promise(r=>server.close(r))}

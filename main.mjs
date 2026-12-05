@@ -46,7 +46,7 @@ export async function startGame(report) {
   }
   if(typeof phase==='undefined'||phase!=='menu'||typeof syncLaunchReadiness!=='function'||typeof document.getElementById('endless').onclick!=='function')throw new Error('大厅初始化未完成')
   // Classic scripts own the game clock and state; the opt-in renderer replaces only its facade.
-  installRendererChoice({phase:()=>phase,state:()=>s,time:()=>s?.t??ambient,original:()=>renderer,bind:value=>{renderer=value;rendererFault=false;lastEngineStatus=undefined},reason:()=>renderFallbackReason(),fault:()=>rendererFault,restore:(value,fault)=>{renderer=value;rendererFault=fault;lastEngineStatus=undefined},world:()=>selectedWorld(),formation:formationOffset,gateColor,shake:combatShake,quality:()=>graphics.preset,viewport:()=>({width:W,height:H,scale:D})})
+  installRendererChoice({phase:()=>phase,state:()=>s,time:()=>s?.t??ambient,original:()=>renderer,bind:value=>{renderer=value;rendererFault=false;lastEngineStatus=undefined},reason:()=>renderFallbackReason(),fault:()=>rendererFault,restore:(value,fault)=>{renderer=value;rendererFault=fault;lastEngineStatus=undefined},world:()=>selectedWorld(),formation:formationOffset,gateColor,locomotion:enemyLocomotion,shake:combatShake,quality:()=>graphics.preset,viewport:()=>({width:W,height:H,scale:D})})
   // Delegated feedback: one short animation per real activation, no timers/DOM overlays.
   // Never intercept input or trigger a second click; works for keyboard and touch.
   const uiAnimations=new WeakMap()

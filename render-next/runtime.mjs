@@ -16,7 +16,7 @@ export async function prepare(name,canvas,bridge,onFallback){
    const maoshan=globalThis.rampageTheme?.forRun(state)==='maoshan',low=matchMedia('(prefers-reduced-motion: reduce)').matches||bridge.quality()==='low';
    const world=state?.world??bridge.world(),theme=maoshan?'town':worlds[world]??'city',q=state?.quality??0;
    const meshes=assets(theme,low,q),key=theme+':'+low+':'+q;if(key!==themeKey){lod=makeLOD(view,meshes);themeKey=key}
-   const frame=capture(state,time,{world,maoshan,low,formation:bridge.formation,gateColor:bridge.gateColor,enemyLOD:lod.classify});
+   const frame=capture(state,time,{world,maoshan,low,formation:bridge.formation,gateColor:bridge.gateColor,enemyLOD:lod.classify,locomotion:bridge.locomotion});
    const projectionMs=performance.now()-started,w=Math.max(1,Math.floor(width*scale)),h=Math.max(1,Math.floor(height*scale)),submit=performance.now();
    const result=adapter.draw(frame,meshes,view,w,h,false);
    if(!result.calls||result.triangles!==result.expectedTriangles)throw Error('actual draw/triangle parity');
