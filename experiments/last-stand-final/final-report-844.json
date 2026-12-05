@@ -1,0 +1,325 @@
+{
+  "viewport": [
+    844,
+    390
+  ],
+  "scope": "natural game entry and CDP touch; real wall clock and actual AudioContext; read-only tracking; mixed-bus RMS includes ambience",
+  "win": {
+    "status": "win",
+    "wave": 2,
+    "hp": 100,
+    "kills": 138,
+    "escaped": 0,
+    "choices": 2,
+    "time": 66.5808000000021,
+    "build": "blast",
+    "mode": "B",
+    "range": 740,
+    "volleys": 266,
+    "multi": 123,
+    "peak": 44,
+    "active": 0,
+    "held": false,
+    "blocked": 45,
+    "shots": 0,
+    "effect": false,
+    "target": null,
+    "audio": {
+      "live": false,
+      "muted": false,
+      "voices": 0,
+      "ambient": false,
+      "master": 0,
+      "stats": {
+        "casts": 266,
+        "hits": 266,
+        "dropped": 0,
+        "peak": 4,
+        "by": {
+          "rapid": 114,
+          "pierce": 64,
+          "blast": 88
+        }
+      },
+      "failed": false
+    }
+  },
+  "growth": [
+    {
+      "label": "growth-1",
+      "state": {
+        "status": "choose",
+        "wave": 0,
+        "hp": 100,
+        "kills": 24,
+        "escaped": 0,
+        "choices": 0,
+        "time": 17.882599999999837,
+        "build": "rapid",
+        "mode": "B",
+        "range": 740,
+        "volleys": 114,
+        "multi": 0,
+        "peak": 18,
+        "active": 0,
+        "held": false,
+        "blocked": 33,
+        "shots": 0,
+        "effect": false,
+        "target": null,
+        "audio": {
+          "live": false,
+          "muted": false,
+          "voices": 0,
+          "ambient": false,
+          "master": 0,
+          "stats": {
+            "casts": 114,
+            "hits": 114,
+            "dropped": 0,
+            "peak": 4,
+            "by": {
+              "rapid": 114,
+              "pierce": 0,
+              "blast": 0
+            }
+          },
+          "failed": false
+        }
+      },
+      "rms": 0
+    },
+    {
+      "label": "growth-2",
+      "state": {
+        "status": "choose",
+        "wave": 1,
+        "hp": 100,
+        "kills": 72,
+        "escaped": 0,
+        "choices": 1,
+        "time": 37.165199999999864,
+        "build": "pierce",
+        "mode": "B",
+        "range": 740,
+        "volleys": 178,
+        "multi": 38,
+        "peak": 31,
+        "active": 0,
+        "held": false,
+        "blocked": 39,
+        "shots": 0,
+        "effect": false,
+        "target": null,
+        "audio": {
+          "live": false,
+          "muted": false,
+          "voices": 0,
+          "ambient": false,
+          "master": 0,
+          "stats": {
+            "casts": 178,
+            "hits": 178,
+            "dropped": 0,
+            "peak": 4,
+            "by": {
+              "rapid": 114,
+              "pierce": 64,
+              "blast": 0
+            }
+          },
+          "failed": false
+        }
+      },
+      "rms": 0
+    }
+  ],
+  "pause": {
+    "label": "pause",
+    "state": {
+      "status": "play",
+      "wave": 0,
+      "hp": 100,
+      "kills": 1,
+      "escaped": 0,
+      "choices": 0,
+      "time": 3.049899999999996,
+      "build": "rapid",
+      "mode": "B",
+      "range": 740,
+      "volleys": 5,
+      "multi": 0,
+      "peak": 12,
+      "active": 12,
+      "held": false,
+      "blocked": 14,
+      "shots": 2,
+      "effect": false,
+      "target": {
+        "x": 318.59183880270507,
+        "y": 119.917239738062
+      },
+      "audio": {
+        "live": false,
+        "muted": false,
+        "voices": 0,
+        "ambient": false,
+        "master": 0,
+        "stats": {
+          "casts": 5,
+          "hits": 5,
+          "dropped": 0,
+          "peak": 4,
+          "by": {
+            "rapid": 5,
+            "pierce": 0,
+            "blast": 0
+          }
+        },
+        "failed": false
+      }
+    },
+    "rms": 0
+  },
+  "victory": {
+    "label": "victory",
+    "state": {
+      "status": "win",
+      "wave": 2,
+      "hp": 100,
+      "kills": 138,
+      "escaped": 0,
+      "choices": 2,
+      "time": 66.5808000000021,
+      "build": "blast",
+      "mode": "B",
+      "range": 740,
+      "volleys": 266,
+      "multi": 123,
+      "peak": 44,
+      "active": 0,
+      "held": false,
+      "blocked": 45,
+      "shots": 0,
+      "effect": false,
+      "target": null,
+      "audio": {
+        "live": false,
+        "muted": false,
+        "voices": 0,
+        "ambient": false,
+        "master": 0,
+        "stats": {
+          "casts": 266,
+          "hits": 266,
+          "dropped": 0,
+          "peak": 4,
+          "by": {
+            "rapid": 114,
+            "pierce": 64,
+            "blast": 88
+          }
+        },
+        "failed": false
+      }
+    },
+    "rms": 0
+  },
+  "loss": {
+    "label": "loss",
+    "state": {
+      "status": "lose",
+      "wave": 0,
+      "hp": 0,
+      "kills": 0,
+      "escaped": 7,
+      "choices": 0,
+      "time": 19.19929999999982,
+      "build": "rapid",
+      "mode": "B",
+      "range": 650,
+      "volleys": 0,
+      "multi": 0,
+      "peak": 24,
+      "active": 17,
+      "held": false,
+      "blocked": 0,
+      "shots": 0,
+      "effect": false,
+      "target": {
+        "x": 910.1235216191296,
+        "y": 456.02082607440235
+      },
+      "audio": {
+        "live": false,
+        "muted": false,
+        "voices": 0,
+        "ambient": false,
+        "master": 0,
+        "stats": {
+          "casts": 266,
+          "hits": 266,
+          "dropped": 0,
+          "peak": 4,
+          "by": {
+            "rapid": 114,
+            "pierce": 64,
+            "blast": 88
+          }
+        },
+        "failed": false
+      }
+    },
+    "rms": 0
+  },
+  "reset": {
+    "status": "play",
+    "wave": 0,
+    "hp": 100,
+    "kills": 0,
+    "escaped": 0,
+    "choices": 0,
+    "time": 0,
+    "build": "rapid",
+    "mode": "A",
+    "range": 650,
+    "volleys": 0,
+    "multi": 0,
+    "peak": 1,
+    "active": 1,
+    "held": false,
+    "blocked": 0,
+    "shots": 0,
+    "effect": false,
+    "target": {
+      "x": 54.79320859567114,
+      "y": 103.00142549056426
+    },
+    "audio": {
+      "live": true,
+      "muted": false,
+      "voices": 0,
+      "ambient": true,
+      "master": 0.6800000071525574,
+      "stats": {
+        "casts": 266,
+        "hits": 266,
+        "dropped": 0,
+        "peak": 4,
+        "by": {
+          "rapid": 114,
+          "pierce": 64,
+          "blast": 88
+        }
+      },
+      "failed": false
+    }
+  },
+  "maxMixedRms": {
+    "rapid": 0.12605077571961273,
+    "pierce": 0.17379102175249173,
+    "blast": 0.2534642164071768
+  },
+  "densityScreenshot": 24,
+  "errors": []
+}
