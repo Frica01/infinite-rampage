@@ -1,0 +1,7 @@
+{
+  "name": "infinite-rampage-godlike-i-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {"test":"node test.mjs", "bench":"node bench.mjs", "performance":"node performance.mjs"},
+  "dependencies": {"three":"0.187.0","babylonjs":"8.0.0","playwright-core":"1.65.1"}
+}

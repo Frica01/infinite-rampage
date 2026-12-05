@@ -1,0 +1,60 @@
+name: GODLIKE VII isolated exclusive renderer and performance
+on:
+  push:
+    branches: ['experiment/godlike-01']
+    paths: ['experiments/godlike-VII/**', '.github/workflows/godlike-performance.yml']
+permissions:
+  contents: read
+jobs:
+  exclusive-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --include=optional && npm run build
+      - working-directory: experiments/godlike-VII
+        run: |
+          npm ci --ignore-scripts
+          for f in *.mjs; do node --check "$f"; done
+          node test.mjs
+          npx playwright-core install --with-deps chromium
+          node bench.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: godlike-VII-live-${{ github.run_attempt }}
+          path: experiments/godlike-VII/evidence/
+  performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [three, babylon]
+        width: [844, 667]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --include=optional && npm run build
+      - working-directory: experiments/godlike-VII
+        run: |
+          npm ci --ignore-scripts
+          npx playwright-core install --with-deps chromium
+          node performance.mjs
+        env:
+          ENGINE: ${{ matrix.engine }}
+          WIDTH: ${{ matrix.width }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: godlike-VII-${{ matrix.engine }}-${{ matrix.width }}-${{ github.run_attempt }}
+          path: experiments/godlike-VII/evidence/
