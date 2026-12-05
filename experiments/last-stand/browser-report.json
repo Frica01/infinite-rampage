@@ -1,0 +1,43 @@
+[
+  {
+    "viewport": [
+      667,
+      375
+    ],
+    "builds": [
+      "blast",
+      "pierce"
+    ],
+    "win": {
+      "status": "win",
+      "wave": 2,
+      "hp": 100,
+      "kills": 86,
+      "escaped": 0,
+      "multi": 68,
+      "choices": 2,
+      "build": "pierce",
+      "peak": 4,
+      "held": false,
+      "target": null
+    },
+    "lose": {
+      "status": "lose",
+      "wave": 0,
+      "hp": 0,
+      "kills": 0,
+      "escaped": 8,
+      "multi": 0,
+      "choices": 0,
+      "build": "rapid",
+      "peak": 16,
+      "held": false,
+      "target": {
+        "x": 871.3973175735031,
+        "y": 425.28822808309036
+      }
+    },
+    "errors": [],
+    "input": "CDP touch, virtual clock, read-only target tracking"
+  }
+]

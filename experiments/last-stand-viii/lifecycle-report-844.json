@@ -1,0 +1,31 @@
+{
+  "viewport": [
+    844,
+    390
+  ],
+  "lose": {
+    "mode": "B",
+    "range": 740,
+    "status": "lose",
+    "time": 19.19999999999966,
+    "hp": 0,
+    "kills": 0,
+    "escaped": 7,
+    "choices": 0,
+    "held": false,
+    "shots": 0
+  },
+  "retry": {
+    "mode": "A",
+    "range": 650,
+    "status": "play",
+    "time": 0.016,
+    "hp": 100,
+    "kills": 0,
+    "escaped": 0,
+    "choices": 0,
+    "held": false,
+    "shots": 0
+  },
+  "errors": []
+}
