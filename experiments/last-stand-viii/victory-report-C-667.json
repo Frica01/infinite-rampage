@@ -1,0 +1,43 @@
+[
+  {
+    "viewport": [
+      667,
+      375
+    ],
+    "mode": "C",
+    "builds": [
+      "pierce",
+      "blast"
+    ],
+    "win": {
+      "mode": "C",
+      "range": 740,
+      "volleys": 273,
+      "blocked": 93,
+      "zoneShots": [
+        55,
+        138,
+        66,
+        14
+      ],
+      "firstShot": 1.8400000000000014,
+      "status": "win",
+      "wave": 2,
+      "hp": 100,
+      "kills": 138,
+      "escaped": 0,
+      "multi": 124,
+      "choices": 2,
+      "build": "blast",
+      "peak": 44,
+      "held": false,
+      "active": 0,
+      "urgent": 0,
+      "effect": false,
+      "far": null,
+      "target": null
+    },
+    "errors": [],
+    "input": "CDP touch, virtual clock, read-only target tracking"
+  }
+]
