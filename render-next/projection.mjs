@@ -1,13 +1,14 @@
 // VIII presentation only: retain VII's tested geometry and conservative LOD.
 import {createAssets as createVII,capture as captureVII,laneX,depthZ} from './frame.mjs';
 import {ROLES,WEAPONS} from '../experiments/godlike-II/art.mjs';
+import {specialKey} from './special-art.mjs';
 export const HERO_SCALE=1.12;
 const qualityColors=['d9e7ec','7ce6b0','85bdff','cfacff','ffcf79'];
-export function unsupported(state){
+export function unsupported(state,maoshan=false){
  if(!state)return '';
- if(state.funCostume||state.outfitTier||state.skin)return '当前战装尚未适配';
+ if((state.funCostume!=null&&(!Number.isInteger(state.funCostume)||state.funCostume<0||state.funCostume>6))||state.outfitTier||state.skin||state.heroEpic)return '当前战装尚未适配';
  if(state.heroRide)return '骑乘外观尚未适配';
- if(state.enemies.some(e=>!e.dead&&(e.boss||e.nest||e.fixed||e.worldBoss||e.giant||e.hiddenBoss||e.kind===8||!Number.isInteger(e.kind)||e.kind<0||e.kind>14)))return '特殊敌人使用完整经典外观';
+ if(state.enemies.some(e=>!e.dead&&(!specialKey(e,maoshan)||!Number.isInteger(e.kind)||e.kind<0||e.kind>14)))return '特殊敌人使用完整经典外观';
  return '';
 }
 export function createAssets(){
@@ -37,6 +38,7 @@ export function capture(state,time,options){
  const role=f.summary.heroKey,weapon=f.summary.weapon+'-high',x=laneX(state.x),z=depthZ(.045),y=f.summary.heroBob;
  const scale=(arr,at)=>{for(let i=0;i<12;i++)arr[at+i]*=HERO_SCALE;arr[at+12]=x+(arr[at+12]-x)*HERO_SCALE;arr[at+13]=y+(arr[at+13]-y)*HERO_SCALE;arr[at+14]=z+(arr[at+14]-z)*HERO_SCALE};
  if(f.groups[role])scale(f.groups[role],0);
+ const costume='costume-'+(state.role??0)+'-'+state.funCostume;if(f.groups[costume])scale(f.groups[costume],0);
  if(f.groups[weapon])for(let i=0;i<f.groups[weapon].length;i+=16)scale(f.groups[weapon],i);
  // Original Canvas owns detailed projectile cues; no second simplified friendly projectile layer.
  delete f.groups.friendly;

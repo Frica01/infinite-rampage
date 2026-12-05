@@ -25,10 +25,10 @@ function detail(m,theme,p,x,z,i,hi){const side=Math.sign(x),h=theme==='city'||th
  else {loft(m,x,0,z,1.65,.9,.52,hi?12:6,p.wall,p);loft(m,x,.52,z,.31,.18,h,hi?10:5,p.trim,p,'metal');loft(m,x,h+.52,z,.87,.06,.85,hi?10:5,p.accent,p,'metal');if(hi){for(const a of [-1,1])loft(m,x+a*.86,.3,z+.9,.31,.04,.95,6,p.accent,p,'metal')}}
 }
 const finish=m=>({...m,vertices:m.positions.length/3,triangles:m.indices.length/3});
-export function worldAssets(theme,low=false){const p=WORLDS[theme];if(!p)throw Error('bad world');const road=mesh(),near=mesh(),far=mesh(),sky=mesh(),cue=mesh(),weather=mesh();
+export function worldAssets(theme,low=false){const p=WORLDS[theme];if(!p)throw Error('bad world');const road=mesh(),dashes=mesh(),near=mesh(),far=mesh(),sky=mesh(),cue=mesh(),weather=mesh();
  box(road,0,-.22,-22,55,.20,62,p.ground,p);box(road,0,-.06,-22,8.6,.06,54,p.road,p);
  for(const sign of [-1,1])box(road,sign*4.46,0,-22,.21,.07,54,p.edge,p);
- for(let row=0;row<18;row++)for(let l=0;l<3;l++)box(road,(l-1)*2.15,.012,2-row*3,.048,.008,1.4,p.edge,p);
+ for(let row=0;row<21;row++)for(let l=0;l<3;l++)box(dashes,(l-1)*2.15,.012,5-row*3,.048,.008,1.4,p.edge,p);
  for(let row=0;row<9;row++)for(const side of [-1,1]){const z=-3-row*5.4,x=side*(7.2+(row%3)*.72);const close=row<3;detail(close?near:far,theme,p,x,z,row,!low&&close);if(!low&&close)box(near,side*5.05,.01,z,.12,.07,1.1,p.trim,p)}
  for(let i=0;i<9;i++){const x=(i-4)*6.1,h=4.5+(i%3)*1.8;loft(sky,x,0,-53-(i%2)*3,3.8,theme==='city'||theme==='neon'?3.4:.5,h,theme==='city'||theme==='neon'?4:7,p.wall,p,'stone',.85)}
  // Theme-specific roadside silhouette; all new geometry stays outside lanes.
@@ -43,6 +43,6 @@ export function worldAssets(theme,low=false){const p=WORLDS[theme];if(!p)throw E
  // Non-interactive visual readability fixtures only: open portal outline and hazard floor bars.
  const gate='80d0a5',hazard='ed9869';for(const x of [-4.02,-2.15])box(cue,x,.01,-4.6,.08,1.28,.08,gate,p,'signal');box(cue,-3.085,1.27,-4.6,1.95,.055,.08,gate,p,'signal');box(cue,-3.085,.025,-4.6,1.95,.025,.13,gate,p,'signal');for(let i=0;i<4;i++)box(cue,2.28+i*.48,.027,-4.6,.24,.022,.15,hazard,p,'signal');
  const rain=p.weatherType==='rain',mist=p.weatherType==='mist';loft(weather,0,0,0,rain?.028:mist?.25:.05,rain?.018:mist?.12:.018,rain?.62:mist?.035:.09,4,p.weather,p,'metal');
- return Object.fromEntries(Object.entries({worldRoad:road,worldNear:near,worldFar:far,worldSky:sky,worldCue:cue,worldWeather:weather}).map(([k,m])=>[k,finish(m)]))}
+ return Object.fromEntries(Object.entries({worldRoad:road,worldDashes:dashes,worldNear:near,worldFar:far,worldSky:sky,worldCue:cue,worldWeather:weather}).map(([k,m])=>[k,finish(m)]))}
 export const backgroundFor=theme=>rgb(WORLDS[theme].sky);
-export function worldFrame(theme,low,tick){const p=WORLDS[theme],g={};for(const k of ['worldRoad','worldNear','worldFar','worldSky','worldCue'])g[k]=Float32Array.from(transform(0,0,0,1,1,1));const n=low?12:48,arr=[];for(let i=0;i<n;i++){const side=i%2?1:-1,x=side*(4.9+(i%7)*.36),t=low?0:tick/60,z=-2-((i*7.173+t*(p.weatherType==='rain'?1.4:.65))%40),y=.12+((i*.371+(p.weatherType==='rain'?-t*.9:t*.21)+100)%2.8);arr.push(...transform(x,y,z,1,1,1,0))}g.worldWeather=Float32Array.from(arr);return g}
+export function worldFrame(theme,low,tick){const p=WORLDS[theme],g={};for(const k of ['worldRoad','worldSky','worldCue'])g[k]=Float32Array.from(transform(0,0,0,1,1,1));const travel=tick/60*2.4,offset=travel%48.8;g.worldDashes=Float32Array.from(transform(0,0,travel%3,1,1,1));for(const k of ['worldNear','worldFar'])g[k]=Float32Array.from([...transform(0,0,offset,1,1,1),...transform(0,0,offset-48.8,1,1,1)]);const n=low?12:48,arr=[];for(let i=0;i<n;i++){const side=i%2?1:-1,x=side*(4.9+(i%7)*.36),t=low?0:tick/60,z=-2-((i*7.173+t*(p.weatherType==='rain'?1.4:.65))%40),y=.12+((i*.371+(p.weatherType==='rain'?-t*.9:t*.21)+100)%2.8);arr.push(...transform(x,y,z,1,1,1,0))}g.worldWeather=Float32Array.from(arr);return g}

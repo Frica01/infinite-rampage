@@ -1,6 +1,8 @@
 // Read-only projection of the real game state. No simulation, RNG, input, storage or audio.
 import {generate as heroes,ROLES,WEAPONS,GRIP,actor} from './hero-art.mjs';
 import {generateEnemies} from './enemy-art.mjs';
+import {createSpecialAssets,costumeAsset,supportAssets,specialKey} from './special-art.mjs';
+import {createSupportVisuals,supportTravel} from '../support-visuals.mjs';
 import {geometries as primitives,transform} from '../experiments/godlike-I/replay.mjs';
 import {effectGeometry} from '../experiments/godlike-IV/effects.mjs';
 import {worldAssets,worldFrame,backgroundFor} from './world-art.mjs';
@@ -15,6 +17,8 @@ const live=a=>(a??[]).filter(e=>!e.dead);
 export function createAssets(){
  const shared={...primitives({}),...heroes(),...effectGeometry()},classic=generateEnemies(false),maoshan=generateEnemies(true);
  for(const role of ROLES)for(const pose of [-2,-1,1,2])shared[role+'-stride'+pose]=actor(role,true,pose/2);
+ Object.assign(shared,createSpecialAssets(),supportAssets(shared));
+ for(let role=0;role<4;role++)for(let id=1;id<=6;id++)shared['costume-'+role+'-'+id]=costumeAsset(id,role);
  // Derived colors are only presentation; use actual gate type from the game's gateColor.
  const recolor=(mesh,hex)=>({...mesh,colors:mesh.colors.map((v,i)=>i%4===3?v:parseInt(hex.slice((i%4)*2,(i%4)*2+2),16)/255*(.65+.35*v))});
  for(const [key,color] of Object.entries({gateGood:'41e2b2',gateBad:'ff5469',gateRare:'edbf62',gateRisk:'f8ad72',chest:'ffd96a',chestTrap:'ff4864'}))shared[key]=recolor(shared.friendly,color);
@@ -27,26 +31,35 @@ export function capture(state,time,options={}){
  delete groups.worldCue; // Stage V cue is a fixture, never draw a fake gate in live play.
  const push=(k,...v)=>{(groups[k]??=[]).push(...transform(...v))};
  const place=(k,l,z,y,sx,sy,sz,yaw=0)=>push(k,laneX(l),y,depthZ(z),sx,sy,sz,yaw);
- const summary={theme,role:null,weapon:null,pose:0,enemyKinds:{},enemies:0,defeated:0,friendly:0,hostile:0,gates:0,loot:0,allies:0,marks:0,feeds:0,hits:0,heroBob:0,heroRecoil:0,t};
+ const summary={theme,role:null,weapon:null,pose:0,enemyKinds:{},specialKinds:{},supportKinds:{},supportPhases:{},costume:0,roadDistance:roadTime*2.4,enemies:0,defeated:0,friendly:0,hostile:0,gates:0,loot:0,allies:0,marks:0,feeds:0,hits:0,heroBob:0,heroRecoil:0,t};
  if(state){
-  const role=roleName({...state,maoshan:options.maoshan}),weapon=WEAPONS[state.weapon]??'pistol',chosen=options.maoshan?(state.weapon>=6?'seal':'sword'):weapon;
+  const role=roleName({...state,maoshan:options.maoshan&&!state.funCostume}),weapon=WEAPONS[state.weapon]??'pistol',chosen=options.maoshan?(state.weapon>=6?'seal':'sword'):weapon;
   const x=finite(state.x),last=finite(state.lastFire?.[0],-100),age=t-last,recoil=age>=0&&age<.16?(.16-age)/.16:0;
   const bob=low?0:Math.sin(t*9)*.025+Math.min(.04,Math.abs(finite(state.laneVelocity))*.01);
   const yaw=Math.PI+clamp(finite(state.laneVelocity)*.04,-.18,.18),sx=laneX(x),z=depthZ(.045);
   const cy=Math.cos(yaw),sy=Math.sin(yaw);
   const pose=low?0:Math.round(Math.sin(roadTime*8)*2),heroKey=role+(pose?'-stride'+pose:'-high');
   push(heroKey,sx,bob,z,1,1-recoil*.018,1,yaw);
+  if(state.funCostume>=1&&state.funCostume<=6){push('costume-'+(state.role??0)+'-'+state.funCostume,sx,bob,z,1,1-recoil*.018,1,yaw);summary.costume=state.funCostume}
   const grip=(gx,gy,gz)=>[sx+cy*gx+sy*gz,bob+gy,z-sy*gx+cy*gz+recoil*.07];
   push(chosen+'-high',...grip(...GRIP),1,1,1,yaw);
   if(weapon==='dual'&&!options.maoshan)push('dual-high',...grip(-GRIP[0],GRIP[1],GRIP[2]),1,1,1,yaw);
   Object.assign(summary,{role,heroKey,pose,weapon:chosen,heroBob:bob,heroRecoil:recoil});
-  const team=clamp(Math.trunc(finite(state.team,1)),1,24);
-  for(let i=1;i<team;i++){
-   const o=options.formation?.(state,i,team)??{x:((i%3)-1)*.65,z:Math.floor(i/3)*.62};
-   push((options.maoshan?'maoshan':ROLES[(i-1)%4])+'-low',sx+finite(o.x),0,z+finite(o.z),.64,.64,.64,Math.PI);summary.allies++;
+  // Reuse authoritative visual roster: representative types, queued arrival, natural expiry.
+  const roster=options.roster??createSupportVisuals(23).update({...state,army:state.army??[state.team??1,0,0,0,0,0,0,0]},t);
+  const display=[...roster.active.map(e=>({e,phase:'active',progress:0})),...roster.pending.map(e=>({e,phase:'arriving',progress:1-(e.batch.at-t)/Math.max(.001,Math.min(.55,e.batch.at-(e.batch.issuedAt??e.batch.at-.55)))})),...roster.exits.map(e=>({e,phase:'leaving',progress:(t-e.at)/.8}))];
+  for(const [i,item] of display.entries()){
+   const type=item.e.type,vehicle=type===4||type===5,evolved=vehicle&&(state.army?.[type]??0)>=3;
+   const o=options.formation?.(state,i,Math.max(1,display.length))??{x:((i%3)-1)*.65,z:Math.floor(i/3)*.62};
+   const travel=item.phase==='active'?{x:0,z:0}:supportTravel(item.phase,item.progress,item.e.side??1);
+   const key=(options.maoshan?'town-':'')+'support'+type+(evolved?'-evolved':''),size=options.maoshan?(vehicle?1.15:.96):1;
+   push(key,sx+finite(o.x)+travel.x,0,z+finite(o.z)+travel.z*-48,size,size,size,Math.PI);
+   summary.allies++;summary.supportKinds[type]=(summary.supportKinds[type]??0)+1;summary.supportPhases[item.phase]=(summary.supportPhases[item.phase]??0)+1;
   }
   const enemy=(e,dead=false)=>{
-   const kind=kindMap[e.kind]??'kind0';if(e.kind===8||e.boss||e.nest||e.fixed||e.worldBoss||e.giant||e.hiddenBoss)return;
+   const special=specialKey(e,options.maoshan);if(!special)return;
+   const kind=kindMap[e.kind]??'kind0';
+   if(special!=='ordinary'){const size=e.nest?1.35:e.worldBoss?7.4:e.giant?5.5:e.fixed?5.1:3.6,fall=dead?clamp(1-(t-finite(e.deathTime,t))/1.65,.06,1):1;place(special,e.lane,e.z,0,size*fall,size*fall,size*fall,e.nest?0:clamp(Math.atan2((x-e.lane)*2.15,Math.max(1.7,(e.z-.045)*48)),-.62,.62));if(dead)summary.defeated++;else{summary.enemies++;summary.enemyKinds[e.kind]=(summary.enemyKinds[e.kind]??0)+1;summary.specialKinds[special]=(summary.specialKinds[special]??0)+1}return;}
    const base=e.worldBoss?3:e.giant?2.25:e.fixed?1.9:e.boss?1.55:e.kind===2?1.2:e.kind===1?.78:1;
    const growth=e.feedVisualScale??(e.feeds>=2?1.75:e.feeds===1?1.35:1),scale=base*growth*(e.small?.58:1)*(e.mutation==='巨型'?1.45:1)*(e.elite?1.15:1)*1.15;
    const lod=low||e.z>.42?'low':options.enemyLOD?.(e,kind,scale,dead)??'high';
