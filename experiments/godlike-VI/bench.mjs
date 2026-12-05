@@ -37,10 +37,9 @@ try{
    // Real core functions with explicit controlled state: five worlds, actual enemy/shot/airstrike events.
    const fixtures=[];
    for(let world=0;world<5;world++){
-    await page.evaluate(w=>{start('endless');s.world=w%4;s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=9;s.crit=0;s.enemies=[];s.defeated=[];s.weapon=w===4?7:w;
+    await page.evaluate(w=>{const theme=document.getElementById('themeSetting');theme.value=w===4?'maoshan':'classic';theme.dispatchEvent(new Event('change'));start('endless');if(globalThis.rampageTheme.forRun(s)!==(w===4?'maoshan':'classic'))throw Error('theme must lock at round start');s.world=w%4;s.spawn=s.gate=s.lootTimer=s.nestTimer=999;s.timers.fill(999);s.t=9;s.crit=0;s.enemies=[];s.defeated=[];s.weapon=w===4?7:w;
      for(let i=0;i<25;i++){enemy(false,0,0,.4);damage(s.enemies.at(-1),1e12)}s.enemies=[];s.defeated=[];
      for(const [k,l,z] of [[0,-1,.42],[4,0,.45],[5,1,.51],[2,2,.55]]){enemy(false,k,l,z);let e=s.enemies.at(-1);e.elite=false;e.shield=0;e.hp=e.max=1000;e.armorBroken=true}
-     if(w===4){const theme=document.getElementById('themeSetting');theme.value='maoshan';theme.dispatchEvent(new Event('change'));globalThis.rampageTheme.lock(s)}
      if(!launchAirstrike())throw Error('real airstrike fixture failed');phase='pause';s.t=s.airstrikeFX.at+.68;draw(0);
     },world);
     const expected=await page.evaluate(()=>({marks:s.airstrikeFX.marks.length,kills:s.airstrikeFX.kills,world:s.world,theme:globalThis.rampageTheme.forRun(s)}));
