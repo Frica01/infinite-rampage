@@ -11,11 +11,21 @@ export async function dopamineSurgeEvidence(browser,port,out,engine){
    const button=page.locator('#manualSurge');await button.waitFor({state:'visible'});assert(await button.isEnabled());assert.match(await button.getAttribute('aria-label'),/加点难度.*20只.*无成长奖励/);
    const box=await button.boundingBox();assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1)
    await captureDesktopWebGL(page,resolve(out,'dopamine-surge-ready-'+width+'x'+height+'.png'),engine,width);
+   // Snapshot immediately after the real DOM click handler, before any RAF may advance
+   // the .72s road-entry animation on a slow software WebGL runner.
+   await button.evaluate(el=>{
+    el.addEventListener('click',()=>{
+     window.__surgeInitialSnapshot={depths:s.enemies.map(e=>[e.z,formationDepth(e)]),at:s.t,entries:s.enemies.map(e=>e.roadEntry?.left??null)};
+     phase='pause';
+    },{once:true});
+   });
    if(width<900)await button.tap();else await button.click();
    assert(await button.isDisabled());assert.equal(await page.evaluate(()=>s.manualSurges),1);assert.match(await page.locator('#notice').textContent(),/加点难度.*20只.*无成长奖励/);assert.equal(await page.locator('#notice').getAttribute('data-tone'),'manual');
-   await page.evaluate(()=>{phase='pause';draw(0)});
-   const initial=await page.evaluate(()=>s.enemies.map(e=>[e.z,formationDepth(e)]));
-   assert.equal(initial.length,20);assert(initial.every(([z,b])=>z>b&&z<=4.5));
+   const snapshot=await page.evaluate(()=>{const value=window.__surgeInitialSnapshot;delete window.__surgeInitialSnapshot;draw(0);return value});
+   assert(snapshot,'real surge click did not capture initial state');
+   const initial=snapshot.depths;
+   assert.equal(initial.length,20);assert(initial.every(([z,b])=>z>b&&z<=4.5),'road-entry initial '+JSON.stringify(snapshot));
+   assert(snapshot.entries.every(left=>left===.72),'road-entry must be untouched at click '+JSON.stringify(snapshot));
    // A deterministic real simulation step supplies the same world positions to both renderers.
    for(const [name,dt] of [['mid',.30],['joined',.72]]){
     const data=await page.evaluate(async dt=>{update(dt);for(let i=0;i<3;i++){await new Promise(r=>requestAnimationFrame(r));draw(0)}return {depths:s.enemies.map(e=>({z:e.z,base:formationDepth(e),entry:!!e.roadEntry})),engine:window.__battleRenderStats.engine}},dt)

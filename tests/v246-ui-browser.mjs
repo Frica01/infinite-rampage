@@ -19,6 +19,7 @@ import {dopamineStreetEvidence} from './dopamine-street-browser.mjs'
 import {dopamineCostumeEvidence} from './dopamine-costume-browser.mjs'
 import {costumeFitEvidence} from './costume-fit-browser.mjs'
 import {heroHallEvidence} from './hero-hall-browser.mjs'
+import {themeEvidence} from './theme-browser.mjs'
 const root=resolve('dist'),out=resolve('tests/v246-ui-evidence')
 await mkdir(out,{recursive:true})
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary','.svg':'image/svg+xml'}
@@ -185,6 +186,7 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--disable-webgl']})
  results.push(...await verifyBoot(browser,server.address().port,out,()=>bootAssetRequests))
  results.push(...await verifyFixedSkillDock(browser,server.address().port,out))
+ results.push(...await themeEvidence(browser,server.address().port,out,'Canvas'))
  for(const [width,height] of [[320,568],[390,844],[1280,720]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:width===390?2:1,reducedMotion:'reduce'}),errors=[]
   page.on('pageerror',e=>errors.push(e.message))

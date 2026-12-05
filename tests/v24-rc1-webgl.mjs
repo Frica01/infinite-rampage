@@ -19,6 +19,7 @@ import {dopamineStreetEvidence} from './dopamine-street-browser.mjs'
 import {dopamineCostumeEvidence} from './dopamine-costume-browser.mjs'
 import {costumeFitEvidence} from './costume-fit-browser.mjs'
 import {heroHallEvidence} from './hero-hall-browser.mjs'
+import {themeEvidence} from './theme-browser.mjs'
 const root=resolve('dist'),out=resolve('tests/v251-webgl-evidence')
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.glb':'model/gltf-binary'}
 await mkdir(out,{recursive:true})
@@ -53,6 +54,7 @@ async function foregroundEvidence(page,tag){
 }
 try{
  browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:process.env.ALLOW_SOFTWARE_WEBGL==='1'?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]})
+ results.push(...await themeEvidence(browser,server.address().port,out,'three-webgl2'))
  for(const [width,height] of [[390,844],[1280,720]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:width===390?2:1}),errors=[]
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})

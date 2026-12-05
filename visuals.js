@@ -162,8 +162,9 @@ const battlePalette2d = [
  {sky:'#80cdd5',horizon:'#abe0cb',sun:'#fff4c7',far:'#8fbba8',near:'#4e9d85',ground:'#76aa90',road:'#3f6569',curb:'#b0c6bf',window:'#dcf9a5'},
 ];
 function scenePolygon2d(ctx,points,color){ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y)}ctx.closePath();ctx.fill()}
-function drawBattleBackdrop2d(ctx,w,h,world,index,time){
- const p=battlePalette2d[index]||battlePalette2d[0],twilight=(1-Math.cos(time*Math.PI/32))*.5;
+const maoshanTownPalette=Object.freeze({sky:'#253B4C',horizon:'#617C83',sun:'#E5D7B0',ground:'#536D67',far:'#627E80',near:'#3D5A60',window:'#D6BE82',curb:'#A4AE9D',road:'#52646A'});
+function drawBattleBackdrop2d(ctx,w,h,world,index,time,maoshan=false){
+ const p=maoshan?(globalThis.rampageTheme?.worldArt(index)??maoshanTownPalette):battlePalette2d[index]||battlePalette2d[0],twilight=(1-Math.cos(time*Math.PI/32))*.5;
  const sky=ctx.createLinearGradient(0,0,0,h*.55);
  sky.addColorStop(0,p.sky);sky.addColorStop(.79,p.horizon);sky.addColorStop(1,p.horizon);
  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
@@ -179,23 +180,27 @@ function drawBattleBackdrop2d(ctx,w,h,world,index,time){
   ctx.beginPath();ctx.moveTo(0,base);
   for(let i=0;i<=24;i++){
    const x=w*i/24,edge=Math.min(1,Math.abs(i-12)/5),seed=Math.abs(Math.sin(i*1.81+layer*3.2)*Math.cos(i*.61+layer));
-   const peak=(index<2?seed:index===2?Math.abs(Math.sin(i*.86+layer)*Math.cos(i*.37)):Math.pow(Math.abs(Math.sin(i*.73+layer)),3))*edge;
+   const peak=(maoshan?(.32+.68*Math.abs(Math.sin(i*.48+layer*1.1)))*Math.abs(Math.cos(i*.27+layer*.7)):index<2?seed:index===2?Math.abs(Math.sin(i*.86+layer)*Math.cos(i*.37)):Math.pow(Math.abs(Math.sin(i*.73+layer)),3))*edge;
    const y=base-amp*peak;
-   if(index<2&&i>0)ctx.lineTo(x-w/24,y);ctx.lineTo(x,y);
+   if(!maoshan&&index<2&&i>0)ctx.lineTo(x-w/24,y);ctx.lineTo(x,y);
   }
   ctx.lineTo(w,base);ctx.lineTo(0,base);ctx.closePath();ctx.fill();
  }
  ctx.fillStyle=`rgba(29,30,49,${twilight*.13})`;ctx.fillRect(0,0,w,h);
 }
-function drawBattleRoad2d(ctx,P,w,h,index,time){
- const p=battlePalette2d[index]||battlePalette2d[0],travel=roadDistance(time)/48,width=Math.min(w*.89,h*.85);
+function drawBattleRoad2d(ctx,P,w,h,index,time,maoshan=false){
+ const p=maoshan?(globalThis.rampageTheme?.worldArt(index)??maoshanTownPalette):battlePalette2d[index]||battlePalette2d[0],travel=roadDistance(time)/48,width=Math.min(w*.89,h*.85);
  // Roadside silhouettes sorted far to near; deterministic repeated layout.
  const shift=(travel%1)*12,first=Math.floor(shift);
  for(let n=11;n>=0;n--){
   const z=1-(11-n+shift-first)/12, i=(11-n-first+24)%12;
   for(const side of [-1,1]){
    const a=P(laneCenter+side*(laneCount/2+.65+(i%3)*.38),z),bw=(36+(i%3)*12)*a.k,bh=(53+(i*29)%105)*a.k;
-   if(index<2){
+   if(maoshan&&index===1){for(let j=0;j<3;j++){const x=a.x+(j-1)*bw*.26,y=a.y-bh*(.74+j*.11);ctx.fillStyle=p.wall;ctx.fillRect(x-bw*.055,y,bw*.11,a.y-y);ctx.fillStyle=p.near;for(let q=1;q<4;q++)ctx.fillRect(x-bw*.065,y+(a.y-y)*q/4,bw*.13,2*a.k);scenePolygon2d(ctx,[{x,y:y+bh*.12},{x:x-bw*.38,y:y+bh*.06},{x:x-bw*.18,y:y+bh*.25}],p.roof);scenePolygon2d(ctx,[{x,y:y+bh*.34},{x:x+bw*.35,y:y+bh*.20},{x:x+bw*.23,y:y+bh*.43}],p.roof)}}
+   else if(maoshan&&index===2){const x=a.x-bw*.47,y=a.y-bh*.53;ctx.fillStyle=p.wall;ctx.fillRect(x,y,bw*.94,bh*.53);scenePolygon2d(ctx,[{x:x-bw*.15,y},{x:x+bw*.17,y:y-bh*.22},{x:x+bw*.77,y:y-bh*.22},{x:x+bw*1.09,y}],p.roof);for(const j of [.18,.72]){ctx.fillStyle=p.near;ctx.fillRect(x+bw*j,y,bw*.08,bh*.53);ctx.fillStyle=p.window;ctx.fillRect(x+bw*j-bw*.055,y+bh*.10,bw*.19,bh*.18)}}
+   else if(maoshan&&index===3){const x=a.x-bw*.50,y=a.y-bh*.78;ctx.fillStyle=p.wall;ctx.fillRect(x,y,bw*.23,bh*.78);ctx.fillRect(x+bw*.77,y,bw*.23,bh*.78);ctx.fillStyle=p.roof;ctx.fillRect(x-bw*.09,y,bw*1.18,bh*.18);ctx.fillStyle=p.window;ctx.fillRect(x+bw*.43,y+bh*.04,bw*.14,bh*.11);if(i%3===0){ctx.fillStyle=p.near;ctx.fillRect(x+bw*.36,a.y-bh*.35,bw*.28,bh*.35)}}
+   else if(maoshan){const x=a.x-bw/2,y=a.y-bh*.48;ctx.fillStyle='#697D75';ctx.fillRect(x,y,bw,bh*.48);scenePolygon2d(ctx,[{x:x-bw*.18,y:y-bh*.05},{x:x+bw*.04,y:y+bh*.02},{x:x+bw*.28,y:y-bh*.23},{x:x+bw*.72,y:y-bh*.23},{x:x+bw*.96,y:y+bh*.02},{x:x+bw*1.18,y:y-bh*.05},{x:x+bw*1.08,y:y+bh*.07},{x:x-bw*.08,y:y+bh*.07}],'#2F4D58');ctx.fillStyle='#465754';ctx.fillRect(x+bw*.20,y+bw*.13,bw*.10,bh*.36);ctx.fillRect(x+bw*.70,y+bw*.13,bw*.10,bh*.36);ctx.fillStyle='#D6BE8280';ctx.fillRect(x+bw*.39,y+bw*.18,bw*.22,bh*.13);}
+   else if(index<2){
     const x=a.x-bw/2,y=a.y-bh,depth=side*8*a.k;
     ctx.fillStyle=p.near;ctx.fillRect(x,y,bw,bh);
     scenePolygon2d(ctx,[{x,y},{x:x+depth,y:y-7*a.k},{x:x+bw+depth,y:y-7*a.k},{x:x+bw,y}],p.far);
@@ -319,8 +324,9 @@ function projectileDetail(index,total,quality,enemies=0){
 function projectileVisual(ctx,P,b,t,color,detail=true){if(b.dead)return;const profile=weaponVisualProfile(b.weapon,b.unit,b.visualQuality,b.visualLevel);let a=P(b.lane,b.z,.8),q=P(b.lane,Math.max(.03,b.z-profile.canvasLength),.8),k=Math.max(.2,a.k);ctx.save();let width=Math.max(1.5,profile.width*52*k);if(!detail){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke();ctx.fillStyle=profile.core;ctx.beginPath();ctx.arc(a.x,a.y,Math.max(1,width*.25),0,Math.PI*2);ctx.fill();ctx.restore();return}let gr=ctx.createLinearGradient(q.x,q.y,a.x,a.y===q.y?a.y+.01:a.y);gr.addColorStop(0,color+'00');gr.addColorStop(.65,color);gr.addColorStop(1,profile.core);ctx.lineCap='round';ctx.strokeStyle=gr;ctx.lineWidth=width*2;ctx.globalAlpha=.24;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=width;ctx.stroke();if(profile.quality){ctx.strokeStyle=profile.core;ctx.lineWidth=Math.max(1,width*.38);ctx.stroke()}ctx.fillStyle=profile.core;ctx.beginPath();ctx.arc(a.x,a.y,Math.max(1,width*.26),0,Math.PI*2);ctx.fill();if(b.element==='lightning'||b.weapon===7){ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,k*2);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo((a.x+q.x)/2+Math.sin(t*24+b.lane)*8*k,(a.y+q.y)/2);ctx.lineTo(a.x,a.y);ctx.stroke()}else if(b.element==='ice'||b.element==='fire'||b.weapon===6){for(let j=1;j<=3;j++){let f=j/4;ctx.fillStyle=color;ctx.globalAlpha=1-f;ctx.beginPath();ctx.arc(a.x+(q.x-a.x)*f+Math.sin(t*15+j)*width*.4,a.y+(q.y-a.y)*f,Math.max(1,width*(1-f)*.45),0,Math.PI*2);ctx.fill()}}if(b.weapon===1){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=Math.max(1,2*k);ctx.beginPath();ctx.moveTo(a.x-5*k,a.y+7*k);ctx.lineTo(a.x,a.y);ctx.lineTo(a.x+5*k,a.y+7*k);ctx.stroke()}if(b.weapon===2||b.weapon===6){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(a.x,a.y,Math.max(2,7*k),Math.max(2,4*k),t*4,0,Math.PI*2);ctx.stroke()}if(b.weapon===8||b.unit===5){ctx.strokeStyle='#d9fff6';ctx.globalAlpha=.8;ctx.lineWidth=Math.max(1,3*k);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(a.x,a.y);ctx.stroke()}ctx.restore()}
 
 // Canvas held-weapon kit: nine silhouettes with fixed grip, muzzle and bounded ornaments.
-function drawMountedWeapon2d(ctx,index,q,level,k,flash,staff,color){
+function drawMountedWeapon2d(ctx,index,q,level,k,flash,staff,color,themeState=null){
  const tier=weaponPresentationTier(q,level),quality=tier.quality,rank=tier.rank,c=quality?weaponTierColors[quality]:color;
+ if(globalThis.rampageTheme?.paintWeapon(ctx,themeState,index,k,quality,rank,flash,staff,c)){if(globalThis.__battleRenderStats?.engine==='Canvas')globalThis.__battleRenderStats.themeWeapon=index;return;}
  ctx.save();ctx.scale(k,k);
  const rect=(x,y,w,h,fill)=>{ctx.fillStyle=fill;ctx.fillRect(x,y,w,h)};
  const line=(x,y,x2,y2,stroke,width)=>{ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke()};
@@ -565,7 +571,7 @@ function enemyLocomotion(e,time,quality='medium',out={}){
  if(lite){out.bank*=.5;out.stride*=.65}
  return out
 }
-function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
+function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1,themeState=null){
  const kind=e.boss?8:e.kind, colors=chibiPalette[kind]||chibiPalette[0],base=e.hiddenBoss?'#7950d3':e.themeColor||(e.feeds>=2?'#ff91e9':e.feeds===1?'#bd80ff':colors[0]),dark=colors[1],accent=colors[2],flash=warning||t-(e.lastBodyHit??-100)<.16||t-(e.lastShieldHit??-100)<.12;
  const shape=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,Math.PI*2);ctx.fill()};
  ctx.save();ctx.translate(p.x,p.y);ctx.scale(r*horizontal,r);shape(0,0,.95,.34,'#0005');
@@ -575,7 +581,8 @@ function drawChibiEnemy2d(ctx,e,p,r,t,feedback,warning,horizontal=1){
  if(locomotion.mode==='roll'&&move>0){ctx.save();ctx.translate(0,-1.05);ctx.rotate(locomotion.turn);shape(0,0,.99,1.03,fill);for(let i=0;i<5;i++){const a=i*Math.PI*2/5;shape(Math.cos(a)*.58,Math.sin(a)*.58,.28,.22,dark)}shape(0,0,.36,.33,accent);ctx.restore();ctx.restore();return}
  if(e.nest){shape(0,-.68,.92,.68,dark);shape(0,-.83,.72,.43,accent);shape(0,-.55,.22,.22,fill);ctx.restore();return}
  const eyes=(y,w=.36)=>{const fierce=[0,1,2,7,8,9].includes(kind),blink=!warning&&((t+e.z*3+kind*.37)%4.3)<.10,openness=blink?.16:warning?1.18:1;for(const side of [-1,1]){shape(side*w,y,.20,(fierce?.16:.24)*openness,kind===6?'#4c4265':'#fff4db');shape(side*w,y+.015,.092,(fierce?.085:.13)*openness,kind===6?accent:'#26394c');if(!blink)shape(side*w-.025,y-.025,.032,.035,'#fff');if(fierce){ctx.save();ctx.translate(side*w,y-.15);ctx.rotate(side*.28);shape(0,0,.23,.05,dark);ctx.restore()}else if([4,5,10].includes(kind))shape(side*w*1.48,y+.19,.09,.04,'#f7a6af')}};
- if(e.boss&&e.bossArt){
+ if(globalThis.rampageTheme?.paintEnemy(ctx,themeState,e,feedback,warning,t)){if(globalThis.__battleRenderStats?.engine==='Canvas')globalThis.__battleRenderStats.themeEnemyCount=(globalThis.__battleRenderStats.themeEnemyCount??0)+1;}
+ else if(e.boss&&e.bossArt){
   const art=e.bossArt,glow=e.themeColor||'#8ae8ff',plate='#344b62';
   const block=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x-w/2,y-h/2,w,h)};
   const diamond=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x+w,y);ctx.lineTo(x,y+h);ctx.lineTo(x-w,y);ctx.closePath();ctx.fill()};

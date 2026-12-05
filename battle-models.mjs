@@ -1,5 +1,7 @@
 import { mountedWeaponScale, weaponVisualTier, createWeaponOrnament } from './weapon-evolution.mjs'
 import {exoticKeys,bossKeys,createExoticAsset} from './exotic-models.mjs'
+import {createThemeAsset} from './theme-models.mjs'
+import {themeModelKeys} from './theme-runtime.mjs'
 import { softenActorMaterial, boostEnemyVertexColors } from './cartoon-style.mjs'
 import { simplifyFarIndices } from './far-lod.mjs'
 import { AnimationMixer, Box3, Color, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedMesh, LoopOnce, LoopRepeat, Object3D, Quaternion, Vector3 } from 'three'
@@ -16,6 +18,7 @@ let pending = 0, failed = 0
 function pump() {
   while (pending < 4 && queue.length) {
     const key = queue.shift()
+    if(themeModelKeys.includes(key)){try{const asset=createThemeAsset(key);if(!asset)throw Error('missing theme model');models.set(key,asset)}catch(error){failedKeys.add(key);console.warn('Theme model fallback',key,error)}continue}
     if(exoticKeys.includes(key)||bossKeys.includes(key)){try{models.set(key,createExoticAsset(key))}catch(error){failed++;failedKeys.add(key);console.warn('Exotic model failed',key,error)}continue}
     pending++
     const url = urls[`./assets/art/${key}.glb`] ?? urls[`./assets/glb/${key}.glb`]
