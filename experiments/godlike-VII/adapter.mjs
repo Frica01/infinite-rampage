@@ -42,6 +42,12 @@ export async function createAdapter(name,canvas){
   engine=new B.Engine(gl,false,{preserveDrawingBuffer:true,stencil:false,disableWebGL2Support:false},false);
   if(engine.webGLVersion!==2)throw Error('Babylon requires WebGL2');
   engine.setHardwareScalingLevel(1);scene=new B.Scene(engine);scene.useRightHandedSystem=true;scene.imageProcessingConfiguration.isEnabled=false;
+  // A capacity rebuild changes mesh creation order, not the asset identity.
+  // Stable opaque ordering also makes equal-depth ties deterministic after LOD A/B/A.
+  // One rendering group: do not add depth clears or alter depth/material settings.
+  const stableOpaque=(a,b)=>{const x=a.getMesh().name,y=b.getMesh().name;return x<y?-1:x>y?1:0};
+  scene.setRenderingOrder(0,stableOpaque,stableOpaque);
+
   camera=new B.FreeCamera('godlike-live',B.Vector3.Zero(),scene);scene.activeCamera=camera;
   B.Effect.ShadersStore.godlikeLiveVertexShader='precision highp float;attribute vec3 position;attribute vec4 color;uniform mat4 world;uniform mat4 viewProjection;varying vec4 vColor;\n#ifdef INSTANCES\nattribute vec4 world0;attribute vec4 world1;attribute vec4 world2;attribute vec4 world3;\n#endif\nvoid main(){mat4 w=world;\n#ifdef INSTANCES\nw=mat4(world0,world1,world2,world3);\n#ifdef THIN_INSTANCES\nw=world*w;\n#endif\n#endif\nvColor=color;gl_Position=viewProjection*w*vec4(position,1.);}';
   B.Effect.ShadersStore.godlikeLiveFragmentShader=FS;
