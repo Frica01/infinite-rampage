@@ -1,0 +1,32 @@
+name: GODLIKE VIII built entry and cumulative production gates
+on:
+  push:
+    branches: ['experiment/godlike-01']
+    paths: ['render-next/**', 'main.mjs', 'game.js', 'index.html', 'package.json', 'package-lock.json', 'tests/godlike-VIII*', '.github/workflows/godlike-integration.yml']
+permissions:
+  contents: read
+jobs:
+  original-full:
+    uses: ./.github/workflows/ci.yml
+  built-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sh scripts/install-build-deps.sh
+      - run: |
+          for f in render-next/*.mjs tests/godlike-VIII*.mjs; do node --check "$f"; done
+          node tests/godlike-VIII-unit.mjs
+          npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - run: node tests/godlike-VIII-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: godlike-VIII-built-preview-${{ github.run_attempt }}
+          path: tests/godlike-VIII-evidence/
