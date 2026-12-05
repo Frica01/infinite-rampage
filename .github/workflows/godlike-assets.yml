@@ -1,0 +1,45 @@
+name: GODLIKE II isolated shared asset lab
+on:
+  push:
+    branches: ['experiment/godlike-01']
+    paths: ['experiments/godlike-II/**', '.github/workflows/godlike-assets.yml']
+permissions:
+  contents: read
+jobs:
+  assets-webgl2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: experiments/godlike-II
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact archived Stage I lock
+        run: npm ci --ignore-scripts
+      - name: Prepare original immutable comparison geometry and validate new assets
+        run: |
+          node ../godlike-I/prepare.mjs ../../assets/art shared-assets.json
+          node test.mjs
+          node export.mjs models
+      - name: Install browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Real software WebGL2 asset views
+        env:
+          GODLIKE_SOFTWARE: '1'
+        run: node bench.mjs
+      - name: Preserve actual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godlike-II-assets-${{ github.run_attempt }}
+          path: |
+            experiments/godlike-II/evidence/
+            experiments/godlike-II/asset-report.json
+            experiments/godlike-II/models/
+            experiments/godlike-II/package-lock.json
+          if-no-files-found: warn

@@ -1,0 +1,700 @@
+{
+  "assets": {
+    "data-high": {
+      "vertices": 8804,
+      "triangles": 17440,
+      "min": [
+        -0.45545004162812386,
+        0.00006430593503370385,
+        -0.3116991349461819
+      ],
+      "max": [
+        0.47199389149477194,
+        1.6568977229414226,
+        0.245
+      ],
+      "renderBufferBytes": 455792,
+      "portableBufferBytes": 561440
+    },
+    "data-low": {
+      "vertices": 1802,
+      "triangles": 3472,
+      "min": [
+        -0.4474788305146853,
+        0.00006430593503370385,
+        -0.31039230484541325
+      ],
+      "max": [
+        0.45481734954245756,
+        1.6568977229414226,
+        0.22724327799637697
+      ],
+      "renderBufferBytes": 92120,
+      "portableBufferBytes": 113744
+    },
+    "agent-high": {
+      "vertices": 7860,
+      "triangles": 15556,
+      "min": [
+        -0.45545004162812386,
+        0.00006430593503370385,
+        -0.184
+      ],
+      "max": [
+        0.47199389149477194,
+        1.6568977229414226,
+        0.245
+      ],
+      "renderBufferBytes": 406752,
+      "portableBufferBytes": 501072
+    },
+    "agent-low": {
+      "vertices": 1710,
+      "triangles": 3288,
+      "min": [
+        -0.4474788305146853,
+        0.00006430593503370385,
+        -0.1806635892100496
+      ],
+      "max": [
+        0.45481734954245756,
+        1.6568977229414226,
+        0.22724327799637697
+      ],
+      "renderBufferBytes": 87336,
+      "portableBufferBytes": 107856
+    },
+    "immortal-high": {
+      "vertices": 7636,
+      "triangles": 15108,
+      "min": [
+        -0.45545004162812386,
+        0.00006430593503370385,
+        -0.22399999999999998
+      ],
+      "max": [
+        0.47199389149477194,
+        1.6849479428144967,
+        0.245
+      ],
+      "renderBufferBytes": 395104,
+      "portableBufferBytes": 486736
+    },
+    "immortal-low": {
+      "vertices": 1688,
+      "triangles": 3244,
+      "min": [
+        -0.4474788305146853,
+        0.00006430593503370385,
+        -0.22399999999999998
+      ],
+      "max": [
+        0.45481734954245756,
+        1.6849479428144967,
+        0.22724327799637697
+      ],
+      "renderBufferBytes": 86192,
+      "portableBufferBytes": 106448
+    },
+    "mech-high": {
+      "vertices": 8688,
+      "triangles": 17200,
+      "min": [
+        -0.52,
+        0.00006430593503370385,
+        -0.336
+      ],
+      "max": [
+        0.52,
+        1.6568977229414226,
+        0.245
+      ],
+      "renderBufferBytes": 449664,
+      "portableBufferBytes": 553920
+    },
+    "mech-low": {
+      "vertices": 1940,
+      "triangles": 3736,
+      "min": [
+        -0.5106392633601692,
+        0.00006430593503370385,
+        -0.3335701327784516
+      ],
+      "max": [
+        0.5106392633601692,
+        1.6568977229414226,
+        0.22724327799637697
+      ],
+      "renderBufferBytes": 99152,
+      "portableBufferBytes": 122432
+    },
+    "maoshan-high": {
+      "vertices": 7740,
+      "triangles": 15300,
+      "min": [
+        -0.45545004162812386,
+        0.00006430593503370385,
+        -0.212
+      ],
+      "max": [
+        0.47199389149477194,
+        1.68,
+        0.245
+      ],
+      "renderBufferBytes": 400320,
+      "portableBufferBytes": 493200
+    },
+    "maoshan-low": {
+      "vertices": 1638,
+      "triangles": 3144,
+      "min": [
+        -0.4474788305146853,
+        0.00006430593503370385,
+        -0.2028475685471937
+      ],
+      "max": [
+        0.45481734954245756,
+        1.68,
+        0.22724327799637697
+      ],
+      "renderBufferBytes": 83592,
+      "portableBufferBytes": 103248
+    },
+    "pistol-high": {
+      "vertices": 928,
+      "triangles": 1824,
+      "min": [
+        -0.057,
+        -0.10117307815562471,
+        -0.12
+      ],
+      "max": [
+        0.057,
+        0.0989840766256107,
+        0.304
+      ],
+      "renderBufferBytes": 47872,
+      "portableBufferBytes": 59008
+    },
+    "pistol-low": {
+      "vertices": 220,
+      "triangles": 420,
+      "min": [
+        -0.057,
+        -0.10062622878698192,
+        -0.12
+      ],
+      "max": [
+        0.057,
+        0.0989840766256107,
+        0.304
+      ],
+      "renderBufferBytes": 11200,
+      "portableBufferBytes": 13840
+    },
+    "crossbow-high": {
+      "vertices": 784,
+      "triangles": 1536,
+      "min": [
+        -0.2685295497403183,
+        -0.039,
+        -0.1
+      ],
+      "max": [
+        0.2685295497403183,
+        0.052000000000000005,
+        0.52
+      ],
+      "renderBufferBytes": 40384,
+      "portableBufferBytes": 49792
+    },
+    "crossbow-low": {
+      "vertices": 336,
+      "triangles": 640,
+      "min": [
+        -0.2685295497403183,
+        -0.037091204135510994,
+        -0.1
+      ],
+      "max": [
+        0.2685295497403183,
+        0.05141267819554184,
+        0.52
+      ],
+      "renderBufferBytes": 17088,
+      "portableBufferBytes": 21120
+    },
+    "wand-high": {
+      "vertices": 1268,
+      "triangles": 2512,
+      "min": [
+        -0.103,
+        -0.103,
+        -0.17
+      ],
+      "max": [
+        0.103,
+        0.103,
+        0.5161118283821231
+      ],
+      "renderBufferBytes": 65648,
+      "portableBufferBytes": 80864
+    },
+    "wand-low": {
+      "vertices": 338,
+      "triangles": 652,
+      "min": [
+        -0.09882777628229324,
+        -0.10195160851373607,
+        -0.17
+      ],
+      "max": [
+        0.103,
+        0.10195160851373607,
+        0.51163734711837
+      ],
+      "renderBufferBytes": 17288,
+      "portableBufferBytes": 21344
+    },
+    "dual-high": {
+      "vertices": 1026,
+      "triangles": 2016,
+      "min": [
+        -0.06,
+        -0.10117307815562471,
+        -0.12
+      ],
+      "max": [
+        0.14300000000000002,
+        0.0989840766256107,
+        0.334
+      ],
+      "renderBufferBytes": 52920,
+      "portableBufferBytes": 65232
+    },
+    "dual-low": {
+      "vertices": 262,
+      "triangles": 500,
+      "min": [
+        -0.06,
+        -0.10062622878698192,
+        -0.12
+      ],
+      "max": [
+        0.14300000000000002,
+        0.0989840766256107,
+        0.334
+      ],
+      "renderBufferBytes": 13336,
+      "portableBufferBytes": 16480
+    },
+    "shotgun-high": {
+      "vertices": 1026,
+      "triangles": 2016,
+      "min": [
+        -0.075,
+        -0.10117307815562471,
+        -0.12
+      ],
+      "max": [
+        0.08,
+        0.105,
+        0.574
+      ],
+      "renderBufferBytes": 52920,
+      "portableBufferBytes": 65232
+    },
+    "shotgun-low": {
+      "vertices": 262,
+      "triangles": 500,
+      "min": [
+        -0.075,
+        -0.10062622878698192,
+        -0.12
+      ],
+      "max": [
+        0.08,
+        0.10206339097770922,
+        0.574
+      ],
+      "renderBufferBytes": 13336,
+      "portableBufferBytes": 16480
+    },
+    "gatling-high": {
+      "vertices": 1516,
+      "triangles": 2976,
+      "min": [
+        -0.1,
+        -0.10117307815562471,
+        -0.12
+      ],
+      "max": [
+        0.1,
+        0.12588972745734184,
+        0.534
+      ],
+      "renderBufferBytes": 78160,
+      "portableBufferBytes": 96352
+    },
+    "gatling-low": {
+      "vertices": 472,
+      "triangles": 900,
+      "min": [
+        -0.1,
+        -0.10062622878698192,
+        -0.12
+      ],
+      "max": [
+        0.1,
+        0.12481297081583521,
+        0.534
+      ],
+      "renderBufferBytes": 24016,
+      "portableBufferBytes": 29680
+    },
+    "frost-high": {
+      "vertices": 1268,
+      "triangles": 2512,
+      "min": [
+        -0.103,
+        -0.103,
+        -0.17
+      ],
+      "max": [
+        0.103,
+        0.103,
+        0.7683118283821231
+      ],
+      "renderBufferBytes": 65648,
+      "portableBufferBytes": 80864
+    },
+    "frost-low": {
+      "vertices": 338,
+      "triangles": 652,
+      "min": [
+        -0.09882777628229324,
+        -0.10195160851373607,
+        -0.17
+      ],
+      "max": [
+        0.103,
+        0.10195160851373607,
+        0.7638373471183699
+      ],
+      "renderBufferBytes": 17288,
+      "portableBufferBytes": 21344
+    },
+    "thunder-high": {
+      "vertices": 1464,
+      "triangles": 2896,
+      "min": [
+        -0.11092677403063474,
+        -0.103,
+        -0.17
+      ],
+      "max": [
+        0.11092677403063474,
+        0.103,
+        0.7683118283821231
+      ],
+      "renderBufferBytes": 75744,
+      "portableBufferBytes": 93312
+    },
+    "thunder-low": {
+      "vertices": 422,
+      "triangles": 812,
+      "min": [
+        -0.11092677403063474,
+        -0.10195160851373607,
+        -0.17
+      ],
+      "max": [
+        0.11092677403063474,
+        0.10195160851373607,
+        0.7638373471183699
+      ],
+      "renderBufferBytes": 21560,
+      "portableBufferBytes": 26624
+    },
+    "laser-high": {
+      "vertices": 1124,
+      "triangles": 2208,
+      "min": [
+        -0.11,
+        -0.10117307815562471,
+        -0.12
+      ],
+      "max": [
+        0.11,
+        0.133,
+        0.604
+      ],
+      "renderBufferBytes": 57968,
+      "portableBufferBytes": 71456
+    },
+    "laser-low": {
+      "vertices": 304,
+      "triangles": 580,
+      "min": [
+        -0.11,
+        -0.10062622878698192,
+        -0.12
+      ],
+      "max": [
+        0.11,
+        0.1286929734339735,
+        0.604
+      ],
+      "renderBufferBytes": 15472,
+      "portableBufferBytes": 19120
+    },
+    "sword-high": {
+      "vertices": 392,
+      "triangles": 768,
+      "min": [
+        -0.12,
+        -0.035,
+        -0.14
+      ],
+      "max": [
+        0.12,
+        0.035,
+        0.64
+      ],
+      "renderBufferBytes": 20192,
+      "portableBufferBytes": 24896
+    },
+    "sword-low": {
+      "vertices": 168,
+      "triangles": 320,
+      "min": [
+        -0.12,
+        -0.03328697807033038,
+        -0.14
+      ],
+      "max": [
+        0.12,
+        0.03328697807033038,
+        0.64
+      ],
+      "renderBufferBytes": 8544,
+      "portableBufferBytes": 10560
+    },
+    "seal-high": {
+      "vertices": 928,
+      "triangles": 1840,
+      "min": [
+        -0.119,
+        -0.119,
+        -0.1
+      ],
+      "max": [
+        0.119,
+        0.119,
+        0.308
+      ],
+      "renderBufferBytes": 48064,
+      "portableBufferBytes": 59200
+    },
+    "seal-low": {
+      "vertices": 244,
+      "triangles": 472,
+      "min": [
+        -0.1141796638601252,
+        -0.11778875158383098,
+        -0.1
+      ],
+      "max": [
+        0.119,
+        0.117788751583831,
+        0.308
+      ],
+      "renderBufferBytes": 12496,
+      "portableBufferBytes": 15424
+    }
+  },
+  "assetSHA256": "79e7620619b9082ed4c01a8318170374450fd17b6f0341d8c4089e2469e4ac81",
+  "grip": [
+    0.39,
+    0.8,
+    0.15
+  ],
+  "loadout": {
+    "data": "dual",
+    "agent": "shotgun",
+    "immortal": "sword",
+    "mech": "gatling",
+    "maoshan": "seal"
+  },
+  "views": {
+    "rear-high": {
+      "camera": {
+        "position": [
+          0,
+          2.45,
+          5.3
+        ],
+        "target": [
+          0,
+          0.86,
+          0
+        ],
+        "fov": 42,
+        "near": 0.2,
+        "far": 350
+      },
+      "instances": 17,
+      "batches": 12,
+      "triangles": 91924,
+      "instanceBytes": 1088
+    },
+    "rear-low": {
+      "camera": {
+        "position": [
+          0,
+          2.45,
+          5.3
+        ],
+        "target": [
+          0,
+          0.86,
+          0
+        ],
+        "fov": 42,
+        "near": 0.2,
+        "far": 350
+      },
+      "instances": 17,
+      "batches": 12,
+      "triangles": 19988,
+      "instanceBytes": 1088
+    },
+    "front-high": {
+      "camera": {
+        "position": [
+          0,
+          2.45,
+          5.3
+        ],
+        "target": [
+          0,
+          0.86,
+          0
+        ],
+        "fov": 42,
+        "near": 0.2,
+        "far": 350
+      },
+      "instances": 17,
+      "batches": 12,
+      "triangles": 91924,
+      "instanceBytes": 1088
+    },
+    "hero-detail": {
+      "camera": {
+        "position": [
+          1.1,
+          1.45,
+          2.7
+        ],
+        "target": [
+          0,
+          0.85,
+          0
+        ],
+        "fov": 44,
+        "near": 0.2,
+        "far": 350
+      },
+      "instances": 3,
+      "batches": 3,
+      "triangles": 17152,
+      "instanceBytes": 192
+    },
+    "weapons": {
+      "camera": {
+        "position": [
+          0,
+          5.2,
+          3.5
+        ],
+        "target": [
+          0,
+          0.4,
+          0
+        ],
+        "fov": 43,
+        "near": 0.2,
+        "far": 350
+      },
+      "instances": 23,
+      "batches": 13,
+      "triangles": 23248,
+      "instanceBytes": 1472
+    },
+    "weapon-detail": {
+      "camera": {
+        "position": [
+          0,
+          3.2,
+          2.5
+        ],
+        "target": [
+          0,
+          0.25,
+          0
+        ],
+        "fov": 40,
+        "near": 0.2,
+        "far": 350
+      },
+      "instances": 5,
+      "batches": 5,
+      "triangles": 7724,
+      "instanceBytes": 320
+    },
+    "battle-high": {
+      "camera": {
+        "position": [
+          0,
+          9.7,
+          8.5
+        ],
+        "target": [
+          0,
+          0.5,
+          -12.8
+        ],
+        "fov": 49,
+        "near": 0.2,
+        "far": 350
+      },
+      "instances": 178,
+      "batches": 12,
+      "triangles": 66484,
+      "instanceBytes": 11392
+    },
+    "battle-low": {
+      "camera": {
+        "position": [
+          0,
+          9.7,
+          8.5
+        ],
+        "target": [
+          0,
+          0.5,
+          -12.8
+        ],
+        "fov": 49,
+        "near": 0.2,
+        "far": 350
+      },
+      "instances": 178,
+      "batches": 12,
+      "triangles": 52960,
+      "instanceBytes": 11392
+    }
+  },
+  "deterministicTicks": 960
+}
