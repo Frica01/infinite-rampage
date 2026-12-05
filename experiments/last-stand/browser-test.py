@@ -18,9 +18,9 @@ with sync_playwright() as pw:
                 cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});held=False
         def move(target):
             global held
-            x=box['x']+target['x']/1000*box['width'];y=box['y']+target['y']/560*box['height']
+            x=box['x']+(40+target['x']*.92)/1000*box['width'];y=box['y']+(22.4+target['y']*.92)/560*box['height']
             cdp.send('Input.dispatchTouchEvent',{'type':'touchMove' if held else 'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]});held=True
-        def state():return page.evaluate('''()=>({status:g.status,wave:g.wave,hp:g.hp,kills:g.kills,escaped:g.escaped,multi:g.multi,choices:g.choices,build:g.build,peak:g.peak,held:g.held,active:g.enemies.length,effect:g.shots.some(s=>s.build===g.build&&s.count>1&&s.life>.08),target:g.enemies.length?enemyPos(g.enemies.reduce((a,b)=>a.s>b.s?a:b)):null})''')
+        def state():return page.evaluate('''()=>({status:g.status,wave:g.wave,hp:g.hp,kills:g.kills,escaped:g.escaped,multi:g.multi,choices:g.choices,build:g.build,peak:g.peak,held:g.held,active:g.enemies.length,urgent:g.enemies.filter(e=>eta(e)<=2.8).length,effect:g.shots.some(s=>s.build===g.build&&s.count>1&&s.life>.08),target:g.enemies.length?enemyPos(g.enemies.reduce((a,b)=>a.s>b.s?a:b)):null})''')
         for i in range(800):
             a=state()
             if a['status'] in ('win','lose'):break
@@ -39,13 +39,15 @@ with sync_playwright() as pw:
             if a['active']>=24 and not (root/f'density-{width}.png').exists():page.screenshot(path=str(root/f'density-{width}.png'))
             page.clock.run_for(200)
         release();page.clock.run_for(34);win=state();assert win['status']=='win',win;assert win['kills']+win['escaped']==138 and win['choices']==2 and win['multi']>0,win
-        assert page.locator('#title').inner_text()=='兵临城下';page.screenshot(path=str(root/f'win-{width}.png'))
+        assert page.locator('#title').inner_text()=='运筹帷幄';assert page.locator('#intel span').all_inner_texts()==['入阵 0','折返 0','交汇 0','关前 0'];page.screenshot(path=str(root/f'win-{width}.png'))
         page.locator('#start').tap();page.clock.run_for(35);assert state()['hp']==100 and state()['choices']==0 and state()['build']=='rapid'
         page.locator('#pause').tap();frozen=state();page.clock.run_for(1000);assert state()==frozen;page.locator('#start').tap()
         for i in range(35):
             page.clock.run_for(1000)
+            if state()['urgent'] and state()['status']=='play' and not (root/f'danger-{width}.png').exists():
+                assert page.locator('#danger').is_visible();assert '秒破门' in page.locator('#danger').inner_text();page.screenshot(path=str(root/f'danger-{width}.png'))
             if state()['status']=='lose':break
         lose=state();assert lose['status']=='lose' and lose['hp']==0,lose;page.screenshot(path=str(root/f'lose-{width}.png'));page.locator('#start').tap();page.clock.run_for(20);assert state()['hp']==100 and state()['choices']==0
-        assert captured=={'pierce','blast'},captured;assert not errors,errors;results.append({'viewport':[width,height],'builds':builds,'win':win,'lose':lose,'errors':errors,'input':'CDP touch, virtual clock, read-only target tracking'});page.close()
+        assert (root/f'danger-{width}.png').exists();assert captured=={'pierce','blast'},captured;assert not errors,errors;results.append({'viewport':[width,height],'builds':builds,'win':win,'lose':lose,'errors':errors,'input':'CDP touch, virtual clock, read-only target tracking'});page.close()
     browser.close()
 (root/f'browser-report-{sys.argv[1]}.json').write_text(json.dumps(results,ensure_ascii=False,indent=2));print(json.dumps(results,ensure_ascii=False,indent=2))

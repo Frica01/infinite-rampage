@@ -14,12 +14,13 @@
       "hp": 100,
       "kills": 138,
       "escaped": 0,
-      "multi": 127,
+      "multi": 130,
       "choices": 2,
       "build": "blast",
       "peak": 38,
       "held": false,
       "active": 0,
+      "urgent": 0,
       "effect": false,
       "target": null
     },
@@ -35,6 +36,7 @@
       "peak": 24,
       "held": false,
       "active": 17,
+      "urgent": 6,
       "effect": false,
       "target": {
         "x": 909.3683891985188,

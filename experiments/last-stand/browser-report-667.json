@@ -20,6 +20,7 @@
       "peak": 38,
       "held": false,
       "active": 0,
+      "urgent": 0,
       "effect": false,
       "target": null
     },
@@ -35,6 +36,7 @@
       "peak": 24,
       "held": false,
       "active": 17,
+      "urgent": 6,
       "effect": false,
       "target": {
         "x": 909.3683891985188,
