@@ -30,12 +30,27 @@ function part(m,shape,color,x,y,z,w,h,d){
  const matrix=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion(),new T.Vector3(w,h,d));
  try{appendGeo(m,g,matrix,rgb(color))}finally{g.dispose()}
 }
+// The existing ChibiEnemy8 GLB is vertex-colored, untextured, single mesh.
+ // Preserve its actual normalized bind-pose vertices; do not dispose shared classic assets.
+ // No animation equivalence is claimed. Reject a changed material/asset contract.
+export function bakeClassicMini(frame){
+ if(!frame)return null;
+ const m=empty();let count=0,valid=true;frame.updateMatrixWorld(true);
+ frame.traverse(o=>{
+  if(!o.isMesh)return;count++;
+  const g=o.geometry,mat=o.material;
+  if(!o.isSkinnedMesh||Array.isArray(mat)||mat?.map||!g.attributes.position||!g.attributes.normal||!g.attributes.color||g.attributes.position.count!==1260||g.index?.count!==7260){valid=false;return}
+  appendGeo(m,g,o.matrixWorld);
+ });
+ return valid&&count===1&&m.positions.length===3780&&m.indices.length===7260?finish(m):null;
+}
 export function specialKey(e,maoshan=false){
  if(e.nest)return 'nest';
  if(e.bossArt&&bossKeys.includes(e.bossArt))return 'special-'+e.bossArt;
  if(e.worldBoss)return 'special-BossWorld';
  if(e.hiddenBoss)return 'special-BossSentinel';
  if(e.boss&&maoshan&&!e.fixed&&!e.giant)return 'special-maoshan';
+ if(e.boss&&e.mini&&!e.fixed&&!e.giant&&!e.bossArt&&e.kind===8)return 'special-mini';
  if(e.boss||e.fixed||e.giant||e.kind===8)return null;
  return 'ordinary';
 }

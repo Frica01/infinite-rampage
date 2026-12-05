@@ -4,15 +4,15 @@ import {ROLES,WEAPONS} from '../experiments/godlike-II/art.mjs';
 import {specialKey} from './special-art.mjs';
 export const HERO_SCALE=1.12;
 const qualityColors=['d9e7ec','7ce6b0','85bdff','cfacff','ffcf79'];
-export function unsupported(state,maoshan=false){
+export function unsupported(state,maoshan=false,miniAvailable=false){
  if(!state)return '';
  if((state.funCostume!=null&&(!Number.isInteger(state.funCostume)||state.funCostume<0||state.funCostume>6))||state.outfitTier||state.skin||state.heroEpic)return '当前战装尚未适配';
  if(state.heroRide)return '骑乘外观尚未适配';
- if(state.enemies.some(e=>!e.dead&&(!specialKey(e,maoshan)||!Number.isInteger(e.kind)||e.kind<0||e.kind>14)))return '特殊敌人使用完整经典外观';
+ if(state.enemies.some(e=>!e.dead&&(!specialKey(e,maoshan)||(specialKey(e,maoshan)==='special-mini'&&!miniAvailable)||!Number.isInteger(e.kind)||e.kind<0||e.kind>14)))return '特殊敌人使用完整经典外观';
  return '';
 }
-export function createAssets(){
- const base=createVII(),cache=new WeakMap();
+export function createAssets(classicMini=null){
+ const base=createVII(classicMini),cache=new WeakMap();
  return (theme,low,quality=0)=>{
   const src=base(theme,low);let versions=cache.get(src);if(!versions)cache.set(src,versions=new Map());
   const q=Math.max(0,Math.min(4,Math.trunc(quality)||0));if(versions.has(q))return versions.get(q);

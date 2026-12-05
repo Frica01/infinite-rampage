@@ -14,10 +14,10 @@ const kindMap=Array.from({length:15},(_,i)=>'kind'+i);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const finite=(x,f=0)=>Number.isFinite(x)?x:f;
 const live=a=>(a??[]).filter(e=>!e.dead);
-export function createAssets(){
+export function createAssets(classicMini=null){
  const shared={...primitives({}),...heroes(),...effectGeometry()},classic=generateEnemies(false),maoshan=generateEnemies(true);
  for(const role of ROLES)for(const pose of [-2,-1,1,2])shared[role+'-stride'+pose]=actor(role,true,pose/2);
- Object.assign(shared,createSpecialAssets(),supportAssets(shared));
+ Object.assign(shared,createSpecialAssets(),supportAssets(shared));if(classicMini)shared['special-mini']=classicMini;
  for(let role=0;role<4;role++)for(let id=1;id<=6;id++)shared['costume-'+role+'-'+id]=costumeAsset(id,role);
  // Derived colors are only presentation; use actual gate type from the game's gateColor.
  const recolor=(mesh,hex)=>({...mesh,colors:mesh.colors.map((v,i)=>i%4===3?v:parseInt(hex.slice((i%4)*2,(i%4)*2+2),16)/255*(.65+.35*v))});
@@ -31,7 +31,7 @@ export function capture(state,time,options={}){
  delete groups.worldCue; // Stage V cue is a fixture, never draw a fake gate in live play.
  const push=(k,...v)=>{(groups[k]??=[]).push(...transform(...v))};
  const place=(k,l,z,y,sx,sy,sz,yaw=0)=>push(k,laneX(l),y,depthZ(z),sx,sy,sz,yaw);
- const summary={theme,role:null,weapon:null,pose:0,enemyKinds:{},specialKinds:{},supportKinds:{},supportPhases:{},costume:0,roadDistance:roadTime*2.4,enemies:0,defeated:0,friendly:0,hostile:0,gates:0,loot:0,allies:0,marks:0,feeds:0,hits:0,heroBob:0,heroRecoil:0,t};
+ const summary={theme,role:null,weapon:null,pose:0,enemyKinds:{},specialKinds:{},supportKinds:{},supportPhases:{},supportPositions:[],costume:0,roadDistance:roadTime*2.4,enemies:0,defeated:0,friendly:0,hostile:0,gates:0,loot:0,allies:0,marks:0,feeds:0,hits:0,heroBob:0,heroRecoil:0,t};
  if(state){
   const role=roleName({...state,maoshan:options.maoshan&&!state.funCostume}),weapon=WEAPONS[state.weapon]??'pistol',chosen=options.maoshan?(state.weapon>=6?'seal':'sword'):weapon;
   const x=finite(state.x),last=finite(state.lastFire?.[0],-100),age=t-last,recoil=age>=0&&age<.16?(.16-age)/.16:0;
@@ -53,7 +53,12 @@ export function capture(state,time,options={}){
    const o=options.formation?.(state,i,Math.max(1,display.length))??{x:((i%3)-1)*.65,z:Math.floor(i/3)*.62};
    const travel=item.phase==='active'?{x:0,z:0}:supportTravel(item.phase,item.progress,item.e.side??1);
    const key=(options.maoshan?'town-':'')+'support'+type+(evolved?'-evolved':''),size=options.maoshan?(vehicle?1.15:.96):1;
-   push(key,sx+finite(o.x)+travel.x,0,z+finite(o.z)+travel.z*-48,size,size,size,Math.PI);
+   // Keep the hero clear: the previous compact rear rows hid the entire torso.
+   // Same original formation offsets and roster; spread presentation ahead of the hero.
+   // All active rows stay inside the road; arrival/exit retain their lateral travel.
+   const px=clamp(sx,-1.15,1.15)+finite(o.x)*2.65+travel.x,pz=z-2.8-Math.max(0,finite(o.z))*3.3+travel.z*48;
+   push(key,px,0,pz,size,size,size,Math.PI);
+   summary.supportPositions.push({type,phase:item.phase,x:px,z:pz});
    summary.allies++;summary.supportKinds[type]=(summary.supportKinds[type]??0)+1;summary.supportPhases[item.phase]=(summary.supportPhases[item.phase]??0)+1;
   }
   const enemy=(e,dead=false)=>{

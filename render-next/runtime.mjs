@@ -3,13 +3,16 @@ import {makeLOD} from '../experiments/godlike-VII/lod.mjs';
 import {createAssets,capture,unsupported,HERO_SCALE} from './projection.mjs';
 import {createAdapter} from './adapter.mjs';
 import {createSupportVisuals} from '../support-visuals.mjs';
+import {battleAssets} from '../battle-models.mjs';
+import {bakeClassicMini} from './special-art.mjs';
 const worlds=['city','neon','abyss','alien'];
 export async function prepare(name,canvas,bridge,onFallback){
- const adapter=await createAdapter(name,canvas),view=createBattleView(),assets=createAssets();
+ const mini=bakeClassicMini(battleAssets.staticModel('ChibiEnemy8'));
+ const adapter=await createAdapter(name,canvas),view=createBattleView(),assets=createAssets(mini);
  let lastState,themeKey,lod,report,closed=false;const support=createSupportVisuals(23);
  const render=(state,time,active)=>{
   if(closed)return;
-  const maoshan=globalThis.rampageTheme?.forRun(state)==='maoshan',reason=unsupported(state,maoshan);if(reason){onFallback(reason,state,time,active);return}
+  const maoshan=globalThis.rampageTheme?.forRun(state)==='maoshan',reason=unsupported(state,maoshan,!!mini);if(reason){onFallback(reason,state,time,active);return}
   try{
    const {width,height,scale}=bridge.viewport(),started=performance.now();
    if(state!==lastState){adapter.clear();support.reset();lastState=state;themeKey=null}

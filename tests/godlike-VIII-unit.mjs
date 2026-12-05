@@ -26,3 +26,11 @@ assert.equal(unsupported(specialState),'');const specialFrame=capture(specialSta
 const moving=capture({...state,t:4},4,{}),locked=capture({...state,t:4,lockedTime:1},4,{});
 assert.notDeepEqual(moving.groups.worldDashes,frame.groups.worldDashes);assert.deepEqual(locked.groups.worldNear,frame.groups.worldNear);assert.deepEqual(locked.groups.worldDashes,frame.groups.worldDashes);
 console.log('PASS VIII shared boss art, six fitted costumes, authoritative support roster and road scroll/lock');
+
+const miniState={...state,enemies:[{kind:8,boss:true,mini:true,lane:0,z:.35}]};
+assert(unsupported(miniState));assert.equal(unsupported(miniState,false,true),'');
+assert(unsupported({...miniState,enemies:[{...miniState.enemies[0],fixed:true}]},false,true));
+assert.equal(capture(miniState,3,{}).summary.specialKinds['special-mini'],1);
+assert(specialFrame.summary.supportPositions.every(x=>x.z<=-48*.045-2.8+1e-9));
+assert(specialFrame.summary.supportPositions.every(x=>Math.abs(x.x)<=4.3));
+console.log('PASS VIII original mini guard and support clear corridor');
