@@ -1,0 +1,17 @@
+// Independent research simulation. No imports, no storage, fixed 60 Hz clock.
+const Combat=(()=>{
+const DT=1/60, DURATION=90, xs=[-2.7,-.9,.9,2.7];
+function create(seed=20261206,mode='B'){
+ let rng=seed>>>0; const rand=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296};
+ let schedule=[],id=0;const add=(t,l,elite,rush)=>schedule.push({id:++id,t,l,elite,rush,z:-26,hp:elite?9:3,v:(rush?4.3:3.2)+rand()*.45+t*.009,hit:0});
+ for(let t=.5;t<86;t+=.84){add(t,Math.floor(rand()*4),rand()<.19,false)}
+ for(const t of [11,23,35,47,59,71,82]){let lane=Math.floor(rand()*4);for(let j=0;j<4;j++)add(t+j*.38,lane,j===0,true);for(let j=1;j<=3;j++)add(t+1.5+j*.16,(lane+j)%4,j===2,true)}
+ schedule.sort((a,b)=>a.t-b.t||a.id-b.id);return {seed,mode,schedule,index:0,t:0,step:0,lane:1,hp:100,kills:0,level:1,energy:0,shot:0,enemies:[],shots:[],orbs:[],bursts:0,pulses:0,storms:0,hits:0,spawned:0,peak:0,moves:0,events:[],flash:0,flashLane:-1,end:false,leaks:0,waste:0,spent:0,chargeLost:0};
+}
+function move(r,lane){if(r.end)return;lane=Math.max(0,Math.min(3,lane));if(lane!==r.lane){r.lane=lane;r.moves++}}
+function kill(r,e){if(e.dead)return;e.dead=true;r.kills++;r.orbs.push({x:xs[e.l],z:e.z,life:.65});let lv=Math.min(4,1+Math.floor(r.kills/15));if(lv>r.level){r.level=lv;r.events.push({type:'growth',t:r.t,level:lv})}}
+function cast(r,kind){let cost=kind==='pulse'?50:100;if(r.end||r.energy+1e-8<cost||(kind==='pulse'&&r.mode==='A'))return false;r.energy=Math.max(0,r.energy-cost);r.spent+=cost;r.bursts++;r[kind==='pulse'?'pulses':'storms']++;r.flash=.42;r.flashLane=kind==='pulse'?r.lane:-1;let targets=0,kills=r.kills;for(const e of r.enemies){if(e.dead||e.z< -21||(kind==='pulse'&&e.l!==r.lane))continue;targets++;e.hp-=kind==='pulse'?9:10;e.hit=.18;if(e.hp<=0)kill(r,e)}if(!targets)r.waste++;r.events.push({type:kind,t:r.t,lane:r.lane,targets,kills:r.kills-kills,remaining:r.energy});return true}
+function tick(r){if(r.end)return;r.step++;r.t=r.step*DT;r.flash=Math.max(0,r.flash-DT);while(r.index<r.schedule.length&&r.schedule[r.index].t<=r.t){r.enemies.push({...r.schedule[r.index++]});r.spawned++}r.shot-=DT;if(r.shot<=0){r.shot+=.43-(r.level-1)*.035;r.shots.push({x:xs[r.lane],l:r.lane,z:-.65})}for(const e of r.enemies){if(e.dead)continue;e.z+=e.v*DT;e.hit=Math.max(0,e.hit-DT);if(e.z>1){e.dead=true;r.leaks++;r.hp=Math.max(0,r.hp-(e.elite?12:5));r.events.push({type:'leak',t:r.t,lane:e.l,elite:e.elite})}}for(const b of r.shots){let old=b.z;b.z-=24*DT;let e=r.enemies.filter(e=>!e.dead&&e.l===b.l&&e.z<=old+.5&&e.z>=b.z-.5).sort((a,b)=>b.z-a.z)[0];if(e){b.dead=true;r.hits++;e.hp-=1+(r.level>=3?1:0);e.hit=.12;let gain=5;r.chargeLost+=Math.max(0,r.energy+gain-100);r.energy=Math.min(100,r.energy+gain);if(e.hp<=0)kill(r,e)}}if(r.mode==='A'&&r.energy>=100)cast(r,'storm');r.shots=r.shots.filter(b=>!b.dead&&b.z>-30);r.enemies=r.enemies.filter(e=>!e.dead);for(const o of r.orbs){o.life-=DT;o.z+=(0-o.z)*DT*5}r.orbs=r.orbs.filter(o=>o.life>0);r.peak=Math.max(r.peak,r.enemies.length);r.end=r.hp<=0||r.step>=DURATION*60;}
+function summary(r){return {seed:r.seed,mode:r.mode,t:r.t,hp:r.hp,kills:r.kills,level:r.level,energy:r.energy,bursts:r.bursts,pulses:r.pulses,storms:r.storms,hits:r.hits,spawned:r.spawned,leaks:r.leaks,waste:r.waste,spent:r.spent,chargeLost:r.chargeLost,moves:r.moves,peak:r.peak,win:r.end&&r.hp>0}}
+return {create,move,cast,tick,summary,DT,DURATION,xs};})();
+if(typeof module!=='undefined')module.exports=Combat;
