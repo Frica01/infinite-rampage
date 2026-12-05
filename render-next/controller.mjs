@@ -34,19 +34,20 @@ export function installRendererChoice(bridge){
   try{
    const {prepare}=await import('./runtime.mjs');
    if(ticket!==token||bridge.phase()!=='menu')throw Error('已进入战斗，本次切换取消');
-   nextCanvas=document.createElement('canvas');nextCanvas.id='nextScene3d';nextCanvas.setAttribute('aria-hidden','true');nextCanvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden';
+   nextCanvas=document.createElement('canvas');nextCanvas.id='nextScene3d-pending';nextCanvas.setAttribute('aria-hidden','true');nextCanvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden';
    foreground.before(nextCanvas);
-   prepared=await prepare(name,nextCanvas,bridge,(detail,state,time,active)=>{
-    if(current===prepared)fallback(detail,state,time,active);else nextError=detail;
+   const candidateCanvas=nextCanvas;
+   prepared=await prepare(name,candidateCanvas,bridge,(detail,state,time,active)=>{
+    if(current&&canvas===candidateCanvas)fallback(detail,state,time,active);else nextError=detail;
    });
    if(ticket!==token||bridge.phase()!=='menu')throw Error('已进入战斗，本次切换取消');
    prepared.facade.render(null,bridge.time(),false);
    if(nextError||!prepared.report()?.calls)throw Error(nextError||'引擎未就绪');
    if(mode==='original')originalFault=bridge.fault();
    const old=current,target=canvas;current=prepared;canvas=nextCanvas;prepared=null;nextCanvas=null;
-   mode=name;reason='';baseline=nativeCalls;bridge.bind(current.facade);originalCanvas.style.display='none';select.value=mode;
+   canvas.id='nextScene3d';mode=name;reason='';baseline=nativeCalls;bridge.bind(current.facade);originalCanvas.style.display='none';select.value=mode;
    // Bind before retiring the old context; a disposal failure must not lose the classic fallback.
-   dispose(old,target);message(labels[mode]+' · 动态LOD');
+   dispose(old,target);message(labels[mode]+' · 动态LOD'+(reason?' · '+reason:''));
    const selected=current,selectedCanvas=canvas;
    selectedCanvas.addEventListener('webglcontextlost',event=>{event.preventDefault();if(current===selected)restore('图形上下文中断')});
   }catch(error){dispose(prepared,nextCanvas);select.value=mode;reason=String(error);message(labels[mode]+' · 切换未完成：'+reason)}

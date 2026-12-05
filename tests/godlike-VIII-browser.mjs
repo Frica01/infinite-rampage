@@ -42,7 +42,7 @@ try{
    }
    // Retry selection and a deliberate unsupported outfit fixture, preserving the old renderer.
    await choose('three');await page.locator('#lobbyTab-battle').tap();await page.locator('#endless').tap();await page.waitForFunction(()=>phase==='play'&&s.t>.3);
-   await page.evaluate(()=>{s.funCostume=1});await page.waitForFunction(()=>rampageRendererChoice.read().mode==='original');assert.match((await read()).reason,/战装/);await shot('costume-fallback');
+   await page.evaluate(()=>{s.funCostume=1});await page.waitForFunction(()=>rampageRendererChoice.read().mode==='original');assert.match((await read()).reason,/战装/);await page.waitForFunction(()=>phase==='play'&&window.__battleRenderStats?.engine&&!window.__battleRenderStats.engine.startsWith('godlike-'));assert.equal(await page.locator('#nextScene3d').count(),0);await shot('costume-fallback');
    await page.locator('#pause').tap();await page.locator('#home').tap();await page.waitForFunction(()=>phase==='menu');
    await choose('babylon');await choose('original');assert.equal(await page.locator('#nextScene3d').count(),0);
    await page.reload();await ready();assert.equal((await read()).mode,'original');assert.deepEqual(errors,[]);
