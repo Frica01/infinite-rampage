@@ -1,5 +1,7 @@
-# 一夫当关 · 独立灰盒
+# 万夫莫开 · 独立玩法灰盒 II
 
-打开 index.html 即可（或在本目录启动任意静态 HTTP 服务）。建议横屏。按住怪物锁敌、拖动切换，守住三波。失败后可重开。此实验不接原游戏大厅，不保存数据，不提供永久奖励，也没有新增依赖。
+横屏打开 index.html（自包含，无依赖、无需存档）。按住怪物连续攻击、拖动切换目标；三波共86敌，前两波后从速射、贯穿、爆裂中选择一项，升级仅在当前局内有效。防线归零失败，可暂停、继续、重开。
 
-本地逻辑验证：node experiments/last-stand/test.cjs（从仓库根目录执行）。实际浏览器验证及限制见 CONTEXT.md。未合并、未发布。
+从仓库根目录执行 `node experiments/last-stand/test.cjs`。可选本地浏览器复验：已安装 Python Playwright 与 /usr/bin/chromium 时执行 `python experiments/last-stand/browser-test.py`；使用触控模拟和虚拟时钟，生成截图及 browser-report.json。它不代表真人或真机体验。
+
+未接入正式游戏、未合并、未部署。实测证据与限制见 CONTEXT.md。
