@@ -1,0 +1,36 @@
+name: ULTRA HD I normal built quality evidence
+on:
+  push:
+    branches: ['experiment/ultra-hd-01']
+    paths: ['tests/ultra-hd-I*', 'docs/ultra-hd-contract.md', '.github/workflows/ultra-hd-I.yml']
+permissions:
+  contents: read
+jobs:
+  quality:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [three, babylon]
+        width: [844, 667]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sh scripts/install-build-deps.sh
+      - run: node --check tests/ultra-hd-I-browser.mjs && npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      - run: node tests/ultra-hd-I-browser.mjs
+        env:
+          ENGINE: ${{ matrix.engine }}
+          WIDTH: ${{ matrix.width }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ultra-hd-I-${{ matrix.engine }}-${{ matrix.width }}-${{ github.run_attempt }}
+          path: tests/ultra-hd-I-evidence/
