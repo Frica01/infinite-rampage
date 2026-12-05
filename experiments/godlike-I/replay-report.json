@@ -1,0 +1,32 @@
+[
+  {
+    "name": "normal",
+    "instances": 177,
+    "batches": 11,
+    "triangles": 58518,
+    "instanceBytes": 11328,
+    "ticks": 120,
+    "hash0": "d1a1ad4f4f63edbffb90d306fd8ddd69f6d9888d18b7c7bd9f3055ae58949880",
+    "hashAll": "5289525ab387d9c476fa76b790fe955345c0dcd3338694488d658127fee1f06f"
+  },
+  {
+    "name": "extreme",
+    "instances": 769,
+    "batches": 11,
+    "triangles": 372630,
+    "instanceBytes": 49216,
+    "ticks": 120,
+    "hash0": "36c9d5f12cc9857db05f515385c0e6fa920660dd5fdd2f2f5be17b2a2ec413d0",
+    "hashAll": "668c8e4fe1e33221de9359e38bd1acf87d9305f274bb8971638f252638c7ab6e"
+  },
+  {
+    "name": "stack",
+    "instances": 901,
+    "batches": 14,
+    "triangles": 375222,
+    "instanceBytes": 57664,
+    "ticks": 120,
+    "hash0": "d08bb046aa8ed483d1394df754adcc965cc6a16a90aa9f04e5e982018bb8e47a",
+    "hashAll": "e083e4cb5de692b63b250c2a3506a16f9d4c97a2ea68284687b3b8b3366fb600"
+  }
+]
