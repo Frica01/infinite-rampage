@@ -1,0 +1,20 @@
+export const WIDTHS=[[844,390],[667,375]];
+export const CAMERA=Object.freeze({position:[0,9.7,8.5],target:[0,.5,-12.8],fov:49,near:.2,far:350});
+export const SCENES=Object.freeze({normal:{enemies:24,friendly:48,hostile:16,sparks:0,rings:0,thunder:0},extreme:{enemies:180,friendly:350,hostile:150,sparks:0,rings:0,thunder:0},stack:{enemies:180,friendly:350,hostile:150,sparks:96,rings:12,thunder:24}});
+export const SEED=0x5eed1234,TICKS=120;export const BACKGROUND=[.085,.14,.18];
+const rgb=(h)=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255,1];
+function box(color){const positions=[],colors=[],indices=[];const faces=[[[-.5,0,.5],[.5,0,.5],[.5,1,.5],[-.5,1,.5]],[ [.5,0,-.5],[-.5,0,-.5],[-.5,1,-.5],[.5,1,-.5]],[[-.5,0,-.5],[-.5,0,.5],[-.5,1,.5],[-.5,1,-.5]],[[.5,0,.5],[.5,0,-.5],[.5,1,-.5],[.5,1,.5]],[[-.5,1,.5],[.5,1,.5],[.5,1,-.5],[-.5,1,-.5]],[[-.5,0,-.5],[.5,0,-.5],[.5,0,.5],[-.5,0,.5]]];for(let f=0;f<6;f++){for(const v of faces[f]){positions.push(...v);colors.push(...color.map((v,i)=>i===3?v:v*[.76,.61,.7,.81,1,.48][f]))}const b=f*4;indices.push(b,b+1,b+2,b,b+2,b+3)}return {positions,colors,indices,vertices:24,triangles:12}}
+function ring(){const positions=[],colors=[],indices=[];for(let i=0;i<48;i++){let a=i*2*Math.PI/48;for(let r of [.83,1]){positions.push(Math.cos(a)*r,0,Math.sin(a)*r);colors.push(...rgb('f4be62'))}}for(let i=0;i<48;i++){let a=2*i,b=2*((i+1)%48);indices.push(a,b,a+1,a+1,b,b+1)}return {positions,colors,indices,vertices:96,triangles:96}}
+export function geometries(asset){return {...asset,ground:box(rgb('263e45')),road:box(rgb('415764')),line:box(rgb('aab4aa')),house:box(rgb('314d55')),roof:box(rgb('45676c')),friendly:box(rgb('f4dd89')),hostile:box(rgb('f18e7b')),sparks:box(rgb('f1b878')),rings:ring(),thunder:box(rgb('a6e6ff'))}}
+// Column-major matrices, identical binary values for the two adapters. No RNG in renderers.
+export function transform(x,y,z,sx,sy,sz,yaw=0){const c=Math.cos(yaw),s=Math.sin(yaw);return [c*sx,0,-s*sx,0,0,sy,0,0,s*sz,0,c*sz,0,x,y,z,1]}
+function random(seed){let a=seed>>>0;return ()=>((a=(Math.imul(a,1664525)+1013904223)>>>0)/4294967296)}
+export function snapshot(name,tick){const spec=SCENES[name];if(!spec||!Number.isInteger(tick)||tick<0)throw Error('bad replay input');const rng=random(SEED),t=(tick%TICKS)/60,groups={ground:[],road:[],line:[],house:[],roof:[],HeroRole0:[],ChibiEnemy0:[],ChibiEnemy1:[],ChibiEnemy2:[],friendly:[],hostile:[],sparks:[],rings:[],thunder:[]};const put=(key,...a)=>groups[key].push(transform(...a));const lane=i=>(i-1.5)*2.15;
+ put('ground',0,-.22,-22,55,.2,62);put('road',0,-.06,-22,8.6,.06,54);for(let row=0;row<18;row++)for(let l=0;l<3;l++)put('line',(l-1)*2.15,.012,2-row*3,0.045,.008,1.4);
+ for(let i=0;i<16;i++){const x=(i%2?1:-1)*(7.1+(i%3)*.8),z=-3-Math.floor(i/2)*6,h=2.3+(i%4)*.4;put('house',x,0,z,3.5,h,3.5);put('roof',x,h,z,4.05,.35,4.05)}
+ put('HeroRole0',lane(1)+.5*Math.sin(t*1.8),0,-2,1.7,1.7,1.7,Math.PI);
+ for(let i=0;i<spec.enemies;i++){const j=i%3,x=lane(i%4)+(rng()-.5)*.75,z=-6-(Math.floor(i/4)+rng()*.6)*38/Math.ceil(spec.enemies/4)+t*.4,scale=[1.18,.92,1.42][j];put('ChibiEnemy'+j,x,.045+Math.abs(Math.sin(t*5+i))*.07,z,scale,scale,scale,(rng()-.5)*.4)}
+ for(const k of ['friendly','hostile','sparks','thunder'])for(let i=0;i<spec[k];i++){const x=lane(i%4)+(rng()-.5)*(k==='sparks'?1.4:.7),z=-4-((rng()*36+t*(k==='friendly'?6:2))%36),y=k==='thunder'?.25:k==='sparks'?.4+rng()*2:.55+rng()*.4;put(k,x,y,z,k==='thunder'?.08:.065,k==='thunder'?4.7:k==='sparks'?.14:.09,k==='thunder'?.08:k==='sparks'?.14:.5)}
+ for(let i=0;i<spec.rings;i++){let s=.75+.33*Math.sin(t*3+i);put('rings',lane(i%4),.045,-8-Math.floor(i/4)*9,s,1,s)}
+ return {name,tick,seed:SEED,groups:Object.fromEntries(Object.entries(groups).map(([k,m])=>[k,Float32Array.from(m.flat())]))}}
+export function totals(s,assets){return Object.entries(s.groups).reduce((a,[k,v])=>{const n=v.length/16;if(n){a.instances+=n;a.batches++;a.triangles+=n*assets[k].triangles;a.instanceBytes+=v.byteLength}return a},{instances:0,batches:0,triangles:0,instanceBytes:0})}
