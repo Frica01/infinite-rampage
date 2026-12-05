@@ -1,0 +1,46 @@
+name: GODLIKE I isolated WebGL2 lab
+on:
+  push:
+    branches: ['experiment/godlike-01']
+    paths: ['experiments/godlike-I/**', '.github/workflows/godlike-lab.yml']
+permissions:
+  contents: read
+jobs:
+  webgl2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: experiments/godlike-I
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve exact isolated dependencies
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          npm ci --ignore-scripts
+          npm ls --depth=0
+      - name: Prepare immutable original GLB geometry and verify fixed replay
+        run: |
+          npm run prepare-assets
+          npm test
+      - name: Install browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Real software WebGL2 ABBA benchmark
+        env:
+          GODLIKE_SOFTWARE: '1'
+        run: npm run bench
+      - name: Preserve actual partial or complete evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godlike-I-webgl2-${{ github.run_attempt }}
+          path: |
+            experiments/godlike-I/evidence/
+            experiments/godlike-I/replay-report.json
+            experiments/godlike-I/package-lock.json
+          if-no-files-found: warn
