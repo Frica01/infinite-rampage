@@ -1,0 +1,25 @@
+name: PROJECT REBORN static 3D preview
+on:
+  push:
+    branches: ['experiment/project-reborn']
+    paths: ['experiments/reborn/**','.github/workflows/project-reborn-preview.yml']
+permissions:
+  contents: read
+jobs:
+  package-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate and package standalone viewer and GLB
+        run: |
+          node --check experiments/reborn/build-model.mjs
+          node --check experiments/reborn/viewer.js
+          node experiments/reborn/package.mjs reborn-preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: REBORN-H01-static-preview
+          path: reborn-preview/
+          if-no-files-found: error
