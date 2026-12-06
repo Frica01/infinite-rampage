@@ -13,3 +13,10 @@ Run existing locked dependencies via install-build-deps.sh; official `babylonjs-
 
 ## Rebuild
 Copy original II directory as `parent/` next to repair.py; use original approved dependencies. `python parent/build_hero.py; python repair.py; sha256sum -c expected-assets.sha256; python clip_retest.py; node tactics.cjs`. Browser runner uses repo root and workflow's setup. Actual generated binary outputs and raw local reports delivered in separate research ZIP. No new phase automatically started.
+
+
+### III · FINAL · 研究归档冻结（2026-12-06）
+- 精确计数修复候选 18315777c73e41d6e1781c4f236ec08780a05504 / CI47617559646 / job145981059230 success，实际checkout一致，四GLB SHA256全部OK，生产依赖锁无变化。下载 artifact15973418870 attempt1，ZIP 1802880 bytes，SHA256 7d3a5be9d72c2b0b143e91bb66838699a215e4fd3b39bb7680480f62a81a7cb1 与GitHub digest一致、CRC正常；evidence/engine-report.json SHA256 daecee2a1110dbfc5c2dd94f424b25b3799041bf23aaeac9769c112cf9f4b6b7；两新GLB实际字节哈希与报告一致，两旧GLB以runner日志和清单核验。原始ZIP另交付，未将二进制/原始报告入Git。
+- Chromium159.0.8154.6 ANGLE SwiftShader Vulkan软件WebGL2，Three r187 / Babylon8.0.0；独立Python复算四组×三臂×120=1440 RAF、1440 CPU、1440逐帧核心WebGL绘制调用。全部实测帧均7次（两引擎、高低两档相同），每臂末与原生计数包装结果一致，Babylon旧内部engineCounter仍1016/1030，不能当每帧数；合计10080调用，仅限受控单角色核心WebGL2方法。高低33300/9204面，7蒙皮网格、15骨、3clip、PBR基色/MR实载；48组动画矩阵差独立复算一致，44张截图SHA校验且与上次已目视的44张逐字节相同，4组A1/A2 RGBA恢复一致。16/16上下文销毁contextLost=true、remainingCanvases=0，无pageerror；非同上下文资源逐项释放或零泄漏证明。高低各1089次采样表面相交0、4/4检测正反例，非全身自交、包含或连续时间证明。
+- 新RAF P95/P99 ms按A1/B/A2：Three844 16.8/16.8,16.7/16.8,33.3/33.4；Three667 16.7/16.8,16.7/16.8,16.7/16.8；Babylon844 16.8/16.8,16.8/16.8,16.8/16.8；Babylon667 16.7/16.8,16.7/16.8,16.7/16.8。最大33.4ms，>50ms为0；CPU P95 ms同序：Three844 .6/1.4/.6；Three667 1.3/1/.7；Babylon844 1.4/.5/.6；Babylon667 1.3/.5/.8。前一轮的LOD帧时间收益本轮未稳定重现，不宣称提速或选引擎。保留LOD技术及真实GLB生产链路，非实体手机/完整战斗性能结论。
+- 指定计数补验通过，III研究归档冻结（不等于生产验收）。保留Q2美术未达标、双阶雷法否决及完整Validator/原游戏集成/全动作穿模/实体GPU/真人待验，Q7 hold。不合并main（09344f35931cf8d3a1809ff8747e06c336eb0e50）、不新增功能、不升级、不部署、不使用fal/付费API/Codex，不开启IV。本轮仅文档归档，无生产/实验源码或门禁修改，不额外触发测试。
