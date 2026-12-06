@@ -1,0 +1,21 @@
+name: ASSET INTELLIGENCE II pinned research intake
+on:
+  push:
+    branches: ['experiment/asset-intelligence-ii']
+    paths: ['experiments/asset-intelligence-ii/**','.github/workflows/asset-intelligence-ii.yml']
+permissions:
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 experiments/asset-intelligence-ii/intake.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-intelligence-II-intake
+          path: asset-intake/
+          if-no-files-found: error
