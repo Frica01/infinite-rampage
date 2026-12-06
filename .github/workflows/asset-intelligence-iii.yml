@@ -1,0 +1,21 @@
+name: ASSET INTELLIGENCE III pinned model and sample intake
+on:
+  push:
+    branches: ['experiment/asset-intelligence-iii']
+    paths: ['experiments/asset-intelligence-iii/**','.github/workflows/asset-intelligence-iii.yml']
+permissions:
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 experiments/asset-intelligence-iii/intake.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-intelligence-III-intake
+          path: asset-intake-iii/
+          if-no-files-found: error
