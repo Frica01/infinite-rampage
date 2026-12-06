@@ -44,7 +44,6 @@ function frame(now){
   if(phase==='play'){playMs+=raw*1000;acc+=Math.min(.25,raw);while(acc>=1/60&&!s.result){step(s,1/60);acc-=1/60;consume()}hud();if(s.result)finish()}
   const started=performance.now();stats=view.render(s,ambient);const cost=performance.now()-started;frameCount++;
   if(phase==='play'){if(lastMeasured!==null){raf.push(now-lastMeasured);renderCpu.push(cost)}lastMeasured=now}else lastMeasured=null;
-  const musicState=s?{...s,hp:s.defense,maxHp:s.maxDefense,wave:1+Math.floor(s.t/15),enemies:s.enemies.map(e=>({...e,fixed:e.kind===2}))}:null;
   // Preserve a stable object identity for the existing score scheduler.
   if(s){s.hp=s.defense;s.maxHp=s.maxDefense;s.wave=1+Math.floor(s.t/15);for(const e of s.enemies)e.fixed=e.kind===2}
   battleMusic.tick(phase,s);
