@@ -1,4 +1,5 @@
 import { heroWeaponYaw } from './weapon-evolution.mjs'
+import { createPossibilityHero } from './possibility-hero.mjs'
 import { runTheme, heroThemeKey, enemyThemeKey, supportThemeKey, themeTown } from './theme-runtime.mjs'
 import {applyThemeWeapon} from './theme-weapon.mjs'
 import { updateHeroIdentity } from './hero-identity.mjs'
@@ -36,6 +37,7 @@ export function createBattleRenderer(canvas, adapters) {
   gl.shadowMap.type = T.PCFShadowMap
   gl.info.autoReset = false
   const scene = new T.Scene()
+  const possibilityHero=createPossibilityHero(scene)
   const view = createBattleView()
   const world = createBattleWorld(scene, battleAssets, adapters.roadDistance)
   const effects = createBattleEffects(scene, adapters)
@@ -397,6 +399,7 @@ export function createBattleRenderer(canvas, adapters) {
   }
 
   function resetRun() {
+    possibilityHero.reset()
     for (const id of actors.keys()) release(id, false)
     for (const pool of pools.values()) for (const actor of pool) actor.dispose()
     pools.clear()
@@ -463,6 +466,7 @@ export function createBattleRenderer(canvas, adapters) {
     const timing = view.update(state, time, w, h, state?adapters.combatShake?.(state,time)??0:0)
     cameraBlinkOffset=state?timing.follow-(state.x-worldLaneCenter())*.16:0
     if (timing.fresh) resetRun()
+    possibilityHero.restore()
     generation++
     viewProjection.multiplyMatrices(view.camera.projectionMatrix,view.camera.matrixWorldInverse)
     viewFrustum.setFromProjectionMatrix(viewProjection)
@@ -493,6 +497,8 @@ export function createBattleRenderer(canvas, adapters) {
         box.color(item.trap ? '#ff4864' : item.rescue ? '#bdf4e4' : '#ffdb9d')
       }
     }
+    const labActor=state?actors.get(slots[0]):null;
+    possibilityHero.update(labActor,state,time,timing,quality,Boolean(state&&heroThemeKey(state)&&labActor?.seen===generation));
     for (const [id, actor] of actors) if (actor.seen !== generation) release(id)
     let farTriangles=0,farOriginalTriangles=0;
     for(const batch of farBatches.values()){batch.flush();const counts=batch.triangleCounts();farTriangles+=counts.actual;farOriginalTriangles+=counts.original}
@@ -507,14 +513,14 @@ export function createBattleRenderer(canvas, adapters) {
     }finally{if(active)gpuTimer.end()}
     renderCost += (performance.now() - started - renderCost) * .05
     const equippedHero=state&&!state.heroRide?actors.get(slots[0]):null;
-    report = { theme:runTheme(state),themeTown:themeTown(state),themeWeapon:equippedHero?.themeWeapon?equippedHero.weaponIndex:null,themeSupportCount:squadContacts.filter(a=>a.key.startsWith('MaoshanSupport')).length,themeHero:Boolean(equippedHero?.key.startsWith('MaoshanHero')),themeHeroKey:equippedHero?.key??null,themeEnemyCount,funCostume:equippedHero?.funCostumeId??0,funParts:equippedHero?.funParts??0,costumeFit:equippedHero?.costumeFit??null,heroIdentity:equippedHero?.heroIdentity?{role:state.role,parts:equippedHero.identityParts,tier:state.outfitTier??0}:null, heroEquipment:equippedHero?.weapon?{index:equippedHero.weaponIndex,quality:equippedHero.weaponQuality,rank:equippedHero.weaponRank,extent:equippedHero.weaponExtent,yaw:equippedHero.squadYaw,parts:equippedHero.weapon.getObjectByName('weapon-ornament')?.children.length??0}:null, engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,streetInstances:atmosphere.streetInstances,streetBatches:atmosphere.streetBatches,bossAtmosphere:atmosphere.bossMix,
+    report = { possibilityHero:possibilityHero.stats(), theme:runTheme(state),themeTown:themeTown(state),themeWeapon:equippedHero?.themeWeapon?equippedHero.weaponIndex:null,themeSupportCount:squadContacts.filter(a=>a.key.startsWith('MaoshanSupport')).length,themeHero:Boolean(equippedHero?.key.startsWith('MaoshanHero')),themeHeroKey:equippedHero?.key??null,themeEnemyCount,funCostume:equippedHero?.funCostumeId??0,funParts:equippedHero?.funParts??0,costumeFit:equippedHero?.costumeFit??null,heroIdentity:equippedHero?.heroIdentity?{role:state.role,parts:equippedHero.identityParts,tier:state.outfitTier??0}:null, heroEquipment:equippedHero?.weapon?{index:equippedHero.weaponIndex,quality:equippedHero.weaponQuality,rank:equippedHero.weaponRank,extent:equippedHero.weaponExtent,yaw:equippedHero.squadYaw,parts:equippedHero.weapon.getObjectByName('weapon-ornament')?.children.length??0}:null, engine: 'three-webgl2', quality, backdrop: atmosphere.profile, twilight: atmosphere.twilight, visibleProps:atmosphere.visibleProps, weatherCount:atmosphere.weatherCount, weatherName:atmosphere.weatherName, worldAccents:atmosphere.accentCount,streetInstances:atmosphere.streetInstances,streetBatches:atmosphere.streetBatches,bossAtmosphere:atmosphere.bossMix,
       frame: generation, calls: gl.info.render.calls, triangles: gl.info.render.triangles,
       playerTrailCount:effects.playerTrailCount,hostileCoreCount:effects.hostileCoreCount,gateCount:effects.gateCount,warningCount:effects.warningCount,gateShardCount:effects.gateShardCount,deathFragmentCount:effects.deathFragmentCount,objects: actors.size + effects.count + farCount, enemies: state?.enemies.length ?? 0, bloom: wantsBloom, shadows,
       frameCpuMs: renderCost, ...gpuTimer.stats(), bufferResizes, selectedQuality, scale, pressure, bufferWidth:canvas.width,bufferHeight:canvas.height, instanced: true, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
       animated: animatedCount(), pooledActors, activeActors:actors.size,farBatchCount:farBatches.size,cameraBlinkOffset,farInstanced:farCount,farTriangles,farOriginalTriangles,distantAnimationUpdates, ...battleAssets.stats() }
   }
 
-  canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); lost = true; gpuTimer.reset(true) })
+  canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); lost = true; possibilityHero.reset(); gpuTimer.reset(true) })
   canvas.addEventListener('webglcontextrestored', () => { lost = false; gpuTimer=createGpuTimer(context);suspendTiming();renderedSize=0 })
   return {
     render,
