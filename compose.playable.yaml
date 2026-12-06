@@ -1,0 +1,9 @@
+name: infinite-rampage-playable
+services:
+  game:
+    build: .
+    image: infinite-rampage-playable:local
+    container_name: infinite-rampage-playable
+    ports:
+      - "${PLAYABLE_BIND:-127.0.0.1}:${PLAYABLE_PORT:-8089}:80"
+    restart: unless-stopped
