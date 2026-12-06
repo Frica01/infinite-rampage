@@ -22,7 +22,7 @@ export function nativeUnsupported(state,world,theme){
 }
 export async function prepareNative(canvas,bridge,onFallback){
  const begin=performance.now(),B=await loadEngine();
- const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,stencil:false,preserveDrawingBuffer:true});
+ const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,stencil:false,preserveDrawingBuffer:false});
  if(!gl)throw Error('WebGL2 unavailable');
  const dbg=gl.getExtension('WEBGL_debug_renderer_info'),gpu=dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):null;
  let calls=0,triangles=0;
@@ -35,7 +35,7 @@ export async function prepareNative(canvas,bridge,onFallback){
   return {name:'babylon-native',before,after:scene?{meshes:scene.meshes.length,textures:scene.textures.length,materials:scene.materials.length,skeletons:scene.skeletons.length}:null,contextLost:gl.isContextLost()};
  };
  try{
- engine=new B.Engine(gl,false,{preserveDrawingBuffer:true,stencil:false,disableWebGL2Support:false},false);
+ engine=new B.Engine(gl,false,{preserveDrawingBuffer:false,stencil:false,disableWebGL2Support:false},false);
  if(engine.webGLVersion!==2)throw Error('Babylon WebGL2 required');
  engine.setHardwareScalingLevel(1);scene=new B.Scene(engine);scene.useRightHandedSystem=true;
  scene.clearColor=B.Color4.FromHexString('#233744ff');scene.fogMode=B.Scene.FOGMODE_LINEAR;scene.fogColor=B.Color3.FromHexString('#233744');scene.fogStart=24;scene.fogEnd=85;
@@ -111,6 +111,20 @@ export async function prepareNative(canvas,bridge,onFallback){
   }
   const seal=B.MeshBuilder.CreateBox(id+'-seal',{width:.15,height:.28,depth:.025},scene);seal.material=gold;part(seal,0,1.37,.24);
   if(!ally){for(const x of [-.11,.11]){const o=B.MeshBuilder.CreateSphere(id+'-eye',{diameter:.08,segments:6},scene);o.material=eye;part(o,x,1.40,.225)}}
+  // Low LOD uses the same fixed-pose geometry, merged by exact material.
+  // No vertex/texture/resolution reduction; only fewer submissions for static limbs.
+  if(low){
+   const groups=new Map();for(const p of parts){const list=groups.get(p.o.material)??[];list.push(p);groups.set(p.o.material,list)}
+   const merged=[];for(const [material,list] of groups){
+    if(list.length===1){merged.push(list[0]);continue}
+    for(const p of list){p.o.position.set(p.x,p.y,p.z);p.o.computeWorldMatrix(true)}
+    const expected=list.reduce((n,p)=>n+p.o.getTotalIndices(),0),m=B.Mesh.MergeMeshes(list.map(p=>p.o),true,true);
+    if(!m||m.getTotalIndices()!==expected)throw Error('low actor merge changed topology '+id);
+    m.name=id+'-batch-'+material.name;m.material=material;m.isVisible=false;
+    merged.push({o:m,x:m.position.x,y:m.position.y,z:m.position.z});
+   }
+   templates.set(id,merged);return merged;
+  }
   templates.set(id,parts);return parts;
  }
  function beginPool(){for(const p of pool.values())p.used=0}
@@ -126,7 +140,7 @@ export async function prepareNative(canvas,bridge,onFallback){
   a.node.position.set(pos?.x??laneX(e.lane),dead?0:Math.abs(Math.sin(time*7+kind+finite(e.z)))*.035,pos?.z??zOf(e.z));
   a.node.scaling.set(scale,scale*Math.max(.06,1-age/1.3),scale);a.node.rotation.set(dead?-Math.min(1.3,age*2):0,ally?Math.PI:clamp(Math.atan2((previousState.x-e.lane)*2.15,Math.max(1.7,(e.z-.045)*48)),-.62,.62),0);
   if(!low&&!dead){const swing=Math.sin(time*7+finite(e.z))* .13;for(let i=2;i<6;i++)a.meshes[i].rotation.x=parts[i].o.rotation.x+swing*(i%2?1:-1)}
-  else for(let i=2;i<6;i++)a.meshes[i].rotation.x=parts[i].o.rotation.x;
+  else if(!low)for(let i=2;i<6;i++)a.meshes[i].rotation.x=parts[i].o.rotation.x;
  }
  function animateHero(lod,clip,time,phase){const a=heroes[lod];for(const [k,h] of Object.entries(heroes))h.parent.setEnabled(k===lod);
   if(a.active!==clip){for(const g of a.groups)g.stop();for(const [n,q] of a.rotations)n.rotationQuaternion.copyFrom(q);const g=a.groups.find(g=>g.name===clip);g.start(true);g.pause();a.active=clip}
@@ -149,7 +163,7 @@ export async function prepareNative(canvas,bridge,onFallback){
    camera.setTarget(V(follow,.5+bossFraming*.6,-12.8-bossFraming*3));
    scene.updateTransformMatrix(true);
    reduced=Boolean(matchMedia('(prefers-reduced-motion: reduce)').matches)||quality==='low';
-   sparkTime=time;spell=state?.airstrikeFX&&time-state.airstrikeFX.at<1?state.airstrikeFX:null;sparks.setParticles();
+   sparkTime=time;spell=state?.airstrikeFX&&time-state.airstrikeFX.at<1?state.airstrikeFX:null;sparkMesh.setEnabled(!reduced);if(!reduced)sparks.setParticles();
    beginPool();let liveEnemies=0,allies=0,clip='Idle';
    if(state){
     const pixels=Math.abs(project(state.x,.045,1.9).y-project(state.x,.045,0).y);
