@@ -6,7 +6,7 @@ const base=process.env.PLAYABLE_BASE??'http://127.0.0.1:18090',out='experiments/
 await mkdir(out,{recursive:true})
 const expected={high:'11955a56fed1ef1086d62c19f6ff568df5dc566afecf704d62169bb229aa301b',low:'8aaa2ec05c353102e9e3964a1570ff3c0cbb3a60953434951d8e6a1332ece4f9'}
 const sha=b=>createHash('sha256').update(b).digest('hex')
-const report={commit:process.env.GITHUB_SHA??null,assets:{},cases:[],limits:'Natural touch journey and separately labelled frozen-state measurement. Software WebGL; not a physical mobile device.'}
+const report={commit:process.env.GITHUB_SHA??null,assets:{},cases:[],limits:'Natural touch journey and separately labelled frozen-state preset/LOD A/B/A measurement (not asset-only; preset also changes resolution/shadows). Software WebGL; not a physical mobile device.'}
 let browser
 try{
  assert.equal((await (await fetch(base+'/healthz')).text()).trim(),'ok')
@@ -41,7 +41,7 @@ try{
    await page.waitForFunction(n=>s.airstrikeUses===n+1&&renderer.stats()?.possibilityHero?.clip==='Cast',uses,{timeout:12000})
    rec.cast=await page.evaluate(()=>({uses:s.airstrikeUses,energy:s.airstrikeEnergy,stats:renderer.stats()}));assert(rec.cast.energy<100);await shot('existing-airstrike-cast')
    await page.locator('#pause').tap();await page.waitForFunction(()=>phase==='pause')
-   // Fixed simulation and same camera. A/B/A high, low, high: paused draw disables adaptive pressure updates.
+   // Fixed simulation and same camera. A/B/A high, low, high quality presets; buffer/shadow differences confound asset-only cost. Paused draw disables adaptive pressure updates.
    // Explicit test-only selection of preset. No state mutation or simulation stepping during measurements.
    for(const [label,preset,lod] of [['A1','high','high'],['B','low','low'],['A2','high','high']]){
     await page.evaluate(p=>{const el=document.getElementById('qualitySetting');el.value=p;el.dispatchEvent(new Event('change'));renderer.render(s,s.t,false)},preset)
