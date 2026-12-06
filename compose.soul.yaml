@@ -1,0 +1,11 @@
+name: infinite-rampage-soul
+services:
+  game:
+    build:
+      context: .
+      dockerfile: Dockerfile.soul
+    image: infinite-rampage-soul:local
+    container_name: infinite-rampage-soul
+    ports:
+      - "${SOUL_BIND:-127.0.0.1}:${SOUL_PORT:-8091}:80"
+    restart: unless-stopped
