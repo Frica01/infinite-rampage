@@ -21,3 +21,10 @@ docker compose -f compose.babylon-native.yaml up -d --build
 curl -fsS http://127.0.0.1:8090/healthz
 ```
 Default 127.0.0.1:8090, image/container/project infinite-rampage-babylon-native. Production 8088 and PLAYABLE 8089 remain separate. Use distinct origin/authorized test reverse proxy for phone and avoid sharing production localStorage; NATIVE_BIND/NATIVE_PORT only if explicitly intended. Do not use original deploy.sh for parallel trial. No deployment has been executed.
+
+
+## NATIVE FINAL · 首轮实战验收及性能修复（2026-12-06）
+- 精确候选2083395a621ac444bc7243271a5bd3fcbc3162ea / CI47620758908 native-docker job145991064186 completed failure；真实Compose构建/健康检查、原始双GLB和官方loader HTTP SHA256、两视口触控/原神雷满能量夹具Cast、骨骼矩阵变化、原版切换、其他世界/缺GLB回退、逻辑快照不变全部通过；report.functionalityPass=true、labBudgetPass=false。原FULL npm test/build/UI/balance通过，WebGL及后续仍待验（本次实际查询），未取消。
+- artifact15975472377 ZIP3292227 bytes，SHA256 3e2feebefbcfcdeb4cfe269097ed72e51e1c7f181d57c40c68157168bd7c3ea2 与GitHub digest一致，CRC正常；report.json SHA256 2985cf1f9b3cba54b9138df7c7edfc7e9905ff0ad8b9f844ba98fdce61307539。24张截图逐SHA校验且全部目视：原生夜镇偏暗、地形边界突兀、远景稀疏，怪物/主角剪影弱，未过成熟美术；两组A1/A2原PNG逐字节一致，但暂停弹窗遮挡战场，不能将该像素一致宣称完整无遮挡LOD视觉门禁。Chromium159 SwiftShader非实体GPU。
+- 独立复算720 RAF/CPU/DrawCall；A1/B/A2 RAF P95/P99 ms：844x390 100/100.1,50.1/66.7,83.3/100；390x844 116.7/133.4,83.3/83.4,116.7/133.4。CPU P95 2.6/2.2/3.2及2.4/4/4ms。全部720帧35次核心GL绘制调用共25200，三角高/低42686/18590；横屏A1 max283.2ms。低档P95<=50且各臂无>250ms的原门禁失败，不调整阈值。自然短局原版/原生各60RAF每视口，P95横屏99.9/83.3、竖屏100/100.1ms，不同随机轨迹，不证引擎提速；冷启动原版1016/829ms，原生选择2152/2653ms，非同起点计时。两视口移动lane0→2，Cast能量100→0，骨矩阵最大差.448/.289；两次销毁73meshes/7textures/17materials/2skeletons→0且contextLost true，非零泄漏证明，无pageerror。全身穿模、实体GPU及真人待验。
+- 针对实测35次绘制调用及预算失败，确认低档固定姿态多部件重复同材质提交、缩放为0的粒子仍提交、无readPixels需要却preserveDrawingBuffer:true；仅合并低档相同材质固定姿态几何（索引数一致断言）、禁用零缩放粒子网格/跳过无效更新、取消保留绘图缓冲。原动画/分辨率/质量阈值/资产/玩法与测试源码不变。精确补验候选a7efa51e51e51835688b95f0e96ef6c01387e814（native源码blob b60ef58f033a151deebe9e1bc4b79e06257126e1）/ CI47621514631 首次查询in_progress；未证明性能根因完全解决，必须复查实际产物。仅补验不新增功能，不合并main、不升级、不部署、不使用Codex或付费API。正式试玩冻结暂缓，下一步仅复查两轮FULL与新native专项，下载目视并复算。
