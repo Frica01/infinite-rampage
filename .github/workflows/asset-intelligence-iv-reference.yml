@@ -1,0 +1,52 @@
+name: IV verified weight transfer and reference source
+on:
+  push:
+    branches: ['experiment/asset-intelligence-iv']
+    paths: ['experiments/asset-intelligence-iv-reference/**','.github/workflows/asset-intelligence-iv-reference.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  repack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: IV-weight-parts
+          run-id: 47652878632
+          github-token: ${{ github.token }}
+          path: parts/
+      - run: python3 experiments/asset-intelligence-iv-reference/repack.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IV-weight-0
+          path: group-0/
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IV-weight-1
+          path: group-1/
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IV-weight-2
+          path: group-2/
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IV-weight-3
+          path: group-3/
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IV-reference-source
+          path: reference-source/
+          if-no-files-found: error
