@@ -7,7 +7,7 @@ export function installRendererChoice(bridge){
  const native=original?.render?.bind(original);
  // Count real original facade calls while the preview is selected.
  if(native)original.render=(...args)=>{nativeCalls++;return native(...args)};
- const labels={original:'经典模式',three:'Three.js 预览',babylon:'Babylon.js 预览'};
+ const labels={original:'经典模式',three:'Three.js 预览',babylon:'Babylon.js 预览',native:'Babylon 原生 · 茅山实验'};
  function message(value){status.textContent=value;hud.textContent=value;hud.hidden=mode==='original'&&!reason}
  function dispose(preview,target){
   try{const evidence=preview?.dispose();if(evidence){closed.push(evidence);if(closed.length>12)closed.shift()}}
@@ -32,7 +32,7 @@ export function installRendererChoice(bridge){
   const ticket=++token;let nextCanvas,prepared,nextError='';
   message('正在准备 '+labels[name]+'…');
   try{
-   const {prepare}=await import('./runtime.mjs');
+   const prepare=name==='native'?(async(_name,canvas,bridge,fallback)=>(await import('../possibility-babylon-native.mjs')).prepareNative(canvas,bridge,fallback)):(await import('./runtime.mjs')).prepare;
    if(ticket!==token||bridge.phase()!=='menu')throw Error('已进入战斗，本次切换取消');
    nextCanvas=document.createElement('canvas');nextCanvas.id='nextScene3d-pending';nextCanvas.setAttribute('aria-hidden','true');nextCanvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden';
    foreground.before(nextCanvas);
