@@ -1,0 +1,6 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>百鬼夜行 · PROJECT SOUL</title><link rel="stylesheet" href="./soul.css"></head><body>
+<canvas id="world" aria-label="四轨道士战场"></canvas>
+<div id="hud" hidden><div class="brand">百鬼夜行 <small>守住镇魂阵</small></div><div class="defense"><span>镇魂阵 <b id="hp">10/10</b></span><div class="track"><i id="health"></i></div></div><div class="clock"><b id="time">60</b><small>秒</small></div><div class="count">斩妖 <b id="kills">0</b></div><button id="pause" aria-label="暂停">Ⅱ</button></div>
+<div id="cue" role="status" hidden></div><div id="battle" hidden><div class="hint"><b id="blink">闪身步 · 就绪</b><small>点击轨道 / 左右滑动</small></div><button id="thunder" disabled><span>天降神雷</span><strong id="charge">0%</strong></button></div>
+<section id="panel"><div class="paper"><small class="eyebrow">PROJECT SOUL · 茅山试炼</small><h1 id="heading">百鬼夜行</h1><p id="subtitle">守住镇魂阵，斩杀尸王。<br>六十秒 · 一道天雷 · 生死一念</p><button id="start">入阵降妖</button><p class="explain" id="explain">自动御符 · 点击或滑动换道 · 跨轨闪身有冷却<br>神雷充满后择机释放，留到群怪合围或尸王来临</p><div class="settings"><button id="sound">音效</button><button id="music">音乐</button></div></div></section>
+<div id="error" hidden></div><script type="module" src="./main.mjs"></script></body></html>
