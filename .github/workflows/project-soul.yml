@@ -1,0 +1,50 @@
+name: PROJECT SOUL independent 60-second trial
+on:
+  push:
+    branches: ['experiment/project-soul']
+    paths: ['experiments/soul/**','vite.soul.config.mjs','Dockerfile.soul','compose.soul.yaml','.github/workflows/project-soul.yml']
+permissions:
+  contents: read
+jobs:
+  soul-trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify isolated rules, syntax and approved PCM
+        run: |
+          for f in experiments/soul/*.mjs vite.soul.config.mjs; do node --check "$f"; done
+          node experiments/soul/rules-test.mjs
+          sh scripts/install-build-deps.sh
+          npx playwright-core install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          git diff --exit-code -- package.json package-lock.json
+      - name: Build and health-check isolated image
+        env:
+          SOUL_PORT: '18093'
+        run: |
+          docker compose -f compose.soul.yaml config
+          docker compose -f compose.soul.yaml up -d --build --wait --wait-timeout 90
+          curl -fsS http://127.0.0.1:18093/healthz
+      - name: Natural two-viewport game journey and performance
+        run: node experiments/soul/browser-test.mjs
+      - name: Collect evidence and clean isolated service
+        if: always()
+        env:
+          SOUL_PORT: '18093'
+        run: |
+          mkdir -p soul-evidence
+          docker compose -f compose.soul.yaml ps -a > soul-evidence/compose-status.txt || true
+          docker compose -f compose.soul.yaml logs --no-color > soul-evidence/compose-logs.txt || true
+          docker compose -f compose.soul.yaml down
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: project-soul-${{ github.run_attempt }}
+          path: soul-evidence/
+          if-no-files-found: warn
