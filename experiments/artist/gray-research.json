@@ -1,0 +1,158 @@
+{
+  "asset_id": "ART-H01",
+  "decision": "freeze_failed_form_research",
+  "env": {
+    "python": "3.13.5",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "scikit-image": "0.26.0",
+    "trimesh": "4.11.1",
+    "Pillow": "12.3.0",
+    "numba": "0.65.1",
+    "blender": "not on PATH",
+    "chromium": "local EGL initialization failed; timed out"
+  },
+  "baseline": "0902a0165cc79273b2077e25a1d8cf4dae28d345",
+  "source": [
+    {
+      "path": "src/hero-first.py",
+      "blob": "720e2857bf5e7d5aec6a2710637722e033a17c70",
+      "sha256": "8a42a0f3baf24e0c3436ad1e833a562ee2f9858c4f52aef2cface73c95b9ff47"
+    },
+    {
+      "path": "src/hero.py",
+      "blob": "81e243f9368c556f08bcc5bf1e8c1d898e75ec11",
+      "sha256": "f30251572940b9f5a8ce1f26df0f0da0e75c17712bb2ac198b46207a62c904dc"
+    },
+    {
+      "path": "src/review.py",
+      "blob": "9c643ff6f2279a591e4b0bc7d1e658ecf43bd63e",
+      "sha256": "d24cfad78f1e1323c136d04a815a5f4c23ebaf51503ac82ad9205bab34069bd0"
+    }
+  ],
+  "outputs": [
+    {
+      "version": "first",
+      "parts": 15,
+      "triangles": 127644,
+      "extent": [
+        1.4360283571183445,
+        2.649988545624955,
+        0.6627405430896467
+      ],
+      "bytes": 2083116,
+      "sha256": "ab72f8590ce9ff7b14d0c82cd7d457c7ac8d4e00c29bb4ceded8d59e434e4e6d",
+      "visual": "cone robe, shoulder join, round boots; reject"
+    },
+    {
+      "version": "second",
+      "parts": 18,
+      "triangles": 152600,
+      "extent": [
+        1.4243157893732672,
+        2.649991130976422,
+        0.6363939098105622
+      ],
+      "bytes": 2480824,
+      "sha256": "355d4851cd5e1621982d95c67d063f8d45a4197c71dc1db400ed2806fed98759",
+      "visual": "separate robe panels and improved shoulders, but visible trouser protrusion; reject"
+    }
+  ],
+  "raster": {
+    "renderer": "Numba CPU z-buffer, reimported GLB; not Three.js or GPU",
+    "imagesPerVersion": 7,
+    "landscape": [
+      844,
+      390
+    ],
+    "portrait": [
+      390,
+      844
+    ],
+    "secondBoundsLandscape": [
+      363,
+      265,
+      413,
+      351
+    ],
+    "secondBoundsPortrait": [
+      122,
+      505,
+      184,
+      614
+    ],
+    "testedLane": -1.075
+  },
+  "grip": {
+    "samples": 936,
+    "insideHand": 787,
+    "minApproxFieldM": -0.025222495244445076,
+    "outsideGripMinApproxFieldM": 0.03095650770711741,
+    "limits": "Approximate field and two external shaft rings only. Does not certify exact contact depth or no penetration."
+  },
+  "assembly": {
+    "sampledOuterVerticesPerPanel": 1440,
+    "rightInsideRightTrouser": 214,
+    "leftInsideLeftTrouser": 183,
+    "otherSideCounts": 0,
+    "rightMinApproxFieldM": -0.07394397125703446,
+    "leftMinApproxFieldM": -0.030416881013508,
+    "limits": "Analytic field sampled at reimported outer-panel vertices, not exact triangle collision/depth."
+  },
+  "archive": {
+    "name": "ART-H01-gray-research.zip",
+    "files": 25,
+    "bytes": 2497696,
+    "sha256": "ffcd650b1232bc79f9f7f31f7d5db4c3e1e7967db20ffb34bb161e89b43ea0f9",
+    "location": "conversation download; original sources persisted in Git; binaries not committed"
+  },
+  "gates": [
+    {
+      "id": "Q0",
+      "status": "PASS",
+      "scope": "isolated original static source and actual local dependencies only"
+    },
+    {
+      "id": "Q1",
+      "status": "PASS",
+      "scope": "individual mesh finite indices, closed, consistent winding, positive volume, connected, area threshold; second reimport indexed duplicate and normals check",
+      "limits": "not global self-intersection or assembly proof; no full negative fixture suite"
+    },
+    {
+      "id": "Q2",
+      "status": "FAIL",
+      "scope": "gray form visual self-review, first and corrected sample"
+    },
+    {
+      "id": "Q3",
+      "status": "NOT_RUN",
+      "scope": "shape gate failed; no color materials"
+    },
+    {
+      "id": "Q4",
+      "status": "FAIL",
+      "scope": "static garment assembly penetration; grip not certified; animation not attempted"
+    },
+    {
+      "id": "Q5",
+      "status": "PASS",
+      "scope": "GLB export and local trimesh reimport only",
+      "limits": "runtime GLB loader, UV/LOD and formal validator untested"
+    },
+    {
+      "id": "Q6",
+      "status": "NOT_RUN",
+      "scope": "no runtime RAF; form gate failed, local EGL unavailable"
+    },
+    {
+      "id": "Q7",
+      "status": "FAIL",
+      "scope": "do not adopt or extend"
+    }
+  ],
+  "limits": [
+    "Single hero, no enemy or scene; one repair to shape then stop",
+    "152600 tris is not runtime asset budget achievement",
+    "No bone skinning, animation, actual Three.js render, hardware GPU, player acceptance, or production integration"
+  ]
+}
