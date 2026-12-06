@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-const laneX=l=>(l-.5)*2.15, depth=z=>3-40*z, V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+const laneX=l=>(l-.5)*2.15, depth=z=>3-28*z, V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const M=(color,roughness=.78,metalness=.06)=>new T.MeshStandardMaterial({color,roughness,metalness});
 const basic=color=>new T.MeshBasicMaterial({color});
 const palette={ink:M(0x183b50),jade:M(0x278d86),gold:M(0xf6c86d,.42,.43),ivory:M(0xffe0a0),red:M(0xc44836),scarlet:M(0xef6c46),tile:M(0x226c79,.66),stone:M(0x8eb1a0),plaster:M(0xe6c591),skin:M(0xbda286),hair:M(0x202e3d),purple:M(0x66558c),corpse:M(0x9fca9a),dark:M(0x314253),amber:basic(0xffb95c),eye:basic(0xfdf6bc),white:basic(0xfff5c7),threat:basic(0xfb7056),cyan:basic(0xa3ffe7)};
@@ -10,7 +10,7 @@ const box=(g,m,x,y,z,w,h,d)=>mesh(g,new T.BoxGeometry(w,h,d),m,x,y,z);
 const ball=(g,m,x,y,z,w,h,d,n=16)=>mesh(g,new T.SphereGeometry(1,n,10),m,x,y,z,w,h,d);
 const lathe=(g,m,x,y,z,profile,zscale=1,n=32)=>mesh(g,new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),n),m,x,y,z,1,1,zscale);
 function limb(g,m,a,b,r1,r2,n=12){a=V(...a);b=V(...b);const d=b.clone().sub(a),p=a.clone().add(b).multiplyScalar(.5),o=mesh(g,new T.CylinderGeometry(r2,r1,d.length(),n),m,p.x,p.y,p.z);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o}
-function flatBatch(root){root.updateMatrixWorld(true);const mats=new Map(),source=new Set();root.traverse(o=>{if(!o.isMesh)return;source.add(o.geometry);let g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);const arr=mats.get(o.material)??[];arr.push(g);mats.set(o.material,arr)});root.clear();for(const [mat,arr] of mats){const geo=mergeGeometries(arr,false);if(!geo)throw Error('geometry batch');for(const g of arr)g.dispose();root.add(new T.Mesh(geo,mat))}for(const g of source)g.dispose();return root}
+function flatBatch(root){root.updateWorldMatrix(true,true);const inverse=root.matrixWorld.clone().invert(),mats=new Map(),source=new Set();root.traverse(o=>{if(!o.isMesh)return;source.add(o.geometry);let g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(inverse.clone().multiply(o.matrixWorld));const arr=mats.get(o.material)??[];arr.push(g);mats.set(o.material,arr)});root.clear();for(const [mat,arr] of mats){const geo=mergeGeometries(arr,false);if(!geo)throw Error('geometry batch');for(const g of arr)g.dispose();root.add(new T.Mesh(geo,mat))}for(const g of source)g.dispose();return root}
 function emblem(){const c=document.createElement('canvas');c.width=c.height=256;const p=c.getContext('2d');p.clearRect(0,0,256,256);p.translate(128,128);p.strokeStyle='#f7d483';p.fillStyle='#193849';p.lineWidth=6;p.beginPath();p.arc(0,0,108,0,Math.PI*2);p.fill();p.stroke();p.beginPath();p.arc(0,0,80,0,Math.PI*2);p.stroke();for(let i=0;i<8;i++){p.save();p.rotate(i*Math.PI/4);for(let j=0;j<3;j++){const y=-88+j*8;if((i>>j)&1){p.fillStyle='#f7d483';p.fillRect(-18,y,36,4)}else{p.fillStyle='#f7d483';p.fillRect(-18,y,15,4);p.fillRect(3,y,15,4)}}p.restore()}p.fillStyle='#f7d483';p.beginPath();p.arc(0,0,53,Math.PI/2,Math.PI*1.5);p.arc(0,-26.5,26.5,-Math.PI/2,Math.PI/2);p.arc(0,26.5,26.5,-Math.PI/2,Math.PI/2,true);p.fill();p.fillStyle='#193849';p.beginPath();p.arc(0,-26.5,6,0,Math.PI*2);p.fill();p.fillStyle='#f7d483';p.beginPath();p.arc(0,26.5,6,0,Math.PI*2);p.fill();const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
 function robe(g,mat){return lathe(g,mat,0,.31,0,[[0,0],[.49,0],[.58,.11],[.52,.34],[.39,.75],[.35,1.02],[.48,1.28],[.43,1.47],[.26,1.62],[0,1.62]],.65)}
 function heroModel(){const root=new T.Group(),torso=new T.Group();root.add(torso);
@@ -28,6 +28,8 @@ function heroModel(){const root=new T.Group(),torso=new T.Group();root.add(torso
  box(sword,P.red,0,.16,0,.10,.28,.12);box(sword,P.gold,0,.34,0,.37,.075,.13);
  const shape=new T.Shape();shape.moveTo(-.095,.38);shape.lineTo(.095,.38);shape.lineTo(.075,1.34);shape.lineTo(0,1.55);shape.lineTo(-.075,1.34);shape.closePath();mesh(sword,new T.ExtrudeGeometry(shape,{depth:.055,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.025,bevelThickness:.018}),P.gold,0,0,-.03);box(sword,P.ivory,0,.86,.057,.025,.85,.012);
  const feet=[];for(const side of [-1,1]){const foot=new T.Group();foot.position.set(side*.21,.22,0);root.add(foot);ball(foot,P.dark,0,-.075,-.07,.17,.14,.25);feet.push(foot)}
+ // Bake only rigid same-material parts, retaining animated arm and torso pivots.
+ for(const arm of arms)torso.remove(arm);flatBatch(torso);for(const arm of arms){flatBatch(arm);torso.add(arm)}
  return {root,torso,arms,feet};
 }
 function ghost(kind){const g=new T.Group(),boss=kind===2,heavy=kind===1,cloth=boss?P.red:heavy?P.purple:P.jade;
@@ -66,7 +68,7 @@ export function createView(canvas){
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;
  const scene=new T.Scene();scene.background=new T.Color(0x97c9c6);scene.fog=new T.Fog(0xa9cfc4,30,81);
  const camera=new T.PerspectiveCamera(48,1,.2,140);const hemi=new T.HemisphereLight(0xeaf7df,0x66868b,2.15);scene.add(hemi);const sun=new T.DirectionalLight(0xffd9a0,2.9);sun.position.set(-7,11,6);scene.add(sun);const rim=new T.DirectionalLight(0xc8fff3,1.0);rim.position.set(5,5,-7);scene.add(rim);
- scenery(scene);const hero=heroModel();scene.add(hero.root);
+ scenery(scene);const hero=heroModel();scene.add(hero.root);let heroTriangles=0;hero.root.traverse(o=>{if(o.isMesh)heroTriangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3});
  const dummy=new T.Object3D(),batches=[];
  for(let kind=0;kind<3;kind++){const src=ghost(kind),parts=[];for(const m of src.children){const batch=new T.InstancedMesh(m.geometry,m.material,96);batch.instanceMatrix.setUsage(T.DynamicDrawUsage);batch.frustumCulled=false;batch.count=0;scene.add(batch);parts.push(batch)}batches.push(parts)}
  const shade=new T.MeshBasicMaterial({map:shadowTexture(),transparent:true,depthWrite:false});const shadow=new T.InstancedMesh(new T.PlaneGeometry(2,2),shade,100);shadow.frustumCulled=false;scene.add(shadow);
@@ -75,10 +77,10 @@ export function createView(canvas){
  const ring=mesh(scene,new T.TorusGeometry(1.12,.045,8,48),P.gold,0,.065,3);ring.rotation.x=Math.PI/2;
  const castRing=mesh(scene,new T.TorusGeometry(1.5,.055,8,48),P.white,0,.08,3);castRing.rotation.x=Math.PI/2;castRing.visible=false;
  const glow=mesh(scene,new T.TorusGeometry(1.35,.035,6,48),P.cyan,0,.085,3);glow.rotation.x=Math.PI/2;
- const bolt=new T.InstancedMesh(new T.CylinderGeometry(.036,.065,1,6),P.white,320),boltGold=new T.InstancedMesh(new T.CylinderGeometry(.085,.12,1,6),P.amber,320),shotMesh=new T.InstancedMesh(new T.CylinderGeometry(.045,.09,1,6),P.cyan,32);for(const m of [bolt,boltGold,shotMesh]){m.count=0;m.frustumCulled=false;scene.add(m)}
+ const bolt=new T.InstancedMesh(new T.CylinderGeometry(.036,.065,1,6),P.white,320),boltGold=new T.InstancedMesh(new T.CylinderGeometry(.13,.17,1,6),P.amber,320),shotMesh=new T.InstancedMesh(new T.CylinderGeometry(.045,.09,1,6),P.cyan,32);for(const m of [bolt,boltGold,shotMesh]){m.count=0;m.frustumCulled=false;scene.add(m)}
  const sparks=new T.InstancedMesh(new T.OctahedronGeometry(.11),P.amber,320);sparks.count=0;sparks.frustumCulled=false;scene.add(sparks);
  let shots=[],hits=[],strikes=[],W=0,H=0,lastScale=0;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- function size(){const w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(devicePixelRatio||1,1.5,Math.sqrt(950000/Math.max(1,w*h)));if(w===W&&h===H&&scale===lastScale)return;W=w;H=h;lastScale=scale;renderer.setPixelRatio(scale);renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);const extra=Math.max(0,1/camera.aspect-.72);camera.position.set(0,6.6+extra*2.6,10.5+extra*7.6);camera.lookAt(0,1.05,-9.5);camera.updateProjectionMatrix();camera.updateMatrixWorld(true)}
+ function size(){const w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(devicePixelRatio||1,1.5,Math.sqrt(950000/Math.max(1,w*h)));if(w===W&&h===H&&scale===lastScale)return;W=w;H=h;lastScale=scale;renderer.setPixelRatio(scale);renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);const extra=Math.max(0,1/camera.aspect-.72);camera.position.set(0,8.3+extra*2.0,13.5+extra*6.1);camera.lookAt(0,1.05,-7.5);camera.updateProjectionMatrix();camera.updateMatrixWorld(true)}
  function matrix(x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();return dummy.matrix}
  function segment(m,i,a,b){const d=b.clone().sub(a);dummy.position.copy(a).add(b).multiplyScalar(.5);dummy.scale.set(1,d.length(),1);dummy.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)}
  function reset(){shots=[];hits=[];strikes=[]}
@@ -97,11 +99,11 @@ export function createView(canvas){
  for(let k=0;k<3;k++)for(const part of batches[k]){part.count=counts[k];part.instanceMatrix.needsUpdate=true}
  for(const [m,count] of [[shadow,n],[healthBack,bars],[healthFill,bars],[warning,warnings]]){m.count=count;m.instanceMatrix.needsUpdate=true}
  shots=shots.filter(e=>t-e.t<.14);hits=hits.filter(e=>t-e.t<.43);strikes=strikes.filter(e=>t-e.t<.62);
- let si=0,bi=0,pi=0;for(const e of shots){const p=(t-e.t)/.14,z=3-40*e.z*p;segment(shotMesh,si++,V(laneX(e.lane),1.55,z+.8),V(laneX(e.lane),1.4,z-.8))}
+ let si=0,bi=0,pi=0;for(const e of shots){const p=(t-e.t)/.14,z=3-28*e.z*p;segment(shotMesh,si++,V(laneX(e.lane),1.55,z+.8),V(laneX(e.lane),1.4,z-.8))}
  for(const e of strikes){const z=depth(e.z),xx=laneX(e.lane),age=t-e.t;if(age>.28)continue;let a=V(xx,.18,z);for(let j=1;j<=7&&bi<320;j++){const b=V(xx+(j===7?0:Math.sin(e.id*7+j*11)*.48),j*1.25,z+Math.cos(e.id+j*6)*.25);segment(bolt,bi,a,b);segment(boltGold,bi++,a,b);a=b}}
  for(const e of hits){const age=t-e.t;for(let j=0;j<(e.type==='kill'?6:2)&&pi<320;j++){const q=e.id*4+j*2.4;const p=1+age*3;sparks.setMatrixAt(pi++,matrix(laneX(e.lane)+Math.cos(q)*age*2,1.3+Math.sin(age*5)*p,depth(e.z)+Math.sin(q)*age*2,1-age*1.8,1-age*1.8,1-age*1.8,age*4,q,age*8))}}
  for(const [m,count] of [[shotMesh,si],[bolt,bi],[boltGold,bi],[sparks,pi]]){m.count=count;m.instanceMatrix.needsUpdate=true}
- renderer.render(scene,camera);return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,buffer:[canvas.width,canvas.height],visibleEnemies:counts.reduce((a,b)=>a+b,0),heroTriangles:0,renderer:T.REVISION}
+ renderer.render(scene,camera);return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,buffer:[canvas.width,canvas.height],visibleEnemies:counts.reduce((a,b)=>a+b,0),heroTriangles,renderer:T.REVISION}
  }
  function laneAt(px){size();let best=0,d=Infinity;for(const l of [-1,0,1,2]){const q=V(laneX(l),0,3).project(camera),x=(q.x+1)*W/2;if(Math.abs(px-x)<d){best=l;d=Math.abs(px-x)}}return best}
  function laneScreen(l){size();const q=V(laneX(l),0,3).project(camera);return {x:(q.x+1)*W/2,y:(1-q.y)*H/2}}
