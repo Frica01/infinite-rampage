@@ -1,0 +1,65 @@
+name: POSSIBILITY BABYLON NATIVE isolated acceptance
+on:
+  push:
+    branches: ['experiment/possibility-babylon-native']
+    paths:
+      - 'possibility-babylon-native.mjs'
+      - 'render-next/controller.mjs'
+      - 'index.html'
+      - 'Dockerfile.babylon-native'
+      - 'compose.babylon-native.yaml'
+      - 'scripts/prepare-native-*.sh'
+      - 'experiments/possibility-babylon-native/**'
+      - 'experiments/possibility-ii/**'
+      - 'experiments/possibility-iii/**'
+      - '.github/workflows/possibility-babylon-native.yml'
+permissions:
+  contents: read
+jobs:
+  full-regression:
+    uses: ./.github/workflows/ci.yml
+  native-docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Locked tooling and source check
+        run: |
+          node --check possibility-babylon-native.mjs
+          node --check render-next/controller.mjs
+          node --check experiments/possibility-babylon-native/browser-test.mjs
+          sh -n scripts/prepare-native-assets.sh
+          sh -n scripts/prepare-native-loader.sh
+          sh scripts/install-build-deps.sh
+          npx playwright-core install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          git diff --exit-code -- package.json package-lock.json
+      - name: Actual independent Compose image
+        env:
+          NATIVE_PORT: '18091'
+        run: |
+          docker compose -f compose.babylon-native.yaml config
+          docker compose -f compose.babylon-native.yaml up -d --build --wait --wait-timeout 90
+          curl -fsS http://127.0.0.1:18091/healthz
+      - name: Browser native battle, mobile touch, startup, LOD and lifecycle
+        run: node experiments/possibility-babylon-native/browser-test.mjs
+      - name: Collect logs and release test service
+        if: always()
+        env:
+          NATIVE_PORT: '18091'
+        run: |
+          mkdir -p experiments/possibility-babylon-native/evidence
+          docker compose -f compose.babylon-native.yaml ps -a > experiments/possibility-babylon-native/evidence/compose-status.txt || true
+          docker compose -f compose.babylon-native.yaml logs --no-color > experiments/possibility-babylon-native/evidence/compose-logs.txt || true
+          docker compose -f compose.babylon-native.yaml down
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: possibility-babylon-native-${{ github.run_attempt }}
+          path: experiments/possibility-babylon-native/evidence/
+          if-no-files-found: warn
