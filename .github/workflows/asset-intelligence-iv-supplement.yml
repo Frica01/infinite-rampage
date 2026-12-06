@@ -1,0 +1,21 @@
+name: IV independent supplemental bike cohort
+on:
+  push:
+    branches: ['experiment/asset-intelligence-iv']
+    paths: ['experiments/asset-intelligence-iv-supplement/**','.github/workflows/asset-intelligence-iv-supplement.yml']
+permissions:
+  contents: read
+jobs:
+  samples:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 experiments/asset-intelligence-iv-supplement/intake.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IV-supplement
+          path: supplement/
+          if-no-files-found: error
