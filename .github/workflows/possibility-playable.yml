@@ -1,0 +1,55 @@
+name: POSSIBILITY PLAYABLE isolated acceptance
+on:
+  push:
+    branches: ['experiment/possibility-playable']
+    paths: ['possibility-hero.mjs', 'battle-renderer.mjs', 'main.mjs', 'index.html', 'Dockerfile', 'compose.playable.yaml', 'scripts/prepare-playable-assets.sh', 'experiments/possibility-playable/**', 'experiments/possibility-ii/**', 'experiments/possibility-iii/**', '.github/workflows/possibility-playable.yml']
+permissions:
+  contents: read
+jobs:
+  full-regression:
+    uses: ./.github/workflows/ci.yml
+  playable-docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check source and install locked browser tooling
+        run: |
+          node --check possibility-hero.mjs
+          node --check battle-renderer.mjs
+          node --check main.mjs
+          node --check experiments/possibility-playable/browser-test.mjs
+          sh -n scripts/prepare-playable-assets.sh
+          sh scripts/install-build-deps.sh
+          npx playwright-core install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          git diff --exit-code -- package.json package-lock.json
+      - name: Build and start actual isolated Compose service
+        env:
+          PLAYABLE_PORT: '18090'
+        run: |
+          docker compose -f compose.playable.yaml config
+          docker compose -f compose.playable.yaml up -d --build --wait --wait-timeout 90
+          curl -fsS http://127.0.0.1:18090/healthz
+      - name: Play actual game via Docker HTTP; assets, input, lifecycle and RAF
+        run: node experiments/possibility-playable/browser-test.mjs
+      - name: Collect service status and clean up test container
+        if: always()
+        env:
+          PLAYABLE_PORT: '18090'
+        run: |
+          mkdir -p experiments/possibility-playable/evidence
+          docker compose -f compose.playable.yaml ps -a > experiments/possibility-playable/evidence/compose-status.txt || true
+          docker compose -f compose.playable.yaml logs --no-color > experiments/possibility-playable/evidence/compose-logs.txt || true
+          docker compose -f compose.playable.yaml down
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: possibility-playable-${{ github.run_attempt }}
+          path: experiments/possibility-playable/evidence/
+          if-no-files-found: warn
