@@ -1,0 +1,244 @@
+{
+  "schema": "artist-I-camera-contract-v1",
+  "status": "DESIGN_ONLY",
+  "units": "metres",
+  "up": "+Y",
+  "assetForward": "-Z",
+  "origin": "feet midpoint",
+  "source": {
+    "ref": "2a7f7e2908430338a0fd6302ddc91157966e8afb",
+    "path": "experiments/soul/art.mjs",
+    "artifact": 15977806079,
+    "sha256": "665bd0b508775d2760d1903895759305b782dda24c6fa3f1794b047c28e34054"
+  },
+  "assets": [
+    {
+      "id": "ART-H01",
+      "height": 2.65,
+      "position": [
+        -1.075,
+        0,
+        3
+      ],
+      "yaw": 0
+    },
+    {
+      "id": "ART-E01",
+      "height": 2.5,
+      "position": [
+        1.075,
+        0,
+        -7.64
+      ],
+      "yaw": 3.141592653589793
+    },
+    {
+      "id": "ART-S01",
+      "roadWidth": 8.6,
+      "laneCenters": [
+        -3.225,
+        -1.075,
+        1.075,
+        3.225
+      ],
+      "sideMinAbsX": 4.45
+    }
+  ],
+  "closeup": {
+    "ids": [
+      "C01",
+      "C02"
+    ],
+    "projection": "orthographic",
+    "visibleHeight": 3.6,
+    "resolution": [
+      512,
+      768
+    ],
+    "target": [
+      0,
+      1.325,
+      0
+    ],
+    "eyes": [
+      [
+        0,
+        1.325,
+        -6
+      ],
+      [
+        0,
+        1.325,
+        6
+      ],
+      [
+        6,
+        1.325,
+        0
+      ]
+    ],
+    "sameScale": true,
+    "views": [
+      "front",
+      "back",
+      "side"
+    ]
+  },
+  "battle": {
+    "ids": [
+      "C03",
+      "C04",
+      "C05"
+    ],
+    "projection": "perspective",
+    "verticalFov": 48,
+    "target": [
+      0,
+      1.05,
+      -7.5
+    ],
+    "near": 0.2,
+    "far": 140,
+    "dpr": 1,
+    "views": [
+      {
+        "size": [
+          844,
+          390
+        ],
+        "eye": [
+          0,
+          8.3,
+          13.5
+        ]
+      },
+      {
+        "size": [
+          390,
+          844
+        ],
+        "eye": [
+          0,
+          11.188205128205,
+          22.309025641026
+        ]
+      }
+    ],
+    "midEnemyZ": -7.64,
+    "farEnemyZ": -18,
+    "crowd": {
+      "count": 12,
+      "positions": [
+        [
+          -3.225,
+          0,
+          -7.64
+        ],
+        [
+          -1.075,
+          0,
+          -7.64
+        ],
+        [
+          1.075,
+          0,
+          -7.64
+        ],
+        [
+          3.225,
+          0,
+          -7.64
+        ],
+        [
+          -3.225,
+          0,
+          -12.82
+        ],
+        [
+          -1.075,
+          0,
+          -12.82
+        ],
+        [
+          1.075,
+          0,
+          -12.82
+        ],
+        [
+          3.225,
+          0,
+          -12.82
+        ],
+        [
+          -3.225,
+          0,
+          -18
+        ],
+        [
+          -1.075,
+          0,
+          -18
+        ],
+        [
+          1.075,
+          0,
+          -18
+        ],
+        [
+          3.225,
+          0,
+          -18
+        ]
+      ]
+    }
+  },
+  "performance": {
+    "rafPerArm": 120,
+    "p95MaxMs": 50,
+    "longFrameLimitMs": 250,
+    "includeFirstRender": true,
+    "softwareOnly": true
+  },
+  "gates": [
+    {
+      "id": "Q0",
+      "status": "NOT_RUN",
+      "scope": "full asset source and environment contract; scope/source and local package presence checked"
+    },
+    {
+      "id": "Q1",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "Q2",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "Q3",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "Q4",
+      "status": "NOT_RUN",
+      "scope": "static contact; animation deferred"
+    },
+    {
+      "id": "Q5",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "Q6",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "Q7",
+      "status": "NOT_RUN"
+    }
+  ],
+  "decision": "hold",
+  "limits": [
+    "Mathematical head-foot estimates only; not rendered geometry",
+    "No new game logic or formal production adoption",
+    "Lighting and asset budget must be fixed before first comparative render"
+  ]
+}
