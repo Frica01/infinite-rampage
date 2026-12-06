@@ -16,6 +16,7 @@ try{
   const shot=async name=>{const file=width+'x'+height+'-'+name+'.png',b=await page.screenshot({path:out+'/'+file});rec.shots.push({file,sha256:sha(b),at:(await read()).elapsed})};
   try{
    const boot=Date.now();await page.goto(base+'/');await page.waitForFunction(()=>window.__soul?.read().ready,undefined,{timeout:45000});rec.coldMs=Date.now()-boot;await shot('menu');
+   rec.menu=await read();assert(rec.menu.stats.heroTriangles>0,'actual hero geometry count missing');assert(rec.menu.laneScreens.every(q=>q.x>8&&q.x<width-8&&q.y>0&&q.y<height-15),'hero foot projections outside visible screen');
    rec.gpu=await page.evaluate(()=>{const gl=document.querySelector('#world').getContext('webgl2'),e=gl.getExtension('WEBGL_debug_renderer_info');return e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)});
    await page.locator('#start').tap();await page.waitForFunction(()=>window.__soul.read().phase==='play');const deadline=Date.now()+210000;let next=0,paused=false,castShot=false,crowd=false,boss=false,early=false,lastCast=0,castCheck=false;
    while(Date.now()<deadline){const s=await read();if(s.phase==='end')break;
@@ -31,8 +32,8 @@ try{
     }
     await page.waitForTimeout(75);
    }
-   rec.end=await read();assert.equal(rec.end.phase,'end');assert.equal(rec.end.stats.renderer,'187');assert(rec.touches.some(t=>t.after!==t.from));assert(rec.end.casts>0&&rec.end.audio.calloutCount>0);assert(rec.end.maxLive>=5);assert(rec.end.bossDead&&rec.end.result==='win'&&rec.end.elapsed===60,'natural journey did not win 60-second trial');await shot('result');
-   const samples=await page.evaluate(()=>window.__soul.samples());rec.samples=samples;rec.rafStats=stats(samples.raf);rec.cpuStats=stats(samples.cpu);rec.perfPass=rec.rafStats.p95<=report.budget.p95Ms&&rec.rafStats.over250===0;
+   rec.end=await read();assert.equal(rec.end.phase,'end');assert.equal(rec.end.stats.renderer,'187');assert(rec.touches.some(t=>t.after!==t.from));assert(rec.end.casts>0&&rec.end.audio.calloutCount>0);assert(rec.end.audio.calloutReady===2);assert(rec.end.audio.skillEffects.some(x=>x.type==='airstrike'&&Math.abs(x.duration-2.18)<.005));assert(rec.end.audio.skillEffects.some(x=>x.type==='playerBlink'&&Math.abs(x.duration-.66)<.005));assert(rec.end.audio.calloutPlaying===0&&rec.end.audio.voices===0,'end audio not released');assert(rec.end.maxLive>=5);assert(rec.end.bossDead&&rec.end.result==='win'&&rec.end.elapsed===60,'natural journey did not win 60-second trial');await shot('result');
+   const samples=await page.evaluate(()=>window.__soul.samples());rec.samples=samples;assert.equal(samples.raf.length,samples.cpu.length);rec.rafStats=stats(samples.raf);rec.cpuStats=stats(samples.cpu);rec.longFrames=samples.raf.flatMap((ms,i)=>ms>250?[{index:i,raf:ms,sameIndexCpu:samples.cpu[i],previousCpu:i?samples.cpu[i-1]:null}]:[]);rec.perfPass=rec.rafStats.p95<=report.budget.p95Ms&&rec.rafStats.over250===0;
    const before=rec.end.resources;await page.locator('#start').tap();await page.waitForFunction(()=>window.__soul.read().phase==='play'&&window.__soul.read().elapsed>.2);rec.retry=await read();assert(rec.retry.round===2&&rec.retry.kills===0&&rec.retry.defense===10&&rec.retry.casts===0);assert.equal(rec.retry.resources.geometry,before.geometry);assert.equal(rec.retry.resources.textures,before.textures);await shot('retry');assert.deepEqual(rec.errors,[]);
   }finally{await ctx.close();await writeFile(out+'/browser-report.json',JSON.stringify(report,null,2))}
  }
