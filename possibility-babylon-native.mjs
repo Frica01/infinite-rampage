@@ -65,6 +65,10 @@ export async function prepareNative(canvas,bridge,onFallback){
   cylinder('lantern-cap',.09,.44,.44,8,side*4.89,2.70,z+2.7,gold,scenery);
  }
  const mark=B.MeshBuilder.CreateTorus('shrine-seal',{diameter:2.5,thickness:.04,tessellation:32},scene);mark.position.set(0,.025,-10);mark.material=gold;
+ // Merge only static town meshes that share a material: no per-building render submissions.
+ const staticGroups=new Map();for(const m of scene.meshes.slice()){const list=staticGroups.get(m.material)??[];list.push(m);staticGroups.set(m.material,list)}
+ for(const [m,list] of staticGroups){if(list.length>1){for(const o of list)o.computeWorldMatrix(true);const combined=B.Mesh.MergeMeshes(list,true,true);if(!combined)throw Error('static material merge failed');combined.name='town-'+m.name;combined.material=m;combined.freezeWorldMatrix()}else list[0].freezeWorldMatrix()}
+ scenery.dispose();
  // Deterministic Babylon SolidParticleSystem; no second simulation or random stream.
  const seedMesh=B.MeshBuilder.CreatePolyhedron('spark-template',{type:1,size:.05},scene),sparks=new B.SolidParticleSystem('lantern-sparks',scene,{isPickable:false});
  sparks.addShape(seedMesh,32);const sparkMesh=sparks.buildMesh();seedMesh.dispose();sparkMesh.material=lamp;sparkMesh.alwaysSelectAsActiveMesh=true;
