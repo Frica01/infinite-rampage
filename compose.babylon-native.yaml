@@ -1,0 +1,11 @@
+name: infinite-rampage-babylon-native
+services:
+  game:
+    build:
+      context: .
+      dockerfile: Dockerfile.babylon-native
+    image: infinite-rampage-babylon-native:local
+    container_name: infinite-rampage-babylon-native
+    ports:
+      - "${NATIVE_BIND:-127.0.0.1}:${NATIVE_PORT:-8090}:80"
+    restart: unless-stopped
