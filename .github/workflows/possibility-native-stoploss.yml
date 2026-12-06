@@ -1,0 +1,49 @@
+name: BABYLON NATIVE stop-loss diagnostics
+on:
+  push:
+    branches: ['experiment/possibility-babylon-native']
+    paths: ['tests/native-stoploss.mjs', '.github/workflows/possibility-native-stoploss.yml']
+permissions:
+  contents: read
+jobs:
+  fixed-live-crowd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and unchanged locked browser tooling
+        run: |
+          node --check tests/native-stoploss.mjs
+          sh scripts/install-build-deps.sh
+          npx playwright-core install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          git diff --exit-code -- package.json package-lock.json
+      - name: Rebuild exact independent Docker candidate
+        env:
+          NATIVE_PORT: '18092'
+        run: |
+          docker compose -f compose.babylon-native.yaml config
+          docker compose -f compose.babylon-native.yaml up -d --build --wait --wait-timeout 90
+          curl -fsS http://127.0.0.1:18092/healthz
+      - name: Fixed eight live enemies, both renderers, first-high RAF and diagnostic probes
+        run: node tests/native-stoploss.mjs
+      - name: Collect evidence and release test container
+        if: always()
+        env:
+          NATIVE_PORT: '18092'
+        run: |
+          mkdir -p tests/native-stoploss-evidence
+          docker compose -f compose.babylon-native.yaml ps -a > tests/native-stoploss-evidence/compose-status.txt || true
+          docker compose -f compose.babylon-native.yaml logs --no-color > tests/native-stoploss-evidence/compose-logs.txt || true
+          docker compose -f compose.babylon-native.yaml down
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-stoploss-${{ github.run_attempt }}
+          path: tests/native-stoploss-evidence/
+          if-no-files-found: warn
