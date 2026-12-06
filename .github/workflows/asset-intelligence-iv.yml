@@ -1,0 +1,41 @@
+name: ASSET INTELLIGENCE IV isolated source intake
+on:
+  push:
+    branches: ['experiment/asset-intelligence-iv']
+    paths: ['experiments/asset-intelligence-iv/**','.github/workflows/asset-intelligence-iv.yml']
+permissions:
+  contents: read
+jobs:
+  samples:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 experiments/asset-intelligence-iv/intake.py assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IV-heldout
+          path: iv-intake/
+          if-no-files-found: error
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 experiments/asset-intelligence-iv/intake.py model
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: IV-model-metadata
+          path: iv-intake/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IV-weight-parts
+          path: weight-parts/
+          compression-level: 0
+          if-no-files-found: error
