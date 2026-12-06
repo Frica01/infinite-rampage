@@ -1,0 +1,22 @@
+name: PROJECT REBORN III source intake
+on:
+  push:
+    branches: ['experiment/project-reborn-iii']
+    paths: ['experiments/reborn-iii/**','.github/workflows/project-reborn-iii.yml']
+permissions:
+  contents: read
+jobs:
+  source-intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve pinned data only and verify original Git blobs
+        run: python3 experiments/reborn-iii/intake.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: REBORN-III-Monk-source
+          path: reborn-iii-source/
+          if-no-files-found: error

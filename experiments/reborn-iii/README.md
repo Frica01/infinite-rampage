@@ -1,0 +1,2 @@
+# PROJECT REBORN III · 借形生神
+Isolated source intake only. I and II remain unchanged; no game integration, no main merge, no deployment, no upgrades, no paid APIs. Original CDmir Monk CC0; the OpenDungeons derived mesh/skeleton is CC BY-SA 3.0, textures CC0 per pinned CREDITS. Pin a9efe49a6f0790f8b5f89a6cd93775b197ecab1c, validate Git blob identity before use. Not a finished Taoist, not approved for production. Local source inspection and static art gates before any animation.
