@@ -15,6 +15,7 @@ jobs:
           persist-credentials: false
       - run: python3 experiments/asset-intelligence-iii/intake.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: asset-intelligence-III-intake
           path: asset-intake-iii/
